@@ -77,7 +77,7 @@ php bin/import.php
 
 ### 读懂控制台格式
 
-`SuperKernel\Logger\Formatter\ConsoleFormatter` 为每条记录写一行：一个可排序的、带毫秒和时区偏移的 ISO 8601 时间戳，方括号中的 PSR-3 级别，恰好一个空格，然后是消息，最后是一个换行符。它省略上下文和附加数据，也没有通道、进程或线程列。该布局受 Spring Boot 的控制台输出启发：
+`SuperKernel\Logger\Formatter\ConsoleFormatter` 为每条记录写一行：一个可排序的、带毫秒和时区偏移的 ISO 8601 时间戳，方括号中的 PSR-3 级别，恰好一个空格，然后是消息，最后是一个换行符。它省略 PSR-3 上下文和附加数据（下文所述的诊断字段除外），也没有通道、进程或线程列。该布局受 Spring Boot 的控制台输出启发：
 
 ```text
 2026-08-18T03:05:46.007+00:00 [NOTICE] Swoole main server started in base mode.
@@ -86,11 +86,24 @@ php bin/import.php
 
 消息按原样写出。`{workerId}` 之类的占位符不会用上下文替换，因此请在记录之前构造好你想显示的句子。结构化输出应当使用另一个带其他格式化器的日志记录器，例如由 `LoggerFactory` 创建且不指定格式化器的日志记录器。
 
-`new ConsoleFormatter()` 写出纯文本。`new ConsoleFormatter(decorated: true)` 添加 ANSI 颜色：时间戳为暗色，错误及以上级别为红色，`WARNING` 为黄色，`NOTICE` 为青色，`INFO` 和 `DEBUG` 为绿色；消息从不着色。`isDecorated()` 报告所做的选择。只有当标准输出是交互式终端、`NO_COLOR` 未设置并且 `TERM` 不是 `dumb` 时，标准输出日志记录器才会着色，因此重定向的输出保持纯文本。
+`new ConsoleFormatter()` 写出纯文本。`new ConsoleFormatter(decorated: true)` 添加 ANSI 颜色：时间戳和诊断字段为暗色，错误及以上级别为红色，`WARNING` 为黄色，`NOTICE` 为青色，`INFO` 和 `DEBUG` 为绿色；消息从不着色。`isDecorated()` 报告所做的选择。只有当标准输出是交互式终端、`NO_COLOR` 未设置并且 `TERM` 不是 `dumb` 时，标准输出日志记录器才会着色，因此重定向的输出保持纯文本。
+
+### 查看记录是哪项工作写的
+
+`LoggerFactory` 创建的每个日志记录器（包括标准输出日志记录器）都带有 `SuperKernel\Logger\Processor\DiagnosticContextProcessor`。它把当前协程的 [`SuperKernel\Context\DiagnosticContext`](context.zh-CN.md) 字段加入记录的附加数据，放在 `SuperKernel\Logger\Constants\RecordExtraName::DiagnosticContext`（`diagnostic_context`）之下，`ConsoleFormatter` 则以 `name=value` 的形式把它们写在消息第一行之后。`super-kernel/http-server` 为每个请求设置 `http.request.method` 和 `url.path`，因此处理请求期间写出的每条记录都会标明这个请求：
+
+```text
+2026-08-18T03:05:47.120+00:00 [WARNING] 404 Not Found http.request.method=GET url.path=/missing
+2026-08-18T03:05:47.310+00:00 [ERROR] RuntimeException: Order 42 could not be loaded. in /app/src/Controller/OrderController.php:31 http.request.method=GET url.path=/orders/42
+Stack trace:
+#0 /app/vendor/super-kernel/http-server/src/Routing/RouteDispatcher.php(71): Src\Controller\OrderController->show()
+```
+
+字段跟在第一行之后，因此会留在堆栈信息的上方。值为空，或包含空白、引号、等号、反斜杠或控制字符时，会加引号并转义，例如 `note="two words"`。没有字段时写出的记录保持不变。用 `DiagnosticContext::set()` 添加你自己的字段；你自己的格式化器可以在 `RecordExtraName::DiagnosticContext` 命名的附加数据中找到它们。
 
 ### 创建日志记录器
 
-`SuperKernel\Logger\Factory\LoggerFactory::create()` 返回一个 `Psr\Log\LoggerInterface`，其背后是一个带一个流处理器的同步 Monolog 日志记录器：
+`SuperKernel\Logger\Factory\LoggerFactory::create()` 返回一个 `Psr\Log\LoggerInterface`，其背后是一个带一个流处理器和诊断处理器的同步 Monolog 日志记录器：
 
 - `channel` 和 `stream` 是必填的；流是一个路径或 `php://stderr` 之类的 PHP 流；
 - `minimumLevel` 是一个 PSR-3 级别，默认为 `LogLevel::INFO`；未知级别会抛出 `Psr\Log\InvalidArgumentException`；
@@ -223,11 +236,14 @@ php bin/import.php
 
 - [`super-kernel/contract`](contract.zh-CN.md) 声明 `StdoutLoggerInterface`；每个写日志的包都依赖该接口，而不是本包。
 - [`super-kernel/exception-dispatcher`](exception-dispatcher.zh-CN.md) 通过标准输出日志记录器写出没有处理器接手的异常以及处理器的失败。
+- [`super-kernel/context`](context.zh-CN.md) 保存记录所显示的诊断字段，[`super-kernel/http-server`](http-server.zh-CN.md) 为每个请求设置 `http.request.method` 和 `url.path`。
 - [`super-kernel/di`](di.zh-CN.md) 创建并保留日志记录器；[`super-kernel/attribute`](attribute.zh-CN.md) 声明用于替换或添加日志记录器的 `#[Provider]` 和 `#[FactoryProvider]`。
 - Monolog 提供日志记录器、处理器和格式化器。
 
 ## 不要这样做
 
 **不要用 `#[FactoryProvider]` 替换标准输出日志记录器。** 本包已经为 `StdoutLoggerInterface` 声明了一个，因此再声明一个会使每个需要新定义的容器查找都失败，并报告 `Factory provider for SuperKernel\Contract\StdoutLoggerInterface is declared by both <class> and SuperKernel\Logger\Provider\StdoutLoggerProvider.` 请在替换类上使用 `#[Provider(StdoutLoggerInterface::class)]`。
+
+**不要把密钥或个人数据放入诊断字段。** 与 PSR-3 上下文不同，这些字段会出现在设置它们的工作的每条记录中。请标明工作本身，例如任务或租户，而不放入它的数据。
 
 **不要在控制台格式中依赖占位符。** `$logger->warning('Worker {workerId} stopped.', ['workerId' => 7])` 会原样打印 `Worker {workerId} stopped.`，上下文也不会显示。请把值放进消息中，或者使用带有能渲染它们的格式化器或处理器的日志记录器。

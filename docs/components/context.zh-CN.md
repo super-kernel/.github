@@ -8,7 +8,7 @@
 
 ## 用途
 
-`super-kernel/context` 回答运行中的应用的两个彼此独立的问题。`ApplicationContext` 回答“这个进程使用哪个容器？”：入口点（例如 `bin/bootstrap.php` 或服务器回调）从它获取容器。`Context` 回答“哪些值属于当前正在运行的工作？”：基础设施代码把短期值（例如请求标识符）交给同一协程中更下层的代码，而不必在每次调用中传递它们。
+`super-kernel/context` 回答运行中的应用的两个彼此独立的问题。`ApplicationContext` 回答“这个进程使用哪个容器？”：入口点（例如 `bin/bootstrap.php` 或服务器回调）从它获取容器。`Context` 回答“哪些值属于当前正在运行的工作？”：基础设施代码把短期值（例如请求标识符）交给同一协程中更下层的代码，而不必在每次调用中传递它们。`DiagnosticContext` 为诊断回答“这是什么工作？”：它的命名字段（例如正在处理的 HTTP 请求的方法和路径）会出现在这项工作写出的每条日志记录中。
 
 本包只依赖 PHP 和 `psr/container`。`super-kernel/di` 和 Swoole 扩展是可选的；有了它们，容器会被自动创建，值会按协程和线程分别保存。
 
@@ -113,6 +113,46 @@ Process sees process
 ```
 
 `SuperKernel\Context\Context\CoroutineContext`、`ThreadContext` 和 `ProcessContext` 就是这三个作用域，它们有相同的静态方法，以及一个报告该作用域是否可用的 `support()` 方法。请使用会替你做出选择的 `Context`；在作用域不可用的地方直接调用它会抛出 `LogicException`，例如 `The Swoole coroutine context requires an active coroutine.`。
+
+### 为诊断标明当前工作
+
+`SuperKernel\Context\DiagnosticContext` 保存描述当前正在运行的工作的命名字段，SuperKernel 日志器会把它们写在这项工作写出的每条记录的消息之后。`super-kernel/http-server` 为每个请求设置 `http.request.method` 和 `url.path`；你可以用同样的静态方法添加自己的字段：
+
+- `set(string $name, string $value)` 设置一个字段；再次设置的字段保持原来的位置。名称是以点分隔的小写单词，例如 `tenant.id`。
+- `remove(string $name)` 移除一个字段，`clear()` 移除全部字段。
+- `all()` 按字段首次设置的顺序返回它们。
+
+这些字段与 `Context` 的值位于相同的作用域：每个协程和线程各有一组，其他情况下进程有一组。`Context::clear()` 也会清除它们，新协程开始时没有任何字段。
+
+一个带字段写日志的脚本，保存为 `bin/diagnostics.php`：
+
+```php
+<?php
+
+declare(strict_types=1);
+
+use SuperKernel\Context\DiagnosticContext;
+use SuperKernel\Logger\Factory\LoggerFactory;
+use SuperKernel\Logger\Formatter\ConsoleFormatter;
+
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+$logger = new LoggerFactory()->create('jobs', 'php://stdout', formatter: new ConsoleFormatter());
+
+DiagnosticContext::set('job.name', 'import');
+DiagnosticContext::set('tenant.id', 'acme');
+$logger->info('Import started.');
+
+DiagnosticContext::clear();
+$logger->info('Idle.');
+```
+
+安装了 `super-kernel/logger` 时，`php bin/diagnostics.php` 输出类似下面的行：
+
+```text
+2026-12-08T10:00:00.000+00:00 [INFO] Import started. job.name=import tenant.id=acme
+2026-12-08T10:00:00.001+00:00 [INFO] Idle.
+```
 
 ### 获取应用容器
 
@@ -223,6 +263,7 @@ Billing
 | 在协程之外使用 `CoroutineContext`（`LogicException`） | `The Swoole coroutine context requires an active coroutine.` |
 | 在没有 Swoole 时使用 `CoroutineContext`（`LogicException`） | `The Swoole coroutine context requires the Swoole extension.` |
 | 在 Swoole 线程之外使用 `ThreadContext`（`LogicException`） | `The Swoole thread context requires an active Swoole thread.` |
+| 诊断字段名称不是以点分隔的小写单词（`InvalidArgumentException`） | `Diagnostic field name "<name>" must be lowercase words separated by dots, such as "tenant.id".` |
 
 ## 与其他包的关系
 
@@ -230,6 +271,7 @@ Billing
 - 骨架项目的 `bin/bootstrap.php` 从 `ApplicationContext` 获取容器，并运行 [`super-kernel/framework`](framework.zh-CN.md) 的应用。
 - [`super-kernel/support`](support.zh-CN.md) 在 `make()` 中使用 `ApplicationContext` 的容器。
 - [`super-kernel/swoole`](swoole.zh-CN.md) 和各个服务器包运行协程和线程，`Context` 为它们分开保存值。
+- [`super-kernel/logger`](logger.zh-CN.md) 把 `DiagnosticContext` 的字段写在每条记录的消息之后，[`super-kernel/http-server`](http-server.zh-CN.md) 为每个请求设置 `http.request.method` 和 `url.path`。
 
 ## 不要这样做
 
@@ -242,5 +284,9 @@ Billing
 **不要在长时间运行的服务器中把值留在进程作用域。** 在协程之外，值会在进程的整个生命周期内保留，因此处理一个请求时存储的值在下一个请求中依然存在。请在请求所在的协程中存储请求的值，或者在工作结束时 `clear()` 它们。
 
 **不要期望 Fiber 拥有自己的值。** Fiber 存储的值会落入外围的协程或进程，并替换 Fiber 之外的代码存储的值。请在 Swoole 协程中运行彼此独立的工作，或者使用不同的键。
+
+**不要把密钥或个人数据放入诊断字段。** 这项工作的每条记录都会显示它们，无论记录写到哪里。请标明工作本身，例如任务或租户，而不放入它的数据。
+
+**不要指望你启动的协程带有这些字段。** 新协程开始时没有诊断字段。请在启动它之前读取 `DiagnosticContext::all()`，并在协程内部设置它需要的字段。
 
 **不要用 `Context` 代替注入。** `Context` 中的值没有类型，也不出现在签名中。请只把它用于基础设施在一次执行中向下传递的短期值（例如请求标识符），服务和配置则通过注入传递。

@@ -8,7 +8,7 @@ Package: [`super-kernel/context`](https://github.com/super-kernel/context) · [P
 
 ## Purpose
 
-`super-kernel/context` answers two separate questions of a running application. `ApplicationContext` answers "which container does this process use?": entry points, such as `bin/bootstrap.php` or a server callback, take the container from it. `Context` answers "which values belong to the work running right now?": infrastructure code hands short-lived values, such as a request identifier, to code further down the same coroutine without passing them through every call.
+`super-kernel/context` answers two separate questions of a running application. `ApplicationContext` answers "which container does this process use?": entry points, such as `bin/bootstrap.php` or a server callback, take the container from it. `Context` answers "which values belong to the work running right now?": infrastructure code hands short-lived values, such as a request identifier, to code further down the same coroutine without passing them through every call. `DiagnosticContext` answers "what is this work?" for diagnostics: its named fields, such as the method and path of the HTTP request being served, appear in every log record that the work writes.
 
 The package requires only PHP and `psr/container`. `super-kernel/di` and the Swoole extension are optional; with them, the container is created automatically and values are kept per coroutine and thread.
 
@@ -113,6 +113,46 @@ Process sees process
 ```
 
 `SuperKernel\Context\Context\CoroutineContext`, `ThreadContext`, and `ProcessContext` are the three scopes, with the same static methods and a `support()` method that reports whether the scope is available. Use `Context`, which chooses for you; calling a scope directly where it is not available raises `LogicException`, such as `The Swoole coroutine context requires an active coroutine.`
+
+### Name the current work for diagnostics
+
+`SuperKernel\Context\DiagnosticContext` keeps named fields that describe the work running now, and the SuperKernel logger writes them after the message of every record that this work logs. `super-kernel/http-server` sets `http.request.method` and `url.path` for every request; add your own fields with the same static methods:
+
+- `set(string $name, string $value)` sets a field; a field set again keeps its position. A name is lowercase words separated by dots, such as `tenant.id`.
+- `remove(string $name)` removes one field, and `clear()` removes all of them.
+- `all()` returns the fields in the order they were first set.
+
+The fields live in the same scopes as `Context` values: each coroutine and thread has its own, and the process has one set elsewhere. `Context::clear()` clears them too, and a new coroutine starts without fields.
+
+A script that logs with fields, saved as `bin/diagnostics.php`:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+use SuperKernel\Context\DiagnosticContext;
+use SuperKernel\Logger\Factory\LoggerFactory;
+use SuperKernel\Logger\Formatter\ConsoleFormatter;
+
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+$logger = new LoggerFactory()->create('jobs', 'php://stdout', formatter: new ConsoleFormatter());
+
+DiagnosticContext::set('job.name', 'import');
+DiagnosticContext::set('tenant.id', 'acme');
+$logger->info('Import started.');
+
+DiagnosticContext::clear();
+$logger->info('Idle.');
+```
+
+With `super-kernel/logger` installed, `php bin/diagnostics.php` prints lines such as:
+
+```text
+2026-12-08T10:00:00.000+00:00 [INFO] Import started. job.name=import tenant.id=acme
+2026-12-08T10:00:00.001+00:00 [INFO] Idle.
+```
 
 ### Reach the application container
 
@@ -223,6 +263,7 @@ Billing
 | `CoroutineContext` used outside a coroutine (`LogicException`) | `The Swoole coroutine context requires an active coroutine.` |
 | `CoroutineContext` used without Swoole (`LogicException`) | `The Swoole coroutine context requires the Swoole extension.` |
 | `ThreadContext` used outside a Swoole thread (`LogicException`) | `The Swoole thread context requires an active Swoole thread.` |
+| A diagnostic field name that is not lowercase words separated by dots (`InvalidArgumentException`) | `Diagnostic field name "<name>" must be lowercase words separated by dots, such as "tenant.id".` |
 
 ## Relation to other packages
 
@@ -230,6 +271,7 @@ Billing
 - The skeleton's `bin/bootstrap.php` takes the container from `ApplicationContext` and runs the application of [`super-kernel/framework`](framework.md).
 - [`super-kernel/support`](support.md) uses the container of `ApplicationContext` in `make()`.
 - [`super-kernel/swoole`](swoole.md) and the server packages run the coroutines and threads whose values `Context` separates.
+- [`super-kernel/logger`](logger.md) writes the fields of `DiagnosticContext` after the message of every record, and [`super-kernel/http-server`](http-server.md) sets `http.request.method` and `url.path` for each request.
 
 ## What not to do
 
@@ -242,5 +284,9 @@ Billing
 **Do not leave values in the process scope of a long-running server.** Outside a coroutine, values stay for the life of the process, so a value stored while handling one request is still there for the next. Store request values inside the request's coroutine, or `clear()` them when the work ends.
 
 **Do not expect a Fiber to have its own values.** A value that a Fiber stores lands in the surrounding coroutine or the process and replaces the value the code outside the Fiber stored. Run separate work in Swoole coroutines, or use distinct keys.
+
+**Do not put secrets or personal data into diagnostic fields.** Every record of that work shows them, wherever the records go. Name the work, such as a job or a tenant, and leave its data out.
+
+**Do not expect a coroutine you start to have the fields.** A new coroutine starts without diagnostic fields. Read `DiagnosticContext::all()` before you start it and set the fields it needs inside it.
 
 **Do not use `Context` in place of injection.** Values in `Context` are untyped and invisible in signatures. Keep them for short-lived values that infrastructure hands down within one execution, such as a request identifier, and pass services and configuration by injection.

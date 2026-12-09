@@ -288,7 +288,7 @@ data: 100
 
 一个监听器可以有多个处理器。对于一个异常，请求所属监听器中匹配的处理器按顺序运行。`handle(Throwable $throwable, ResponseInterface $response)` 接收异常和当前为止的响应并返回一个响应，下一个处理器会收到它。第一个响应以纯文本形式从当前响应派生：对于 `HttpException`，它带有异常的状态和头，并以其消息作为消息体；对于其他任何异常，它是消息体为 `Internal Server Error` 的 `500`。同时实现了 `SuperKernel\HttpServer\Contract\StoppableHttpExceptionHandlerInterface` 的处理器会以同一个异常和它返回的响应被询问 `isPropagationStopped()`；只有 `true` 会结束处理链并发送该响应。失败的处理器，或者其决定失败的处理器，会被报告，处理链以最新的响应继续。不匹配的处理器完全不会被调用。
 
-当没有处理器停止处理链时（包括根本没有处理器时），请求以安全的响应结束：`HttpException` 保留它的状态、消息和头，其他任何异常变为不含细节的纯文本 `500 Internal Server Error`。该异常会被报告给 `super-kernel/exception-dispatcher` 的通用异常分发器，由它记录；处理器对响应所做的修改会被丢弃。这个边界会捕获请求的每个异常，因此失败的请求永远不会结束工作进程，也不会影响其他请求；它无法捕获内存耗尽之类的致命错误。
+当没有处理器停止处理链时（包括根本没有处理器时），请求以安全的响应结束：`HttpException` 保留它的状态、消息和头，其他任何异常变为不含细节的纯文本 `500 Internal Server Error`。该异常会被报告给 `super-kernel/exception-dispatcher` 的通用异常分发器，由它记录，除非它是状态低于 `500` 的 `HttpException`：客户端错误描述的是请求，而不是服务器的故障，因此像路由产生的 `404` 或 `405` 一样，只应答而不写日志。处理器对响应所做的修改会被丢弃。这个边界会捕获请求的每个异常，因此失败的请求永远不会结束工作进程，也不会影响其他请求；它无法捕获内存耗尽之类的致命错误。
 
 抛出 `SuperKernel\HttpServer\Exception\HttpException` 以某个状态应答：`new HttpException(403, 'Forbidden')`、`HttpException::notFound()`，或者 `HttpException::methodNotAllowed(['GET', 'POST'])`，其头以列表形式携带这些方法。
 
@@ -328,13 +328,13 @@ final readonly class DomainExceptionHandler implements StoppableHttpExceptionHan
 
 运行 `skernel build` 之后，`curl -i -H 'X-Api-Key: secret' http://127.0.0.1:9600/reports/archived` 以 `422 Unprocessable Content` 和 `Archived reports are read-only` 应答。该响应没有 `X-Request-Id`，因为控制器异常不会回到中间件中。
 
-骨架的 `Src\ExceptionHandler\Http\HttpServerExceptionHandler` 为 `http` 监听器处理 `HttpException`：它记录一条警告，以 JSON 的 `error` 字段和 `Content-Type: application/json; charset=utf-8` 应答，保留状态和头，并停止处理链。其他异常会绕过它，以安全的 `500` 结束。
+骨架的 `Src\ExceptionHandler\Http\HttpServerExceptionHandler` 为 `http` 监听器处理 `HttpException`：它记录一条带状态和消息的警告（例如 `404 Not Found`），以 JSON 的 `error` 字段和 `Content-Type: application/json; charset=utf-8` 应答，保留状态和头，并停止处理链。其他异常会绕过它，以安全的 `500` 结束。
 
 ### 未知的路径和方法
 
 没有路由匹配时，请求变为 `new HttpException(404, 'Not Found')`；路径匹配但方法不同时，它变为 `new HttpException(405, 'Method Not Allowed', ['Allow' => 'POST, PUT'])`，允许的方法按路由顺序连接成一个字符串，因此响应只有一行 `Allow`。这些异常按相同的规则经过监听器的处理器。没有停止处理链的处理器时，默认响应是带有 `Content-Type: text/plain; charset=utf-8` 的纯文本 `404 Not Found` 或 `405 Method Not Allowed`，`405` 还带有 `Allow`；处理器所做的修改会被丢弃，路由异常也不会被报告。全局中间件和监听器的中间件会收到该响应，无论它来自处理器还是默认响应，并且不会解析任何控制器。
 
-在骨架中，`curl -i http://127.0.0.1:9600/missing` 以 `404` 和 `{"error":"Not Found"}` 应答，`curl -i -X DELETE http://127.0.0.1:9600/user` 以 `405`、一个 `Allow: GET` 头和 `{"error":"Method Not Allowed"}` 应答，每个请求在日志中留下一条警告。
+在骨架中，`curl -i http://127.0.0.1:9600/missing` 以 `404` 和 `{"error":"Not Found"}` 应答，`curl -i -X DELETE http://127.0.0.1:9600/user` 以 `405`、一个 `Allow: GET` 头和 `{"error":"Method Not Allowed"}` 应答，每个请求在日志中留下一条警告，例如 `[WARNING] 404 Not Found http.request.method=GET url.path=/missing`。
 
 不带 `exception:` 的处理器会匹配每个异常，包括这些 `404` 和 `405`，因此会停止处理链的通配处理器会替换默认的文本响应。要保留它们，请声明处理器所针对的异常，或者让 `isPropagationStopped()` 对 `statusCode` 为 `404` 或 `405` 的 `HttpException` 返回 `false`。这个决定也会让应用代码抛出的 `404` 和 `405` 继续传递，并且不会撤销 `handle()` 已经做过的事情，例如写入日志记录。
 
@@ -397,6 +397,8 @@ php bin/handle.php
 
 对于每个请求，回调在 `ResponseContext` 中保存一个空的 `SuperKernel\HttpMessage\Response`，把 Swoole 请求转换为 `SuperKernel\HttpMessage\ServerRequest`，把监听器的配置数组作为 `super-kernel.server.listener` 属性加上，把请求保存到 `RequestContext`，然后运行流水线。之后它把响应写出一次，最后只清除上下文中的请求键和响应键；其他上下文值保持不变。请求把 Swoole 的数组复制为标量、`null` 和嵌套数组，以只读流提供消息体，并拒绝对象和资源。两个消息都不持有原生 Swoole 请求或响应，因此中间件、控制器和服务都无法访问它们。
 
+在转换请求之前，回调根据请求行设置 `SuperKernel\Context\DiagnosticContext` 的诊断字段 `http.request.method` 和 `url.path`，命名与 OpenTelemetry 一致：方法为大写，路径按请求 URI 的方式百分号编码，并且不含可能携带凭据的查询字符串。SuperKernel 日志器会把它们写在每条记录的消息之后，因此请求的每一行日志都会标明这个请求，即使请求因 `Host` 被拒绝。请求结束时，回调只移除这两个字段；请求中启动的协程不带有它们。
+
 `Host` 头在创建请求之前检查。它必须是 `host[:port]`：注册名（可以包含有效的百分号转义）、IPv4 地址，或者带方括号的 IPv6 地址。主机会转换为小写，结尾的点会保留；端口由 `0` 到 `65535` 的十进制数字组成，空端口会被接受并省略。以下内容会被拒绝：空主机、不带方括号的 IPv6 地址、格式错误的方括号、无效端口、空白字符、控制字符、原始的 `/`、`?`、`#`、`@` 或反斜杠、IPvFuture 字面量和 IPv6 区域标识符。Swoole 只保留最后一个 `Host` 值，因此对于 HTTP/1.0 和 HTTP/1.1，会检查原始头行中是否有不区分大小写的重复 `Host`，即使两行完全相同也会被拒绝；消息体不计算在内。这检查的是授权部分的格式，而不是允许的域名列表。
 
 无效的或重复的 `Host`，或者 HTTP/1.1 中缺失的 `Host`（[RFC 9112 §3.2](https://www.rfc-editor.org/rfc/rfc9112.html#section-3.2) 要求必须有），会抛出 `HttpException(400, 'Bad Request')`，其消息从不包含输入内容。它在路由和中间件之前经过监听器的异常处理器，并且不会解析任何控制器；此时 `RequestContext` 尚未设置，因此处理器只能使用异常和初始的 `400` 响应。没有停止处理链的处理器时，应答为纯文本的 `400 Bad Request`。在骨架中，`curl -H 'Host: bad host' http://127.0.0.1:9600/user` 以 `400` 和 `{"error":"Bad Request"}` 应答。
@@ -432,6 +434,7 @@ URI 由各个部分通过 PSR-7 的 `with*()` 方法构建，从不通过解析�
 - [`super-kernel/server`](server.zh-CN.md) 创建监听器并发布 `AfterServerCreated`，本包在其中设置 `request` 回调。
 - [`super-kernel/http-message`](http-message.zh-CN.md) 提供 PSR-7 消息、流、`RequestContext`、`ResponseContext`，以及可注入的 `ServerRequestInterface` 和 `ResponseInterface`。
 - [`super-kernel/exception-dispatcher`](exception-dispatcher.zh-CN.md) 提供 `HttpExceptionHandler` 所继承的 `ExceptionHandler` 注解、处理器注册表，以及报告未处理异常的通用分发器。
+- [`super-kernel/context`](context.zh-CN.md) 保存每个请求的诊断字段 `http.request.method` 和 `url.path`，[`super-kernel/logger`](logger.zh-CN.md) 把它们写入每条记录。
 - [`super-kernel/di`](di.zh-CN.md) 创建控制器、中间件、处理器和动作依赖；[`super-kernel/annotator`](annotator.zh-CN.md) 提供 `skernel build` 收集的声明。
 - [`super-kernel/swoole`](swoole.zh-CN.md) 通过 `swoole:start` 启动服务器。
 

@@ -77,7 +77,7 @@ The `DEBUG` record is below the threshold and is not written.
 
 ### Read the console format
 
-`SuperKernel\Logger\Formatter\ConsoleFormatter` writes one line per record: a sortable ISO 8601 timestamp with milliseconds and offset, the PSR-3 level in square brackets, exactly one space, and the message, followed by one newline. It omits context and extra data, and has no channel, process, or thread column. The layout is inspired by Spring Boot's console output:
+`SuperKernel\Logger\Formatter\ConsoleFormatter` writes one line per record: a sortable ISO 8601 timestamp with milliseconds and offset, the PSR-3 level in square brackets, exactly one space, and the message, followed by one newline. It omits PSR-3 context and extra data, except the diagnostic fields described below, and has no channel, process, or thread column. The layout is inspired by Spring Boot's console output:
 
 ```text
 2026-08-18T03:05:46.007+00:00 [NOTICE] Swoole main server started in base mode.
@@ -86,11 +86,24 @@ The `DEBUG` record is below the threshold and is not written.
 
 The message is written as given. Placeholders such as `{workerId}` are not replaced from the context, so build the sentence you want to show before you log it. Structured output belongs on a logger of its own with another formatter, such as one created by `LoggerFactory` without a formatter.
 
-`new ConsoleFormatter()` writes plain text. `new ConsoleFormatter(decorated: true)` adds ANSI colors: the timestamp is faint, error levels and above are red, `WARNING` is yellow, `NOTICE` is cyan, and `INFO` and `DEBUG` are green; messages are never colored. `isDecorated()` reports the choice. The standard output logger decorates only when the standard output is an interactive terminal, `NO_COLOR` is not set, and `TERM` is not `dumb`, so redirected output stays plain.
+`new ConsoleFormatter()` writes plain text. `new ConsoleFormatter(decorated: true)` adds ANSI colors: the timestamp and the diagnostic fields are faint, error levels and above are red, `WARNING` is yellow, `NOTICE` is cyan, and `INFO` and `DEBUG` are green; messages are never colored. `isDecorated()` reports the choice. The standard output logger decorates only when the standard output is an interactive terminal, `NO_COLOR` is not set, and `TERM` is not `dumb`, so redirected output stays plain.
+
+### See which work wrote a record
+
+Every logger that `LoggerFactory` creates, the standard output logger included, has `SuperKernel\Logger\Processor\DiagnosticContextProcessor`. It adds the fields of [`SuperKernel\Context\DiagnosticContext`](context.md) for the current coroutine to the record's extra data, under `SuperKernel\Logger\Constants\RecordExtraName::DiagnosticContext` (`diagnostic_context`), and `ConsoleFormatter` writes them after the first line of the message as `name=value` pairs. `super-kernel/http-server` sets `http.request.method` and `url.path` for every request, so every record written while a request is handled names it:
+
+```text
+2026-08-18T03:05:47.120+00:00 [WARNING] 404 Not Found http.request.method=GET url.path=/missing
+2026-08-18T03:05:47.310+00:00 [ERROR] RuntimeException: Order 42 could not be loaded. in /app/src/Controller/OrderController.php:31 http.request.method=GET url.path=/orders/42
+Stack trace:
+#0 /app/vendor/super-kernel/http-server/src/Routing/RouteDispatcher.php(71): Src\Controller\OrderController->show()
+```
+
+The fields follow the first line, so they stay above a stack trace. A value that is empty or contains whitespace, a quote, an equals sign, a backslash, or a control character is quoted and escaped, as in `note="two words"`. A record written without fields is unchanged. Add fields of your own with `DiagnosticContext::set()`; a formatter of your own finds them in the extra data named by `RecordExtraName::DiagnosticContext`.
 
 ### Create a logger
 
-`SuperKernel\Logger\Factory\LoggerFactory::create()` returns a `Psr\Log\LoggerInterface` backed by a synchronous Monolog logger with one stream handler:
+`SuperKernel\Logger\Factory\LoggerFactory::create()` returns a `Psr\Log\LoggerInterface` backed by a synchronous Monolog logger with one stream handler and the diagnostic processor:
 
 - `channel` and `stream` are required; the stream is a path or a PHP stream such as `php://stderr`;
 - `minimumLevel` is a PSR-3 level, `LogLevel::INFO` by default; an unknown level raises `Psr\Log\InvalidArgumentException`;
@@ -223,11 +236,14 @@ The default logger writes to the standard output, so its lines can appear before
 
 - [`super-kernel/contract`](contract.md) declares `StdoutLoggerInterface`; every package that logs depends on that interface, not on this package.
 - [`super-kernel/exception-dispatcher`](exception-dispatcher.md) writes the exceptions that no handler takes, and handler failures, through the standard output logger.
+- [`super-kernel/context`](context.md) keeps the diagnostic fields that the records show, and [`super-kernel/http-server`](http-server.md) sets `http.request.method` and `url.path` for each request.
 - [`super-kernel/di`](di.md) creates the logger and keeps it; [`super-kernel/attribute`](attribute.md) declares the `#[Provider]` and `#[FactoryProvider]` used to replace or add loggers.
 - Monolog provides the loggers, handlers, and formatters.
 
 ## What not to do
 
 **Do not replace the standard output logger with a `#[FactoryProvider]`.** The package already declares one for `StdoutLoggerInterface`, so a second one makes every container lookup that needs a new definition fail with `Factory provider for SuperKernel\Contract\StdoutLoggerInterface is declared by both <class> and SuperKernel\Logger\Provider\StdoutLoggerProvider.` Use `#[Provider(StdoutLoggerInterface::class)]` on the replacement class.
+
+**Do not put secrets or personal data into diagnostic fields.** Unlike PSR-3 context, the fields appear in every record of the work that set them. Name the work, such as a job or a tenant, and leave its data out.
 
 **Do not rely on placeholders in the console format.** `$logger->warning('Worker {workerId} stopped.', ['workerId' => 7])` prints `Worker {workerId} stopped.` literally, and the context is not shown. Put the values into the message, or use a logger with a formatter or processor that renders them.
