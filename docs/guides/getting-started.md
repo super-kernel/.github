@@ -10,7 +10,7 @@ This guide takes you from installing SKERNEL to a running SuperKernel applicatio
 
 - A Linux or macOS machine.
 - Network access. A managed PHP that is not published prebuilt is built on your machine, which needs build tools: a C compiler, `perl`, `re2c`, `autoconf`, `automake`, `cmake`, `libtool`, and `gettext`. SKERNEL never installs system packages; when a build fails, the output names what is missing.
-- Composer 2. SKERNEL downloads its own when it finds none, but changing dependencies needs Composer on your machine.
+- Nothing more. SKERNEL brings its own Composer 2, which `skernel new` uses when your machine has none and `skernel composer` uses for changing dependencies, so you need neither Composer nor PHP.
 
 SKERNEL builds, runs, and packages a project with a static PHP of its own, the managed PHP, not with the PHP on your system. **The first command that needs a managed PHP on a machine downloads it prebuilt from [super-kernel-tools/runtimes](https://github.com/super-kernel-tools/runtimes), which publishes the managed PHP of the project this guide creates.** A project with a PHP version or extensions that are not published there gets its managed PHP built from source instead, which takes a while and needs the build tools above; so does every project whose `skernel.json` sets `"prebuilt": false`. SKERNEL keeps a managed PHP in `~/.skernel`, or in the directory that `SKERNEL_HOME` names, and reuses it for every later command that needs the same PHP version and extensions.
 
@@ -139,6 +139,17 @@ skernel run swoole:start
 
 SKERNEL then checks once a second for changes to the files whose name matches a pattern of `run.watch-files`, by default `*.php`, `.env`, `.env.*`, `composer.json`, and `composer.lock`, and builds and restarts the application after each change, including the addition of a class. It never watches the vendor directory, `target/`, or directories whose name starts with a dot. `run.watch` is `false` by default.
 
+## Change the dependencies
+
+`skernel composer` runs Composer in the project with the arguments you give it, using SKERNEL's own Composer on a managed PHP, so your machine needs neither. Options for Composer go after `--`:
+
+```bash
+skernel composer require monolog/monolog
+skernel composer -- update 'super-kernel/*' -W
+```
+
+Composer checks the PHP version that the project requires but not its extensions, because SKERNEL builds the managed PHP with the extensions that the dependencies require. Composer says so on STDERR with `COMPOSER_IGNORE_PLATFORM_REQ is set to ignore ext-*. You may experience unexpected errors.` `skernel composer` does not build: `skernel run` builds before it starts the application, and `skernel build` builds without starting it. Commit `composer.json` and `composer.lock` afterwards.
+
 ## Build, then start with PHP
 
 To start the application with your own PHP, build it first:
@@ -156,7 +167,7 @@ Build artifacts written to /path/to/my-app/vendor/.cache.
 
 Before that line it lists the classes whose Attributes it could not collect. In a new project, the list names classes of optional Symfony integrations whose dependencies are not installed, such as `Symfony\Component\Console\ConsoleBundle`; your own classes should not appear in it.
 
-Your PHP must satisfy the project's requirements, including `ext-swoole`. Run `skernel build` again after `composer install` or `composer update`, after changing autoload rules, and after adding or changing annotated classes. An application started without a build, or with a build made for a different `composer.lock`, stops with a message that ends with ``Run `skernel build` to generate the project metadata.`` `composer test` builds the project before it runs the tests.
+Your PHP must satisfy the project's requirements, including `ext-swoole`. Run `skernel build` again after `skernel composer install` or `skernel composer update`, or the same commands of a Composer of your own, after changing autoload rules, and after adding or changing annotated classes. An application started without a build, or with a build made for a different `composer.lock`, stops with a message that ends with ``Run `skernel build` to generate the project metadata.`` `composer test` builds the project before it runs the tests.
 
 [Building and metadata](building-and-metadata.md) explains what the build generates and every message it can produce.
 

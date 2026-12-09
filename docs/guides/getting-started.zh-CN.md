@@ -10,7 +10,7 @@
 
 - 一台 Linux 或 macOS 机器。
 - 网络访问。没有预构建版本发布的托管 PHP 会在你的机器上构建，这需要构建工具：C 编译器、`perl`、`re2c`、`autoconf`、`automake`、`cmake`、`libtool` 和 `gettext`。SKERNEL 从不安装系统软件包；构建失败时，输出会指出缺少什么。
-- Composer 2。找不到 Composer 时，SKERNEL 会下载自己的 Composer，但修改依赖需要你机器上的 Composer。
+- 不需要其他东西。SKERNEL 自带 Composer 2：你的机器上没有 Composer 时 `skernel new` 会使用它，修改依赖时 `skernel composer` 也使用它，因此你既不需要 Composer，也不需要 PHP。
 
 SKERNEL 用它自己的静态 PHP（托管 PHP）来构建、运行和打包项目，而不是使用系统上的 PHP。**在一台机器上，第一个需要托管 PHP 的命令会从 [super-kernel-tools/runtimes](https://github.com/super-kernel-tools/runtimes) 下载预构建的版本，本指南所创建项目的托管 PHP 就发布在那里。** 如果项目的 PHP 版本或扩展没有在那里发布，它的托管 PHP 就改为从源码构建，这需要一段时间，也需要上面的构建工具；`skernel.json` 中设置了 `"prebuilt": false` 的项目同样如此。SKERNEL 把托管 PHP 保存在 `~/.skernel` 或 `SKERNEL_HOME` 指定的目录中，之后凡是需要相同 PHP 版本和扩展的命令都会复用它。
 
@@ -139,6 +139,17 @@ skernel run swoole:start
 
 这样 SKERNEL 每秒检查一次名称与 `run.watch-files` 中某个模式匹配的文件是否变化，默认模式为 `*.php`、`.env`、`.env.*`、`composer.json` 和 `composer.lock`，并在每次变化（包括添加类）之后构建并重启应用。它从不监视依赖目录、`target/` 以及名称以点开头的目录。`run.watch` 默认为 `false`。
 
+## 修改依赖
+
+`skernel composer` 在项目中用你给出的参数运行 Composer，使用的是 SKERNEL 自己的 Composer 和受管 PHP，因此你的机器上不需要这两者。给 Composer 的选项放在 `--` 之后：
+
+```bash
+skernel composer require monolog/monolog
+skernel composer -- update 'super-kernel/*' -W
+```
+
+Composer 会检查项目要求的 PHP 版本，但不检查扩展，因为 SKERNEL 会用依赖所需的扩展构建受管 PHP。Composer 会在 STDERR 上说明这一点：`COMPOSER_IGNORE_PLATFORM_REQ is set to ignore ext-*. You may experience unexpected errors.` `skernel composer` 不会构建项目：`skernel run` 会在启动应用之前构建，`skernel build` 只构建而不启动。之后请提交 `composer.json` 和 `composer.lock`。
+
 ## 先构建，再用 PHP 启动
 
 要用你自己的 PHP 启动应用，请先构建它：
@@ -156,7 +167,7 @@ Build artifacts written to /path/to/my-app/vendor/.cache.
 
 在这一行之前，它会列出无法收集其注解的类。在新项目中，这个列表会列出依赖未安装的可选 Symfony 集成中的类，例如 `Symfony\Component\Console\ConsoleBundle`；你自己的类不应该出现在其中。
 
-你的 PHP 必须满足项目的要求，包括 `ext-swoole`。在 `composer install` 或 `composer update` 之后、修改自动加载规则之后，以及添加或修改带注解的类之后，请重新运行 `skernel build`。没有构建、或者构建所对应的 `composer.lock` 已经不同时，应用启动会停止，并给出以 ``Run `skernel build` to generate the project metadata.`` 结尾的消息。`composer test` 会在运行测试之前构建项目。
+你的 PHP 必须满足项目的要求，包括 `ext-swoole`。在 `skernel composer install` 或 `skernel composer update`（或你自己的 Composer 的同样命令）之后、修改自动加载规则之后，以及添加或修改带注解的类之后，请重新运行 `skernel build`。没有构建、或者构建所对应的 `composer.lock` 已经不同时，应用启动会停止，并给出以 ``Run `skernel build` to generate the project metadata.`` 结尾的消息。`composer test` 会在运行测试之前构建项目。
 
 [构建与元数据](building-and-metadata.zh-CN.md)说明了构建生成的内容以及它可能产生的每一条消息。
 
