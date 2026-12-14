@@ -84,8 +84,7 @@ final readonly class MountTicker implements ListenerInterface
 在由 `super-kernel/skeleton` 创建的应用中，构建项目并启动它：
 
 ```bash
-skernel build
-php bin/bootstrap.php swoole:start
+skernel run swoole:start
 ```
 
 它会在服务器的日志行旁边打印 `Tick 1`、`Tick 2` 和 `Tick 3`。随后计时子进程退出并被回收，而服务器继续运行；按 Ctrl+C 停止它。
@@ -155,8 +154,7 @@ final readonly class SwooleConfig implements SwooleConfigInterface
 要在后台运行，请让 `daemon()` 返回 `true`，并让 `pidFile()` 返回一个绝对路径。`super-kernel/skeleton` 的配置已经返回绝对路径，因此只需把 `daemon()` 改为 `return true;`。此后，命令在主进程转入后台后立即返回，而主进程会一直运行到被停止：
 
 ```bash
-skernel build
-php bin/bootstrap.php swoole:start
+skernel run swoole:start
 kill -TERM "$(cat vendor/.cache/super-kernel.pid)"
 ```
 

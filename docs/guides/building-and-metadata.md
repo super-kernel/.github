@@ -13,7 +13,7 @@ Discovering services means loading every class of every installed package and re
 - `skernel build` loads the project's classes in separate PHP processes, collects their Attributes, and writes the results.
 - At start, `super-kernel/metadata` restores the package metadata, `super-kernel/annotator` restores the Attribute records, and `super-kernel/di` builds the container from them. Restoration only reads generated files and hashes `composer.lock`: it never scans sources, parses Composer files, or starts a process, so it also works after the project moves and inside a packaged application.
 
-The cost is that the metadata must match the code. `skernel run` and `skernel package` build before they run or archive, so the question only arises when you start the PHP entry yourself.
+The cost is that the metadata must match the code. `skernel run` and `skernel package` build before they run or archive, so the question only arises when you start a project's bootstrap entry yourself.
 
 ## What `skernel build` generates
 

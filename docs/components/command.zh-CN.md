@@ -54,9 +54,8 @@ final class HelloCommand extends SymfonyCommand
 构建项目，然后分别用名称和别名运行命令：
 
 ```bash
-skernel build
-php bin/bootstrap.php app:hello
-php bin/bootstrap.php hello
+skernel run app:hello
+skernel run hello
 ```
 
 它会打印：
@@ -130,8 +129,7 @@ final class CountInvoicesCommand extends SymfonyCommand
 构建项目并运行命令：
 
 ```bash
-skernel build
-php bin/bootstrap.php invoice:count
+skernel run invoice:count
 ```
 
 它会打印：

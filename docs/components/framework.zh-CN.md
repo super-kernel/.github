@@ -8,7 +8,7 @@
 
 ## 用途
 
-`super-kernel/framework` 提供入口脚本所运行的应用。容器把它创建为 `SuperKernel\Contract\ApplicationInterface`：一个以根包命名的 Symfony Console 应用，接入应用的 PSR-14 事件分发器和共享的异常分发器。
+`super-kernel/framework` 提供由 SKERNEL 写入的入口所运行的应用。容器把它创建为 `SuperKernel\Contract\ApplicationInterface`：一个以根包命名的 Symfony Console 应用，接入应用的 PSR-14 事件分发器和共享的异常分发器。
 
 本包既不决定有哪些命令，也不决定命令做什么。命令由 `super-kernel/command` 注册；服务器、协议回调和日志记录器属于提供它们的包，本包也不依赖 Swoole。异常处理器用 `super-kernel/exception-dispatcher` 声明。
 
@@ -18,61 +18,58 @@
 
 共享接口只声明 `run(): int`，因此按 `ApplicationInterface` 编写类型的代码不需要任何 Symfony 类。该对象是一个 `SuperKernel\Framework\Application`，它继承 `Symfony\Component\Console\Application`，保留其输入、输出、命令和执行 API，包括 `run()` 的可选输入和输出参数。
 
-入口脚本从容器中解析应用并运行它。入口脚本，保存为 `bin/bootstrap.php`：
-
-```php
-#!/usr/bin/env php
-<?php
-
-declare(strict_types=1);
-
-use SuperKernel\Context\ApplicationContext;
-use SuperKernel\Contract\ApplicationInterface;
-
-require dirname(__DIR__) . '/vendor/autoload.php';
-
-exit(ApplicationContext::getContainer()->get(ApplicationInterface::class)->run());
-```
+项目的入口由 SKERNEL 在构建、运行或打包项目时自行写入：入口从容器中解析应用并运行它，因此项目不需要入口脚本。`skernel run` 会把它的参数传给应用。
 
 Symfony Console 的自动退出得到保留：`run()` 以命令的状态结束进程。嵌入应用的测试或其他调用方在具体类上调用 `setAutoExit(false)` 关闭自动退出，并传入自己的输入和输出。
 
-运行应用并读取其输出的脚本，保存为 `bin/version.php`：
+运行应用并读取其输出的测试，保存为 `tests/VersionTest.php`。进程中创建的第一个应用会注册它的异常处理器（见[处理未被捕获的异常](#处理未被捕获的异常)），而 PHPUnit 会把留下处理器的测试报告为 risky，所以测试要把 PHP 之前的处理器还回去：
 
 ```php
 <?php
 
 declare(strict_types=1);
 
+namespace Src\Tests;
+
+use PHPUnit\Framework\TestCase;
 use SuperKernel\Context\ApplicationContext;
 use SuperKernel\Contract\ApplicationInterface;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
 
-require dirname(__DIR__) . '/vendor/autoload.php';
+final class VersionTest extends TestCase
+{
+    public function testTheApplicationReportsItsVersion(): void
+    {
+        $application = ApplicationContext::getContainer()->get(ApplicationInterface::class);
+        self::assertInstanceOf(Application::class, $application);
 
-$application = ApplicationContext::getContainer()->get(ApplicationInterface::class);
-assert($application instanceof Application);
+        $application->setAutoExit(false);
+        $output = new BufferedOutput();
 
-$application->setAutoExit(false);
+        self::assertSame(0, $application->run(new ArrayInput(['--version' => true]), $output));
+        self::assertSame('acme/billing 1.2.3', trim($output->fetch()));
+    }
 
-$output = new BufferedOutput();
-$status = $application->run(new ArrayInput(['--version' => true]), $output);
-
-echo trim($output->fetch()), " (status {$status})", PHP_EOL;
+    protected function tearDown(): void
+    {
+        restore_exception_handler();
+    }
+}
 ```
 
-构建项目并运行脚本：
+构建项目并运行测试：
 
 ```bash
 skernel build
-php bin/version.php
+vendor/bin/phpunit tests/VersionTest.php
 ```
 
-它会打印：
+最后会打印：
 
 ```text
-acme/billing 1.2.3 (status 0)
+OK (1 test, 3 assertions)
 ```
 
 ### 为应用命名并指定版本
@@ -89,8 +86,7 @@ acme/billing 1.2.3 (status 0)
 构建项目并查询版本：
 
 ```bash
-skernel build
-php bin/bootstrap.php --version
+skernel run -- --version
 ```
 
 它会打印：
@@ -167,8 +163,7 @@ final readonly class ReportFailure implements ExceptionHandlerInterface
 构建项目，运行命令并打印其状态：
 
 ```bash
-skernel build
-php bin/bootstrap.php invoice:import; echo "status $?"
+skernel run invoice:import; echo "status $?"
 ```
 
 它会打印：
@@ -182,7 +177,7 @@ status 1
 
 ### 处理未被捕获的异常
 
-应用启动时，本包把 `SuperKernel\Framework\ExceptionHandler\ProcessExceptionHandler` 注册为进程的 PHP 异常处理器。它以 `PHP_INT_MAX` 优先级监听 `BeforeApplicationStart`，先于所有普通监听器，并且每个进程最多注册一次。此后未被捕获的异常会交给同一个异常分发器，然后进程以状态 `1` 退出。该处理器不处理警告，不恢复执行，也不决定任何协议特定的操作。入口脚本不需要为它编写代码。
+应用启动时，本包把 `SuperKernel\Framework\ExceptionHandler\ProcessExceptionHandler` 注册为进程的 PHP 异常处理器。它以 `PHP_INT_MAX` 优先级监听 `BeforeApplicationStart`，先于所有普通监听器，并且每个进程最多注册一次。此后未被捕获的异常会交给同一个异常分发器，然后进程以状态 `1` 退出。该处理器不处理警告，不恢复执行，也不决定任何协议特定的操作。无论是 SKERNEL 写入的入口还是引导入口，都不需要为它编写代码。
 
 `handle()` 把一个异常交给分发器而不结束进程。
 
@@ -259,8 +254,7 @@ final readonly class AnnounceCommand implements ListenerInterface
 构建项目并再次运行命令：
 
 ```bash
-skernel build
-php bin/bootstrap.php invoice:import
+skernel run invoice:import
 ```
 
 它会打印：

@@ -8,7 +8,7 @@
 
 ## 用途
 
-`super-kernel/context` 回答运行中的应用的两个彼此独立的问题。`ApplicationContext` 回答“这个进程使用哪个容器？”：入口点（例如 `bin/bootstrap.php` 或服务器回调）从它获取容器。`Context` 回答“哪些值属于当前正在运行的工作？”：基础设施代码把短期值（例如请求标识符）交给同一协程中更下层的代码，而不必在每次调用中传递它们。`DiagnosticContext` 为诊断回答“这是什么工作？”：它的命名字段（例如正在处理的 HTTP 请求的方法和路径）会出现在这项工作写出的每条日志记录中。
+`super-kernel/context` 回答运行中的应用的两个彼此独立的问题。`ApplicationContext` 回答“这个进程使用哪个容器？”：入口点（例如 SKERNEL 写入的入口或服务器回调）从它获取容器。`Context` 回答“哪些值属于当前正在运行的工作？”：基础设施代码把短期值（例如请求标识符）交给同一协程中更下层的代码，而不必在每次调用中传递它们。`DiagnosticContext` 为诊断回答“这是什么工作？”：它的命名字段（例如正在处理的 HTTP 请求的方法和路径）会出现在这项工作写出的每条日志记录中。
 
 本包只依赖 PHP 和 `psr/container`。`super-kernel/di` 和 Swoole 扩展是可选的；有了它们，容器会被自动创建，值会按协程和线程分别保存。
 
@@ -268,7 +268,7 @@ Billing
 ## 与其他包的关系
 
 - [`super-kernel/di`](di.zh-CN.md) 提供 `ContainerProvider`，`getContainer()` 调用它，用 `skernel build` 的元数据创建默认容器。
-- 骨架项目的 `bin/bootstrap.php` 从 `ApplicationContext` 获取容器，并运行 [`super-kernel/framework`](framework.zh-CN.md) 的应用。
+- SKERNEL 写入的入口从 `ApplicationContext` 获取容器，并运行 [`super-kernel/framework`](framework.zh-CN.md) 的应用。
 - [`super-kernel/support`](support.zh-CN.md) 在 `make()` 中使用 `ApplicationContext` 的容器。
 - [`super-kernel/swoole`](swoole.zh-CN.md) 和各个服务器包运行协程和线程，`Context` 为它们分开保存值。
 - [`super-kernel/logger`](logger.zh-CN.md) 把 `DiagnosticContext` 的字段写在每条记录的消息之后，[`super-kernel/http-server`](http-server.zh-CN.md) 为每个请求设置 `http.request.method` 和 `url.path`。

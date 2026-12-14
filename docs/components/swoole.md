@@ -84,8 +84,7 @@ final readonly class MountTicker implements ListenerInterface
 In an application created from `super-kernel/skeleton`, build the project and start it:
 
 ```bash
-skernel build
-php bin/bootstrap.php swoole:start
+skernel run swoole:start
 ```
 
 It prints `Tick 1`, `Tick 2`, and `Tick 3` next to the server's log lines. The ticker child then exits and is reaped while the server keeps running; press Ctrl+C to stop it.
@@ -155,8 +154,7 @@ The options follow Swoole 6.2.3. `swoole.enable_coroutine` is not an INI directi
 To run in the background, return `true` from `daemon()` and an absolute path from `pidFile()`. The configuration of `super-kernel/skeleton` already returns an absolute path, so it is enough to change `daemon()` to `return true;`. Then the command returns as soon as the main process has detached, and the main process keeps running until it is stopped:
 
 ```bash
-skernel build
-php bin/bootstrap.php swoole:start
+skernel run swoole:start
 kill -TERM "$(cat vendor/.cache/super-kernel.pid)"
 ```
 

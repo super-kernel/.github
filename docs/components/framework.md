@@ -8,7 +8,7 @@ Package: [`super-kernel/framework`](https://github.com/super-kernel/framework) Â
 
 ## Purpose
 
-`super-kernel/framework` provides the application that an entry script runs. The container creates it as `SuperKernel\Contract\ApplicationInterface`: a Symfony Console application named after the root package, connected to the application's PSR-14 event dispatcher and to the shared exception dispatcher.
+`super-kernel/framework` provides the application that the entry SKERNEL writes runs. The container creates it as `SuperKernel\Contract\ApplicationInterface`: a Symfony Console application named after the root package, connected to the application's PSR-14 event dispatcher and to the shared exception dispatcher.
 
 The package decides neither which commands exist nor what a command does. Commands are registered by `super-kernel/command`; servers, protocol callbacks, and loggers belong to the packages that provide them, and the package does not depend on Swoole. Exception handlers are declared with `super-kernel/exception-dispatcher`.
 
@@ -18,61 +18,58 @@ The package decides neither which commands exist nor what a command does. Comman
 
 The shared interface declares only `run(): int`, so code typed against `ApplicationInterface` needs no Symfony class. The object is a `SuperKernel\Framework\Application`, which extends `Symfony\Component\Console\Application` and keeps its input, output, command, and execution APIs, including the optional input and output parameters of `run()`.
 
-An entry script resolves the application from the container and runs it. Entry script, saved as `bin/bootstrap.php`:
-
-```php
-#!/usr/bin/env php
-<?php
-
-declare(strict_types=1);
-
-use SuperKernel\Context\ApplicationContext;
-use SuperKernel\Contract\ApplicationInterface;
-
-require dirname(__DIR__) . '/vendor/autoload.php';
-
-exit(ApplicationContext::getContainer()->get(ApplicationInterface::class)->run());
-```
+SKERNEL writes the entry of a project itself when it builds, runs, or packages the project: the entry resolves the application from the container and runs it, so a project needs no entry script. `skernel run` passes its arguments to the application.
 
 Symfony Console's auto-exit is kept: `run()` ends the process with the command's status. A test or another caller that embeds the application turns auto-exit off with `setAutoExit(false)` on the concrete class, and passes its own input and output.
 
-A script that runs the application and reads its output, saved as `bin/version.php`:
+A test that runs the application and reads its output, saved as `tests/VersionTest.php`. The first application created in a process registers its exception handler, as [Handle throwables that nothing catches](#handle-throwables-that-nothing-catches) describes, and PHPUnit reports a test that leaves a handler behind as risky, so the test gives PHP its previous handler back:
 
 ```php
 <?php
 
 declare(strict_types=1);
 
+namespace Src\Tests;
+
+use PHPUnit\Framework\TestCase;
 use SuperKernel\Context\ApplicationContext;
 use SuperKernel\Contract\ApplicationInterface;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
 
-require dirname(__DIR__) . '/vendor/autoload.php';
+final class VersionTest extends TestCase
+{
+    public function testTheApplicationReportsItsVersion(): void
+    {
+        $application = ApplicationContext::getContainer()->get(ApplicationInterface::class);
+        self::assertInstanceOf(Application::class, $application);
 
-$application = ApplicationContext::getContainer()->get(ApplicationInterface::class);
-assert($application instanceof Application);
+        $application->setAutoExit(false);
+        $output = new BufferedOutput();
 
-$application->setAutoExit(false);
+        self::assertSame(0, $application->run(new ArrayInput(['--version' => true]), $output));
+        self::assertSame('acme/billing 1.2.3', trim($output->fetch()));
+    }
 
-$output = new BufferedOutput();
-$status = $application->run(new ArrayInput(['--version' => true]), $output);
-
-echo trim($output->fetch()), " (status {$status})", PHP_EOL;
+    protected function tearDown(): void
+    {
+        restore_exception_handler();
+    }
+}
 ```
 
-Build the project and run the script:
+Build the project and run the test:
 
 ```bash
 skernel build
-php bin/version.php
+vendor/bin/phpunit tests/VersionTest.php
 ```
 
-It prints:
+It ends with:
 
 ```text
-acme/billing 1.2.3 (status 0)
+OK (1 test, 3 assertions)
 ```
 
 ### Name and version the application
@@ -89,8 +86,7 @@ The root `composer.json` names the application. Its `name` becomes the applicati
 Build the project and ask for the version:
 
 ```bash
-skernel build
-php bin/bootstrap.php --version
+skernel run -- --version
 ```
 
 It prints:
@@ -167,8 +163,7 @@ final readonly class ReportFailure implements ExceptionHandlerInterface
 Build the project, run the command, and print its status:
 
 ```bash
-skernel build
-php bin/bootstrap.php invoice:import; echo "status $?"
+skernel run invoice:import; echo "status $?"
 ```
 
 It prints:
@@ -182,7 +177,7 @@ Without a matching handler, `super-kernel/exception-dispatcher` writes the compl
 
 ### Handle throwables that nothing catches
 
-When the application starts, the package registers `SuperKernel\Framework\ExceptionHandler\ProcessExceptionHandler` as PHP's exception handler for the process. It listens to `BeforeApplicationStart` at priority `PHP_INT_MAX`, before every ordinary listener, and registers at most once per process. A throwable that nothing catches afterwards is sent to the same exception dispatcher, and the process then exits with status `1`. The handler does not handle warnings, does not resume execution, and decides no protocol-specific action. An entry script needs no code for it.
+When the application starts, the package registers `SuperKernel\Framework\ExceptionHandler\ProcessExceptionHandler` as PHP's exception handler for the process. It listens to `BeforeApplicationStart` at priority `PHP_INT_MAX`, before every ordinary listener, and registers at most once per process. A throwable that nothing catches afterwards is sent to the same exception dispatcher, and the process then exits with status `1`. The handler does not handle warnings, does not resume execution, and decides no protocol-specific action. The entry, whether SKERNEL writes it or a bootstrap entry, needs no code for it.
 
 `handle()` sends a throwable to the dispatcher without ending the process.
 
@@ -259,8 +254,7 @@ final readonly class AnnounceCommand implements ListenerInterface
 Build the project and run the command again:
 
 ```bash
-skernel build
-php bin/bootstrap.php invoice:import
+skernel run invoice:import
 ```
 
 It prints:

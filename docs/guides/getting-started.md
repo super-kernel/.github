@@ -46,11 +46,12 @@ Project created in /path/to/my-app.
 
 The directory must not exist or must be empty.
 
+In a terminal, the template asks whether to add a bootstrap entry script, `bin/bootstrap.php`. The answer defaults to no, and the rest of this guide assumes it: SKERNEL writes the project's entry itself when it builds, runs, or packages the project, so the project needs no entry script. `skernel new -n` answers no without asking.
+
 ## What the project contains
 
 | Path | Content |
 | --- | --- |
-| `bin/bootstrap.php` | The PHP entry: it obtains the application container and runs the application with the command-line arguments. |
 | `src/Controller/TestController.php` | An HTTP controller with two routes, `GET /index` and `GET /user`. |
 | `src/Service/TestService.php` | The service that `/index` uses. |
 | `src/Aspect/TestAspect.php` | An aspect that logs before and after `TestService::getA()`. |
@@ -156,13 +157,12 @@ skernel composer -- update 'super-kernel/*' -W
 
 Composer checks the PHP version that the project requires but not its extensions, because SKERNEL builds the managed PHP with the extensions that the dependencies require. Composer says so on STDERR with `COMPOSER_IGNORE_PLATFORM_REQ is set to ignore ext-*. You may experience unexpected errors.` `skernel composer` does not build: `skernel run` builds before it starts the application, and `skernel build` builds without starting it. Commit `composer.json` and `composer.lock` afterwards.
 
-## Build, then start with PHP
+## Build without starting
 
-To start the application with your own PHP, build it first:
+`skernel run` builds before it starts the application. `skernel build` builds without starting it:
 
 ```bash
 skernel build
-php bin/bootstrap.php swoole:start
 ```
 
 `skernel build` writes the build artifacts to `vendor/.cache` and prints on success:
@@ -173,7 +173,7 @@ Build artifacts written to /path/to/my-app/vendor/.cache.
 
 Before that line it lists the classes whose Attributes it could not collect. In a new project, the list names classes of optional Symfony integrations whose dependencies are not installed, such as `Symfony\Component\Console\ConsoleBundle`; your own classes should not appear in it.
 
-Your PHP must satisfy the project's requirements, including `ext-swoole`. Run `skernel build` again after `skernel composer install` or `skernel composer update`, or the same commands of a Composer of your own, after changing autoload rules, and after adding or changing annotated classes. An application started without a build, or with a build made for a different `composer.lock`, stops with a message that ends with ``Run `skernel build` to generate the project metadata.`` `composer test` builds the project before it runs the tests.
+Run `skernel build` again after `skernel composer install` or `skernel composer update`, or the same commands of a Composer of your own, after changing autoload rules, and after adding or changing annotated classes. An application started without a build, or with a build made for a different `composer.lock`, stops with a message that ends with ``Run `skernel build` to generate the project metadata.`` `composer test` builds the project before it runs the tests. A project that has the bootstrap entry starts with your own PHP after a build, as in `php bin/bootstrap.php swoole:start`; that PHP must satisfy the project's requirements, including `ext-swoole`.
 
 [Building and metadata](building-and-metadata.md) explains what the build generates and every message it can produce.
 
