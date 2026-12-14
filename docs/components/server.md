@@ -172,8 +172,7 @@ echo fread($client, 1024), PHP_EOL;
 Build the project, start it, and run the client from another terminal:
 
 ```bash
-skernel build
-php bin/bootstrap.php swoole:start
+skernel run swoole:start
 php bin/echo-client.php
 ```
 
@@ -258,7 +257,7 @@ final class Heartbeat implements UserProcessInterface
 }
 ```
 
-After `skernel build`, `php bin/bootstrap.php swoole:start` prints a `Heartbeat from worker …` line every second until the server stops.
+`skernel run swoole:start` prints a `Heartbeat from worker …` line every second until the server stops.
 
 The container provides `SuperKernel\Server\Contract\UserProcessManagerInterface` with every `#[UserProcess]` class registered, in the order the build found them. A class with `workNums` of `0` is not created; a disabled class is created once but adds no workers. Code that runs before the server starts, such as an `AfterMainServerCreated` listener, can register more:
 

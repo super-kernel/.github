@@ -54,9 +54,8 @@ final class HelloCommand extends SymfonyCommand
 Build the project and run the command by its name and by its alias:
 
 ```bash
-skernel build
-php bin/bootstrap.php app:hello
-php bin/bootstrap.php hello
+skernel run app:hello
+skernel run hello
 ```
 
 It prints:
@@ -130,8 +129,7 @@ final class CountInvoicesCommand extends SymfonyCommand
 Build the project and run the command:
 
 ```bash
-skernel build
-php bin/bootstrap.php invoice:count
+skernel run invoice:count
 ```
 
 It prints:

@@ -172,8 +172,7 @@ echo fread($client, 1024), PHP_EOL;
 构建项目，启动它，然后在另一个终端中运行客户端：
 
 ```bash
-skernel build
-php bin/bootstrap.php swoole:start
+skernel run swoole:start
 php bin/echo-client.php
 ```
 
@@ -258,7 +257,7 @@ final class Heartbeat implements UserProcessInterface
 }
 ```
 
-运行 `skernel build` 之后，`php bin/bootstrap.php swoole:start` 每秒打印一行 `Heartbeat from worker …`，直到服务器停止。
+`skernel run swoole:start` 每秒打印一行 `Heartbeat from worker …`，直到服务器停止。
 
 容器提供的 `SuperKernel\Server\Contract\UserProcessManagerInterface` 已经按构建发现它们的顺序注册了每个 `#[UserProcess]` 类。`workNums` 为 `0` 的类不会被创建；被禁用的类会被创建一次，但不会添加工作进程。在服务器启动之前运行的代码（例如 `AfterMainServerCreated` 监听器）可以注册更多：
 

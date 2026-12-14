@@ -8,7 +8,7 @@ Package: [`super-kernel/context`](https://github.com/super-kernel/context) · [P
 
 ## Purpose
 
-`super-kernel/context` answers two separate questions of a running application. `ApplicationContext` answers "which container does this process use?": entry points, such as `bin/bootstrap.php` or a server callback, take the container from it. `Context` answers "which values belong to the work running right now?": infrastructure code hands short-lived values, such as a request identifier, to code further down the same coroutine without passing them through every call. `DiagnosticContext` answers "what is this work?" for diagnostics: its named fields, such as the method and path of the HTTP request being served, appear in every log record that the work writes.
+`super-kernel/context` answers two separate questions of a running application. `ApplicationContext` answers "which container does this process use?": entry points, such as the entry that SKERNEL writes or a server callback, take the container from it. `Context` answers "which values belong to the work running right now?": infrastructure code hands short-lived values, such as a request identifier, to code further down the same coroutine without passing them through every call. `DiagnosticContext` answers "what is this work?" for diagnostics: its named fields, such as the method and path of the HTTP request being served, appear in every log record that the work writes.
 
 The package requires only PHP and `psr/container`. `super-kernel/di` and the Swoole extension are optional; with them, the container is created automatically and values are kept per coroutine and thread.
 
@@ -268,7 +268,7 @@ Billing
 ## Relation to other packages
 
 - [`super-kernel/di`](di.md) provides `ContainerProvider`, which `getContainer()` calls to create the default container from the metadata of `skernel build`.
-- The skeleton's `bin/bootstrap.php` takes the container from `ApplicationContext` and runs the application of [`super-kernel/framework`](framework.md).
+- The entry that SKERNEL writes takes the container from `ApplicationContext` and runs the application of [`super-kernel/framework`](framework.md).
 - [`super-kernel/support`](support.md) uses the container of `ApplicationContext` in `make()`.
 - [`super-kernel/swoole`](swoole.md) and the server packages run the coroutines and threads whose values `Context` separates.
 - [`super-kernel/logger`](logger.md) writes the fields of `DiagnosticContext` after the message of every record, and [`super-kernel/http-server`](http-server.md) sets `http.request.method` and `url.path` for each request.

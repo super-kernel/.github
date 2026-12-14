@@ -8,7 +8,7 @@
 
 ## 用途
 
-`super-kernel/framework` 提供入口脚本所运行的应用。容器把它创建为 `SuperKernel\Contract\ApplicationInterface`：一个以根包命名的 Symfony Console 应用，接入应用的 PSR-14 事件分发器和共享的异常分发器。
+`super-kernel/framework` 提供由 SKERNEL 写入的入口所运行的应用。容器把它创建为 `SuperKernel\Contract\ApplicationInterface`：一个以根包命名的 Symfony Console 应用，接入应用的 PSR-14 事件分发器和共享的异常分发器。
 
 本包既不决定有哪些命令，也不决定命令做什么。命令由 `super-kernel/command` 注册；服务器、协议回调和日志记录器属于提供它们的包，本包也不依赖 Swoole。异常处理器用 `super-kernel/exception-dispatcher` 声明。
 
@@ -18,21 +18,7 @@
 
 共享接口只声明 `run(): int`，因此按 `ApplicationInterface` 编写类型的代码不需要任何 Symfony 类。该对象是一个 `SuperKernel\Framework\Application`，它继承 `Symfony\Component\Console\Application`，保留其输入、输出、命令和执行 API，包括 `run()` 的可选输入和输出参数。
 
-入口脚本从容器中解析应用并运行它。入口脚本，保存为 `bin/bootstrap.php`：
-
-```php
-#!/usr/bin/env php
-<?php
-
-declare(strict_types=1);
-
-use SuperKernel\Context\ApplicationContext;
-use SuperKernel\Contract\ApplicationInterface;
-
-require dirname(__DIR__) . '/vendor/autoload.php';
-
-exit(ApplicationContext::getContainer()->get(ApplicationInterface::class)->run());
-```
+项目的入口由 SKERNEL 在构建、运行或打包项目时自行写入：入口从容器中解析应用并运行它，因此项目不需要入口脚本。`skernel run` 会把它的参数传给应用。
 
 Symfony Console 的自动退出得到保留：`run()` 以命令的状态结束进程。嵌入应用的测试或其他调用方在具体类上调用 `setAutoExit(false)` 关闭自动退出，并传入自己的输入和输出。
 
@@ -89,8 +75,7 @@ acme/billing 1.2.3 (status 0)
 构建项目并查询版本：
 
 ```bash
-skernel build
-php bin/bootstrap.php --version
+skernel run -- --version
 ```
 
 它会打印：
@@ -167,8 +152,7 @@ final readonly class ReportFailure implements ExceptionHandlerInterface
 构建项目，运行命令并打印其状态：
 
 ```bash
-skernel build
-php bin/bootstrap.php invoice:import; echo "status $?"
+skernel run invoice:import; echo "status $?"
 ```
 
 它会打印：
@@ -259,8 +243,7 @@ final readonly class AnnounceCommand implements ListenerInterface
 构建项目并再次运行命令：
 
 ```bash
-skernel build
-php bin/bootstrap.php invoice:import
+skernel run invoice:import
 ```
 
 它会打印：

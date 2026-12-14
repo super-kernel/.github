@@ -8,7 +8,7 @@ Package: [`super-kernel/framework`](https://github.com/super-kernel/framework) Â
 
 ## Purpose
 
-`super-kernel/framework` provides the application that an entry script runs. The container creates it as `SuperKernel\Contract\ApplicationInterface`: a Symfony Console application named after the root package, connected to the application's PSR-14 event dispatcher and to the shared exception dispatcher.
+`super-kernel/framework` provides the application that the entry SKERNEL writes runs. The container creates it as `SuperKernel\Contract\ApplicationInterface`: a Symfony Console application named after the root package, connected to the application's PSR-14 event dispatcher and to the shared exception dispatcher.
 
 The package decides neither which commands exist nor what a command does. Commands are registered by `super-kernel/command`; servers, protocol callbacks, and loggers belong to the packages that provide them, and the package does not depend on Swoole. Exception handlers are declared with `super-kernel/exception-dispatcher`.
 
@@ -18,21 +18,7 @@ The package decides neither which commands exist nor what a command does. Comman
 
 The shared interface declares only `run(): int`, so code typed against `ApplicationInterface` needs no Symfony class. The object is a `SuperKernel\Framework\Application`, which extends `Symfony\Component\Console\Application` and keeps its input, output, command, and execution APIs, including the optional input and output parameters of `run()`.
 
-An entry script resolves the application from the container and runs it. Entry script, saved as `bin/bootstrap.php`:
-
-```php
-#!/usr/bin/env php
-<?php
-
-declare(strict_types=1);
-
-use SuperKernel\Context\ApplicationContext;
-use SuperKernel\Contract\ApplicationInterface;
-
-require dirname(__DIR__) . '/vendor/autoload.php';
-
-exit(ApplicationContext::getContainer()->get(ApplicationInterface::class)->run());
-```
+SKERNEL writes the entry of a project itself when it builds, runs, or packages the project: the entry resolves the application from the container and runs it, so a project needs no entry script. `skernel run` passes its arguments to the application.
 
 Symfony Console's auto-exit is kept: `run()` ends the process with the command's status. A test or another caller that embeds the application turns auto-exit off with `setAutoExit(false)` on the concrete class, and passes its own input and output.
 
@@ -89,8 +75,7 @@ The root `composer.json` names the application. Its `name` becomes the applicati
 Build the project and ask for the version:
 
 ```bash
-skernel build
-php bin/bootstrap.php --version
+skernel run -- --version
 ```
 
 It prints:
@@ -167,8 +152,7 @@ final readonly class ReportFailure implements ExceptionHandlerInterface
 Build the project, run the command, and print its status:
 
 ```bash
-skernel build
-php bin/bootstrap.php invoice:import; echo "status $?"
+skernel run invoice:import; echo "status $?"
 ```
 
 It prints:
@@ -259,8 +243,7 @@ final readonly class AnnounceCommand implements ListenerInterface
 Build the project and run the command again:
 
 ```bash
-skernel build
-php bin/bootstrap.php invoice:import
+skernel run invoice:import
 ```
 
 It prints:

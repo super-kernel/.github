@@ -13,7 +13,7 @@ SuperKernel 应用启动时不会发现它的类。`skernel build` 一次性发�
 - `skernel build` 在独立的 PHP 进程中加载项目的类，收集它们的注解，并写出结果。
 - 启动时，`super-kernel/metadata` 恢复包元数据，`super-kernel/annotator` 恢复注解记录，`super-kernel/di` 用它们构建容器。恢复只读取生成的文件并对 `composer.lock` 计算哈希：它从不扫描源码、解析 Composer 文件或启动进程，因此项目移动之后以及在打包后的应用中同样能工作。
 
-代价是元数据必须与代码一致。`skernel run` 和 `skernel package` 在运行或归档之前都会先构建，因此只有在你自己启动 PHP 入口时才需要考虑这个问题。
+代价是元数据必须与代码一致。`skernel run` 和 `skernel package` 在运行或归档之前都会先构建，因此只有在你自己启动项目的引导入口时才需要考虑这个问题。
 
 ## `skernel build` 生成什么
 

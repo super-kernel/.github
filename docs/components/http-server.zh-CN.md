@@ -110,8 +110,7 @@ final readonly class WidgetController
 在由 `super-kernel/skeleton` 创建的应用中构建并启动它，然后在另一个终端中发送请求：
 
 ```bash
-skernel build
-php bin/bootstrap.php swoole:start
+skernel run swoole:start
 curl 'http://127.0.0.1:9600/widgets/gear/3?currency=USD'
 curl -i -X POST http://127.0.0.1:9600/widgets/spring
 curl -i -X PATCH http://127.0.0.1:9600/widgets/spring
@@ -261,7 +260,7 @@ final readonly class ReportController
 }
 ```
 
-运行 `skernel build` 和 `php bin/bootstrap.php swoole:start` 之后，分别带和不带密钥请求该流：
+运行 `skernel run swoole:start` 之后，分别带和不带密钥请求该流：
 
 ```bash
 curl -i http://127.0.0.1:9600/reports/progress

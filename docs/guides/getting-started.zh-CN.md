@@ -46,11 +46,12 @@ Project created in /path/to/my-app.
 
 目标目录必须不存在或为空。
 
+在终端中，模板会询问是否添加引导入口脚本 `bin/bootstrap.php`。默认回答为否，本指南后文也按此假设：SKERNEL 在构建、运行或打包项目时会自行写入项目的入口，因此项目不需要入口脚本。`skernel new -n` 不提问，直接按否处理。
+
 ## 项目包含什么
 
 | 路径 | 内容 |
 | --- | --- |
-| `bin/bootstrap.php` | PHP 入口：获取应用容器，并用命令行参数运行应用。 |
 | `src/Controller/TestController.php` | 一个带有两个路由 `GET /index` 和 `GET /user` 的 HTTP 控制器。 |
 | `src/Service/TestService.php` | `/index` 使用的服务。 |
 | `src/Aspect/TestAspect.php` | 一个在 `TestService::getA()` 前后记录日志的切面。 |
@@ -156,13 +157,12 @@ skernel composer -- update 'super-kernel/*' -W
 
 Composer 会检查项目要求的 PHP 版本，但不检查扩展，因为 SKERNEL 会用依赖所需的扩展构建受管 PHP。Composer 会在 STDERR 上说明这一点：`COMPOSER_IGNORE_PLATFORM_REQ is set to ignore ext-*. You may experience unexpected errors.` `skernel composer` 不会构建项目：`skernel run` 会在启动应用之前构建，`skernel build` 只构建而不启动。之后请提交 `composer.json` 和 `composer.lock`。
 
-## 先构建，再用 PHP 启动
+## 只构建，不启动
 
-要用你自己的 PHP 启动应用，请先构建它：
+`skernel run` 会在启动应用之前构建。`skernel build` 只构建而不启动：
 
 ```bash
 skernel build
-php bin/bootstrap.php swoole:start
 ```
 
 `skernel build` 把构建产物写入 `vendor/.cache`，成功时打印：
@@ -173,7 +173,7 @@ Build artifacts written to /path/to/my-app/vendor/.cache.
 
 在这一行之前，它会列出无法收集其注解的类。在新项目中，这个列表会列出依赖未安装的可选 Symfony 集成中的类，例如 `Symfony\Component\Console\ConsoleBundle`；你自己的类不应该出现在其中。
 
-你的 PHP 必须满足项目的要求，包括 `ext-swoole`。在 `skernel composer install` 或 `skernel composer update`（或你自己的 Composer 的同样命令）之后、修改自动加载规则之后，以及添加或修改带注解的类之后，请重新运行 `skernel build`。没有构建、或者构建所对应的 `composer.lock` 已经不同时，应用启动会停止，并给出以 ``Run `skernel build` to generate the project metadata.`` 结尾的消息。`composer test` 会在运行测试之前构建项目。
+在 `skernel composer install` 或 `skernel composer update`（或你自己的 Composer 的同样命令）之后、修改自动加载规则之后，以及添加或修改带注解的类之后，请重新运行 `skernel build`。没有构建、或者构建所对应的 `composer.lock` 已经不同时，应用启动会停止，并给出以 ``Run `skernel build` to generate the project metadata.`` 结尾的消息。`composer test` 会在运行测试之前构建项目。带有引导入口的项目在构建之后用你自己的 PHP 启动，例如 `php bin/bootstrap.php swoole:start`；这个 PHP 必须满足项目的要求，包括 `ext-swoole`。
 
 [构建与元数据](building-and-metadata.zh-CN.md)说明了构建生成的内容以及它可能产生的每一条消息。
 

@@ -60,8 +60,7 @@ final readonly class NameTheApplication implements ListenerInterface
 构建项目并运行应用：
 
 ```bash
-skernel build
-php bin/bootstrap.php --version
+skernel run -- --version
 ```
 
 输出以 `Billing` 开头。抛出异常的监听器会中止启动：容器对 `ApplicationInterface` 的查找以 `SuperKernel\Di\Exception\ResolutionException` 失败，其前一个异常（previous）就是监听器抛出的异常；应用既不会被返回，也不会运行。

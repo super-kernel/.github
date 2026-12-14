@@ -110,8 +110,7 @@ final readonly class WidgetController
 In an application created from `super-kernel/skeleton`, build and start it, then send requests from another terminal:
 
 ```bash
-skernel build
-php bin/bootstrap.php swoole:start
+skernel run swoole:start
 curl 'http://127.0.0.1:9600/widgets/gear/3?currency=USD'
 curl -i -X POST http://127.0.0.1:9600/widgets/spring
 curl -i -X PATCH http://127.0.0.1:9600/widgets/spring
@@ -261,7 +260,7 @@ final readonly class ReportController
 }
 ```
 
-After `skernel build` and `php bin/bootstrap.php swoole:start`, request the stream with and without the key:
+After `skernel run swoole:start`, request the stream with and without the key:
 
 ```bash
 curl -i http://127.0.0.1:9600/reports/progress

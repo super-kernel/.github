@@ -60,8 +60,7 @@ final readonly class NameTheApplication implements ListenerInterface
 Build the project and run the application:
 
 ```bash
-skernel build
-php bin/bootstrap.php --version
+skernel run -- --version
 ```
 
 The output starts with `Billing`. A listener that throws stops the start: the container's lookup of `ApplicationInterface` fails with a `SuperKernel\Di\Exception\ResolutionException` whose previous exception is the listener's, and the application is neither returned nor run.
