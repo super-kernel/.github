@@ -26,6 +26,12 @@ chmod +x skernel
 
 `--version` 会打印 `SKERNEL` 及其版本。本指南其余部分把该二进制文件称为 `skernel`，因此请把它放到 `PATH` 中的某个目录里。之后可以用 `skernel self-update` 把它替换为最新发布。
 
+然后启用 shell 补全，这样按 Tab 就能补全 SKERNEL 的命令及其选项。bash 把这一行加入 `~/.bashrc`（只需一次），然后打开新的 shell；zsh 和 fish 的写法见 [SKERNEL 的 README](https://github.com/super-kernel-tools/skernel/blob/main/README.zh-CN.md#shell-补全)：
+
+```bash
+echo 'eval "$(skernel completion bash)"' >> ~/.bashrc
+```
+
 ## 创建项目
 
 ```bash

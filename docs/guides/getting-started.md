@@ -26,6 +26,12 @@ chmod +x skernel
 
 `--version` prints `SKERNEL` followed by its version. The rest of this guide calls the binary `skernel`, so put it in a directory on your `PATH`. `skernel self-update` later replaces it with the latest release.
 
+Then enable shell completion, so that Tab completes SKERNEL's commands and their options. In bash, add its line to `~/.bashrc` once and start a new shell; the [SKERNEL README](https://github.com/super-kernel-tools/skernel#shell-completion) gives the lines for zsh and fish:
+
+```bash
+echo 'eval "$(skernel completion bash)"' >> ~/.bashrc
+```
+
 ## Create a project
 
 ```bash
