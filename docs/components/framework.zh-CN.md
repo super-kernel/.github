@@ -22,43 +22,54 @@
 
 Symfony Console 的自动退出得到保留：`run()` 以命令的状态结束进程。嵌入应用的测试或其他调用方在具体类上调用 `setAutoExit(false)` 关闭自动退出，并传入自己的输入和输出。
 
-运行应用并读取其输出的脚本，保存为 `bin/version.php`：
+运行应用并读取其输出的测试，保存为 `tests/VersionTest.php`。进程中创建的第一个应用会注册它的异常处理器（见[处理未被捕获的异常](#处理未被捕获的异常)），而 PHPUnit 会把留下处理器的测试报告为 risky，所以测试要把 PHP 之前的处理器还回去：
 
 ```php
 <?php
 
 declare(strict_types=1);
 
+namespace Src\Tests;
+
+use PHPUnit\Framework\TestCase;
 use SuperKernel\Context\ApplicationContext;
 use SuperKernel\Contract\ApplicationInterface;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
 
-require dirname(__DIR__) . '/vendor/autoload.php';
+final class VersionTest extends TestCase
+{
+    public function testTheApplicationReportsItsVersion(): void
+    {
+        $application = ApplicationContext::getContainer()->get(ApplicationInterface::class);
+        self::assertInstanceOf(Application::class, $application);
 
-$application = ApplicationContext::getContainer()->get(ApplicationInterface::class);
-assert($application instanceof Application);
+        $application->setAutoExit(false);
+        $output = new BufferedOutput();
 
-$application->setAutoExit(false);
+        self::assertSame(0, $application->run(new ArrayInput(['--version' => true]), $output));
+        self::assertSame('acme/billing 1.2.3', trim($output->fetch()));
+    }
 
-$output = new BufferedOutput();
-$status = $application->run(new ArrayInput(['--version' => true]), $output);
-
-echo trim($output->fetch()), " (status {$status})", PHP_EOL;
+    protected function tearDown(): void
+    {
+        restore_exception_handler();
+    }
+}
 ```
 
-构建项目并运行脚本：
+构建项目并运行测试：
 
 ```bash
 skernel build
-php bin/version.php
+vendor/bin/phpunit tests/VersionTest.php
 ```
 
-它会打印：
+最后会打印：
 
 ```text
-acme/billing 1.2.3 (status 0)
+OK (1 test, 3 assertions)
 ```
 
 ### 为应用命名并指定版本
@@ -166,7 +177,7 @@ status 1
 
 ### 处理未被捕获的异常
 
-应用启动时，本包把 `SuperKernel\Framework\ExceptionHandler\ProcessExceptionHandler` 注册为进程的 PHP 异常处理器。它以 `PHP_INT_MAX` 优先级监听 `BeforeApplicationStart`，先于所有普通监听器，并且每个进程最多注册一次。此后未被捕获的异常会交给同一个异常分发器，然后进程以状态 `1` 退出。该处理器不处理警告，不恢复执行，也不决定任何协议特定的操作。入口脚本不需要为它编写代码。
+应用启动时，本包把 `SuperKernel\Framework\ExceptionHandler\ProcessExceptionHandler` 注册为进程的 PHP 异常处理器。它以 `PHP_INT_MAX` 优先级监听 `BeforeApplicationStart`，先于所有普通监听器，并且每个进程最多注册一次。此后未被捕获的异常会交给同一个异常分发器，然后进程以状态 `1` 退出。该处理器不处理警告，不恢复执行，也不决定任何协议特定的操作。无论是 SKERNEL 写入的入口还是引导入口，都不需要为它编写代码。
 
 `handle()` 把一个异常交给分发器而不结束进程。
 
