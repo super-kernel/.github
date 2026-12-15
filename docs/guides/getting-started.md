@@ -61,7 +61,8 @@ In a terminal, the template asks whether to add a bootstrap entry script, `bin/b
 | `src/Process/TestProcess.php` | A background process example, disabled by default. |
 | `tests/` | PHPUnit tests. |
 | `composer.lock` | The locked dependency versions. Commit it: `skernel package` installs from it, and the build metadata is bound to it. |
-| `composer.json` | The SuperKernel packages, the `Src\` namespace under `src/`, and the scripts `start` (`skernel run swoole:start`) and `test` (`skernel build`, then PHPUnit). |
+| `composer.json` | The SuperKernel packages and the `Src\` namespace under `src/`. |
+| `skernel.json.dist` | The commands that SKERNEL runs for the project: `start`, `test`, `format`, and `format:check`. |
 
 The project requires PHP `>=8.4.27 <8.5` and `ext-swoole >=6.2.3 <6.3`; SKERNEL's managed PHP includes every extension the project requires.
 
@@ -71,10 +72,10 @@ Change `name` in `composer.json` to your own package name, such as `acme/my-app`
 
 ```bash
 cd my-app
-skernel run swoole:start
+skernel start
 ```
 
-`run` builds the project, then starts it with the managed PHP and passes `swoole:start` to the application, which starts the Swoole HTTP server. The first run on a machine also downloads the managed PHP. The log shows the listener:
+`start` runs the steps that the project declares for it in `skernel.json.dist`. Its step `run swoole:start` builds the project, then starts it with the managed PHP and passes `swoole:start` to the application, which starts the Swoole HTTP server. The first run on a machine also downloads the managed PHP. The log shows the listener:
 
 ```text
 [NOTICE] Swoole main server started in base mode.
@@ -91,11 +92,11 @@ curl http://127.0.0.1:9600/user
 
 The first prints `1`, a counter that grows with each request, and the server logs `Before Src\Service\TestService::getA().` and `After Src\Service\TestService::getA().` from the aspect. The second prints `{"id":1,"name":"Example"}`. An unknown path, such as `/missing`, returns status 404 with `{"error":"Not Found"}`.
 
-Press Ctrl+C to stop the application; SKERNEL stops it before it exits. `composer start` runs the same `skernel run swoole:start`.
+Press Ctrl+C to stop the application; SKERNEL stops it before it exits. `skernel run swoole:start` builds and starts the application the same way, once, without watching the project.
 
-## Change a class and rebuild
+## Change a class
 
-The application does not scan the project when it starts: it loads the metadata that the last build collected from your classes and their Attributes. Every `skernel run` builds first, so restarting picks up your changes.
+The application does not scan the project when it starts: it loads the metadata that the last build collected from your classes and their Attributes. `skernel start` watches the project: after each change it stops the application, builds the project again, and starts it over, so the running application picks up your changes.
 
 Add a controller. Save it as `src/Controller/HelloController.php`:
 
@@ -120,31 +121,19 @@ final readonly class HelloController
 }
 ```
 
-Every build also regenerates Composer's autoloader, so a new class needs only the next build. Run the application again:
+Every build also regenerates Composer's autoloader, so a new class needs nothing but its file. A moment after you save it, the log shows `The project changed; starting over.` and then the listener again, and `curl http://127.0.0.1:9600/hello/world` prints `Hello, world!`. A change to an existing class works the same way.
 
-```bash
-skernel run swoole:start
-```
+`start` checks once a second for changes to the files whose name matches a pattern of its `watch-files`, by default `*.php`, `.env`, `.env.*`, `composer.json`, and `composer.lock`. It never watches the vendor directory, `target/`, or directories whose name starts with a dot.
 
-`curl http://127.0.0.1:9600/hello/world` now prints `Hello, world!`. A change to an existing class also needs only the next build.
-
-To rebuild and restart on every change, turn on watching in the project's configuration file. SKERNEL reads a project's settings from `skernel.json` in the project directory, or from `skernel.json.dist` when there is no `skernel.json`; the two files are never merged, and the settings have no command-line options. Commit shared settings as `skernel.json.dist`, and keep a `skernel.json` for one machine out of version control. Save it as `skernel.json`:
+SKERNEL reads a project's settings from `skernel.json.dist`, which the project commits, and from `skernel.json` over it, which one machine keeps out of version control: objects merge key by key, and a list or a single value replaces the shared one. The settings have no command-line options. To start the project without watching on your machine, save this as `skernel.json`:
 
 ```json
 {
-    "run": {
-        "watch": true
+    "commands": {
+        "start": {"watch": false}
     }
 }
 ```
-
-Then run the application as before:
-
-```bash
-skernel run swoole:start
-```
-
-SKERNEL then checks once a second for changes to the files whose name matches a pattern of `run.watch-files`, by default `*.php`, `.env`, `.env.*`, `composer.json`, and `composer.lock`, and builds and restarts the application after each change, including the addition of a class. It never watches the vendor directory, `target/`, or directories whose name starts with a dot. `run.watch` is `false` by default.
 
 ## Change the dependencies
 
@@ -155,11 +144,11 @@ skernel composer require monolog/monolog
 skernel composer -- update 'super-kernel/*' -W
 ```
 
-Composer checks the PHP version that the project requires but not its extensions, because SKERNEL builds the managed PHP with the extensions that the dependencies require. Composer says so on STDERR with `COMPOSER_IGNORE_PLATFORM_REQ is set to ignore ext-*. You may experience unexpected errors.` `skernel composer` does not build: `skernel run` builds before it starts the application, and `skernel build` builds without starting it. Commit `composer.json` and `composer.lock` afterwards.
+Composer checks the PHP version that the project requires but not its extensions, because SKERNEL builds the managed PHP with the extensions that the dependencies require. Composer says so on STDERR with `COMPOSER_IGNORE_PLATFORM_REQ is set to ignore ext-*. You may experience unexpected errors.` `skernel composer` does not build: a running `skernel start` sees the changed `composer.json` and `composer.lock` and starts over with a new build, `skernel run` builds before it starts the application, and `skernel build` builds without starting it. Commit `composer.json` and `composer.lock` afterwards.
 
 ## Build without starting
 
-`skernel run` builds before it starts the application. `skernel build` builds without starting it:
+`skernel start` and `skernel run` build before they start the application. `skernel build` builds without starting it:
 
 ```bash
 skernel build
@@ -173,9 +162,17 @@ Build artifacts written to /path/to/my-app/vendor/.cache.
 
 Before that line it lists the classes whose Attributes it could not collect. In a new project, the list names classes of optional Symfony integrations whose dependencies are not installed, such as `Symfony\Component\Console\ConsoleBundle`; your own classes should not appear in it.
 
-Run `skernel build` again after `skernel composer install` or `skernel composer update`, or the same commands of a Composer of your own, after changing autoload rules, and after adding or changing annotated classes. An application started without a build, or with a build made for a different `composer.lock`, stops with a message that ends with ``Run `skernel build` to generate the project metadata.`` `composer test` builds the project before it runs the tests. A project that has the bootstrap entry starts with your own PHP after a build, as in `php bin/bootstrap.php swoole:start`; that PHP must satisfy the project's requirements, including `ext-swoole`.
+Run `skernel build` again after `skernel composer install` or `skernel composer update`, or the same commands of a Composer of your own, after changing autoload rules, and after adding or changing annotated classes. An application started without a build, or with a build made for a different `composer.lock`, stops with a message that ends with ``Run `skernel build` to generate the project metadata.`` A project that has the bootstrap entry starts with your own PHP after a build, as in `php bin/bootstrap.php swoole:start`; that PHP must satisfy the project's requirements, including `ext-swoole`.
 
 [Building and metadata](building-and-metadata.md) explains what the build generates and every message it can produce.
+
+## Test the project
+
+```bash
+skernel test
+```
+
+`test` runs the steps that the project declares for it: `build`, then `exec phpunit`, which runs PHPUnit from the project's dependencies on the managed PHP, so the tests have the extensions that the project requires. Arguments after `--` go to PHPUnit, as in `skernel test -- --filter=TestService`. `skernel format:check` checks the format of the code with PHP-CS-Fixer, and `skernel format` corrects it.
 
 ## Package the application
 
@@ -195,13 +192,10 @@ The file is named after the last part of the root package's name, so `target/my-
 ./target/my-app swoole:start
 ```
 
-The package leaves out `.env` and `.env.*` in the project directory, and `skernel.json` and `skernel.json.dist`; a packaged application reads its environment from the process environment. The `package` settings change what it writes: `package.phar` set to `true` writes a PHAR instead of an executable, `package.dev` set to `true` includes development dependencies, `package.output` names another path, relative to the project directory, and `package.runtime` names a micro runtime of your own instead of the managed one. For example, this configuration makes `skernel package` write a PHAR to `dist/my-app.phar` instead. Save it as `skernel.json`:
+The package leaves out `.env` and `.env.*` in the project directory, and `skernel.json` and `skernel.json.dist`; a packaged application reads its environment from the process environment. The `package` settings change what it writes: `package.phar` set to `true` writes a PHAR instead of an executable, `package.dev` set to `true` includes development dependencies, `package.output` names another path, relative to the project directory, and `package.runtime` names a micro runtime of your own instead of the managed one. For example, this configuration makes `skernel package` write a PHAR to `dist/my-app.phar` instead. Save it as `skernel.json`, or add its `package` to the `skernel.json` that you have:
 
 ```json
 {
-    "run": {
-        "watch": true
-    },
     "package": {
         "output": "dist/my-app.phar",
         "phar": true
@@ -216,4 +210,4 @@ The package leaves out `.env` and `.env.*` in the project directory, and `skerne
 - [Building and metadata](building-and-metadata.md): what the build writes, and how a missing or outdated build is reported.
 - [SuperKernel DI](../components/di.md): declaring services and injecting them.
 - [SuperKernel Event](../components/event.md): acting when the application starts or is built.
-- The [SKERNEL README](https://github.com/super-kernel-tools/skernel#readme): every command, and every setting of the `skernel.json` configuration file with its default.
+- The [SKERNEL README](https://github.com/super-kernel-tools/skernel#readme): every command, the commands that a project declares, and every setting of `skernel.json` and `skernel.json.dist` with its default.
