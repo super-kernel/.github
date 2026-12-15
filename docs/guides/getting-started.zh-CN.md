@@ -61,7 +61,8 @@ Project created in /path/to/my-app.
 | `src/Process/TestProcess.php` | 一个后台进程示例，默认禁用。 |
 | `tests/` | PHPUnit 测试。 |
 | `composer.lock` | 锁定的依赖版本。请提交它：`skernel package` 从它安装依赖，构建元数据也与它绑定。 |
-| `composer.json` | SuperKernel 各包、`src/` 下的 `Src\` 命名空间，以及脚本 `start`（`skernel run swoole:start`）和 `test`（先 `skernel build`，再运行 PHPUnit）。 |
+| `composer.json` | SuperKernel 各包，以及 `src/` 下的 `Src\` 命名空间。 |
+| `skernel.json.dist` | SKERNEL 为项目运行的命令：`start`、`test`、`format` 和 `format:check`。 |
 
 项目要求 PHP `>=8.4.27 <8.5` 和 `ext-swoole >=6.2.3 <6.3`；SKERNEL 的托管 PHP 包含项目要求的所有扩展。
 
@@ -71,10 +72,10 @@ Project created in /path/to/my-app.
 
 ```bash
 cd my-app
-skernel run swoole:start
+skernel start
 ```
 
-`run` 先构建项目，然后用托管 PHP 启动它，并把 `swoole:start` 传给应用，由应用启动 Swoole HTTP 服务器。在一台机器上第一次运行时，还会下载托管 PHP。日志会显示监听器：
+`start` 运行项目在 `skernel.json.dist` 中为它声明的步骤。它的步骤 `run swoole:start` 先构建项目，然后用托管 PHP 启动它，并把 `swoole:start` 传给应用，由应用启动 Swoole HTTP 服务器。在一台机器上第一次运行时，还会下载托管 PHP。日志会显示监听器：
 
 ```text
 [NOTICE] Swoole main server started in base mode.
@@ -91,11 +92,11 @@ curl http://127.0.0.1:9600/user
 
 第一个请求打印 `1`，这是一个随每次请求递增的计数器，同时服务器会记录切面输出的 `Before Src\Service\TestService::getA().` 和 `After Src\Service\TestService::getA().`。第二个请求打印 `{"id":1,"name":"Example"}`。未知路径（例如 `/missing`）返回状态码 404 和 `{"error":"Not Found"}`。
 
-按 Ctrl+C 停止应用；SKERNEL 会在退出之前先停止它。`composer start` 运行的是同一条 `skernel run swoole:start`。
+按 Ctrl+C 停止应用；SKERNEL 会在退出之前先停止它。`skernel run swoole:start` 以同样的方式构建并启动应用，但只运行一次，不监视项目。
 
-## 修改类并重新构建
+## 修改类
 
-应用启动时不会扫描项目：它加载上一次构建从你的类及其注解中收集到的元数据。每次 `skernel run` 都会先构建，因此重新启动就能获得你的修改。
+应用启动时不会扫描项目：它加载上一次构建从你的类及其注解中收集到的元数据。`skernel start` 会监视项目：每次变化之后，它停止应用、重新构建项目并从头再来，因此正在运行的应用会获得你的修改。
 
 添加一个控制器。将它保存为 `src/Controller/HelloController.php`：
 
@@ -120,31 +121,19 @@ final readonly class HelloController
 }
 ```
 
-每次构建都会重新生成 Composer 的自动加载器，因此新类只需要下一次构建。再次运行应用：
+每次构建都会重新生成 Composer 的自动加载器，因此新类只需要它的文件。保存之后片刻，日志会显示 `The project changed; starting over.`，随后再次显示监听器，`curl http://127.0.0.1:9600/hello/world` 会打印 `Hello, world!`。修改已有的类也是如此。
 
-```bash
-skernel run swoole:start
-```
+`start` 每秒检查一次名称与其 `watch-files` 中某个模式匹配的文件是否变化，默认模式为 `*.php`、`.env`、`.env.*`、`composer.json` 和 `composer.lock`。它从不监视依赖目录、`target/` 以及名称以点开头的目录。
 
-现在 `curl http://127.0.0.1:9600/hello/world` 会打印 `Hello, world!`。修改已有的类同样只需要下一次构建。
-
-要在每次修改后重新构建并重启，请在项目的配置文件中开启监视。SKERNEL 从项目目录的 `skernel.json` 读取项目的设置，没有 `skernel.json` 时改读 `skernel.json.dist`；两个文件从不合并，这些设置也没有命令行选项。共享的设置请作为 `skernel.json.dist` 提交，只用于一台机器的 `skernel.json` 不要纳入版本控制。将它保存为 `skernel.json`：
+SKERNEL 从项目提交的 `skernel.json.dist` 读取项目的设置，再读取叠加在其上的 `skernel.json`，后者只用于一台机器，不纳入版本控制：对象逐键合并，列表或单个值则替换共享的值。这些设置没有命令行选项。要在你的机器上启动项目而不监视，请将下面的内容保存为 `skernel.json`：
 
 ```json
 {
-    "run": {
-        "watch": true
+    "commands": {
+        "start": {"watch": false}
     }
 }
 ```
-
-然后像之前一样运行应用：
-
-```bash
-skernel run swoole:start
-```
-
-这样 SKERNEL 每秒检查一次名称与 `run.watch-files` 中某个模式匹配的文件是否变化，默认模式为 `*.php`、`.env`、`.env.*`、`composer.json` 和 `composer.lock`，并在每次变化（包括添加类）之后构建并重启应用。它从不监视依赖目录、`target/` 以及名称以点开头的目录。`run.watch` 默认为 `false`。
 
 ## 修改依赖
 
@@ -155,11 +144,11 @@ skernel composer require monolog/monolog
 skernel composer -- update 'super-kernel/*' -W
 ```
 
-Composer 会检查项目要求的 PHP 版本，但不检查扩展，因为 SKERNEL 会用依赖所需的扩展构建受管 PHP。Composer 会在 STDERR 上说明这一点：`COMPOSER_IGNORE_PLATFORM_REQ is set to ignore ext-*. You may experience unexpected errors.` `skernel composer` 不会构建项目：`skernel run` 会在启动应用之前构建，`skernel build` 只构建而不启动。之后请提交 `composer.json` 和 `composer.lock`。
+Composer 会检查项目要求的 PHP 版本，但不检查扩展，因为 SKERNEL 会用依赖所需的扩展构建受管 PHP。Composer 会在 STDERR 上说明这一点：`COMPOSER_IGNORE_PLATFORM_REQ is set to ignore ext-*. You may experience unexpected errors.` `skernel composer` 不会构建项目：正在运行的 `skernel start` 会察觉 `composer.json` 和 `composer.lock` 的变化，并重新构建、从头再来；`skernel run` 会在启动应用之前构建，`skernel build` 只构建而不启动。之后请提交 `composer.json` 和 `composer.lock`。
 
 ## 只构建，不启动
 
-`skernel run` 会在启动应用之前构建。`skernel build` 只构建而不启动：
+`skernel start` 和 `skernel run` 会在启动应用之前构建。`skernel build` 只构建而不启动：
 
 ```bash
 skernel build
@@ -173,9 +162,17 @@ Build artifacts written to /path/to/my-app/vendor/.cache.
 
 在这一行之前，它会列出无法收集其注解的类。在新项目中，这个列表会列出依赖未安装的可选 Symfony 集成中的类，例如 `Symfony\Component\Console\ConsoleBundle`；你自己的类不应该出现在其中。
 
-在 `skernel composer install` 或 `skernel composer update`（或你自己的 Composer 的同样命令）之后、修改自动加载规则之后，以及添加或修改带注解的类之后，请重新运行 `skernel build`。没有构建、或者构建所对应的 `composer.lock` 已经不同时，应用启动会停止，并给出以 ``Run `skernel build` to generate the project metadata.`` 结尾的消息。`composer test` 会在运行测试之前构建项目。带有引导入口的项目在构建之后用你自己的 PHP 启动，例如 `php bin/bootstrap.php swoole:start`；这个 PHP 必须满足项目的要求，包括 `ext-swoole`。
+在 `skernel composer install` 或 `skernel composer update`（或你自己的 Composer 的同样命令）之后、修改自动加载规则之后，以及添加或修改带注解的类之后，请重新运行 `skernel build`。没有构建、或者构建所对应的 `composer.lock` 已经不同时，应用启动会停止，并给出以 ``Run `skernel build` to generate the project metadata.`` 结尾的消息。带有引导入口的项目在构建之后用你自己的 PHP 启动，例如 `php bin/bootstrap.php swoole:start`；这个 PHP 必须满足项目的要求，包括 `ext-swoole`。
 
 [构建与元数据](building-and-metadata.zh-CN.md)说明了构建生成的内容以及它可能产生的每一条消息。
+
+## 测试项目
+
+```bash
+skernel test
+```
+
+`test` 运行项目为它声明的步骤：先 `build`，再 `exec phpunit`，后者在托管 PHP 上运行项目依赖中的 PHPUnit，因此测试具备项目要求的扩展。`--` 之后的参数交给 PHPUnit，例如 `skernel test -- --filter=TestService`。`skernel format:check` 用 PHP-CS-Fixer 检查代码格式，`skernel format` 则修正格式。
 
 ## 打包应用
 
@@ -195,13 +192,10 @@ Package written to /path/to/my-app/target/my-app.
 ./target/my-app swoole:start
 ```
 
-打包结果不包含项目目录中的 `.env` 和 `.env.*`，也不包含 `skernel.json` 和 `skernel.json.dist`；打包后的应用从进程环境读取它的环境。`package` 的设置决定写出什么：`package.phar` 为 `true` 时写出 PHAR 而不是可执行文件，`package.dev` 为 `true` 时包含开发依赖，`package.output` 指定另一个相对于项目目录的路径，`package.runtime` 用你自己的 micro 运行时代替托管的运行时。例如，下面的配置让 `skernel package` 改为把 PHAR 写到 `dist/my-app.phar`。将它保存为 `skernel.json`：
+打包结果不包含项目目录中的 `.env` 和 `.env.*`，也不包含 `skernel.json` 和 `skernel.json.dist`；打包后的应用从进程环境读取它的环境。`package` 的设置决定写出什么：`package.phar` 为 `true` 时写出 PHAR 而不是可执行文件，`package.dev` 为 `true` 时包含开发依赖，`package.output` 指定另一个相对于项目目录的路径，`package.runtime` 用你自己的 micro 运行时代替托管的运行时。例如，下面的配置让 `skernel package` 改为把 PHAR 写到 `dist/my-app.phar`。将它保存为 `skernel.json`，或者把其中的 `package` 加入你已有的 `skernel.json`：
 
 ```json
 {
-    "run": {
-        "watch": true
-    },
     "package": {
         "output": "dist/my-app.phar",
         "phar": true
@@ -216,4 +210,4 @@ Package written to /path/to/my-app/target/my-app.
 - [构建与元数据](building-and-metadata.zh-CN.md)：构建写出什么，以及缺失或过期的构建如何报告。
 - [SuperKernel DI](../components/di.zh-CN.md)：声明服务并注入它们。
 - [SuperKernel Event](../components/event.zh-CN.md)：在应用启动或构建时执行操作。
-- [SKERNEL README](https://github.com/super-kernel-tools/skernel/blob/main/README.zh-CN.md)：每个命令，以及 `skernel.json` 配置文件的每个设置及其默认值。
+- [SKERNEL README](https://github.com/super-kernel-tools/skernel/blob/main/README.zh-CN.md)：每个命令、项目声明的命令，以及 `skernel.json` 和 `skernel.json.dist` 的每个设置及其默认值。

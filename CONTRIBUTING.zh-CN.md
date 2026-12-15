@@ -25,6 +25,8 @@ composer format:check
 
 `composer format` 会应用 `composer format:check` 报告的格式修正。
 
+项目模板 `super-kernel/skeleton` 是一个 SuperKernel 项目，因此由 [SKERNEL](https://github.com/super-kernel-tools/skernel) 运行它的测试和格式检查：`skernel test` 和 `skernel format:check`，`skernel format` 则应用格式修正。
+
 ## 受环境限制的测试
 
 部分测试套件包含需要特定环境的测试，例如带 Swoole 线程支持的 ZTS PHP，或一个可随时丢弃的 Redis 服务器。缺少相应环境时，PHPUnit 会跳过这些测试，跳过信息会写明缺少的前提条件。
