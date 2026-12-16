@@ -29,7 +29,7 @@ Applications use it in two ways that share connections and transactions: SQL wit
 | `charset` | `'utf8mb4'` | The character set of the connection. |
 | `collation` | `null` | A collation for the character set; `null` keeps the character set's default. |
 | `timezone` | `null` | The session time zone, an offset such as `+08:00` or a zone name such as `UTC` that PHP also knows. Dates are exchanged in it; `null` keeps the server's zone and exchanges dates in PHP's default zone. |
-| `connectTimeout` | `1` | Whole seconds allowed to connect. |
+| `connectTimeout` | `1` | Whole seconds allowed to establish a connection, from the TCP connection through the server's handshake to the session settings. Statements have no such bound. |
 
 Declare the items in a class marked with `#[Configuration(MysqlConfig::class)]` that implements `SuperKernel\Contract\MultipleConfigInterface`. Each public method without parameters that is marked with `#[Configuration]` returns one item, named by the method name. With one item, it is the default; with several, `#[Configuration(default: true)]` marks the default. An unknown name never falls back to another item. `super-kernel/config` finds the class, creates each item when it is first needed, and keeps that object.
 
@@ -344,6 +344,7 @@ A pool belongs to the process and the thread that created it; using it from anot
 | A borrow outside a coroutine | `MySQL connection acquisition requires an active Swoole coroutine.` (`PoolException`) |
 | A coroutine without the socket hook of its host | `A coroutine can use MySQL only with Swoole's socket hooks, or each query blocks its thread; enable them with the server setting hook_flags or Swoole\Runtime::enableCoroutine(), such as SWOOLE_HOOK_ALL.` (`MysqlConnectionException`) |
 | Connecting fails | `Connecting to MySQL failed with MySQL error 1045.`, with the driver's message in the cause (`MysqlConnectionException`) |
+| Connecting in a coroutine takes longer than `connectTimeout`, as with a server that accepts the connection and never answers | `Connecting to MySQL took longer than its connect timeout of 1 s.`, with the driver's message in the cause (`MysqlConnectionException`) |
 | A `Database` used by another coroutine | `The MySQL database belongs to another coroutine; get one in this coroutine from MysqlFactory.` (`LogicException`) |
 | A `Database` used after its coroutine ended | `The MySQL session has already finished.` (`LogicException`) |
 | A binding of another type, or INF or NAN | `A MySQL binding must be null, a scalar, a DateTimeInterface, or a BackedEnum; stdClass was given.` or `A MySQL binding must be a finite float; MySQL stores no INF or NAN.` (`InvalidArgumentException`) |
