@@ -95,7 +95,7 @@ final class RedisConfigurations implements MultipleConfigInterface
 
 `SuperKernel\Redis\Factory\RedisFactory` has one method, `get(?string $name = null, ?int $database = null): \Redis`. `get()` and `get(null)` use the default item; a name selects that item's server, credentials, timeouts, database, and pool. `$database` replaces only the database selected on the connection, without changing the item. Receive the factory through constructor injection, and call `get()` where the connection is used.
 
-The result is a real `\Redis` object with phpredis's own signatures, return values, and errors, including by-reference cursors for `scan()`, `hScan()`, `sScan()`, and `zScan()`. New connections are not persistent, have automatic retries disabled (`OPT_MAX_RETRIES` is `0`) and the serializer off, and are authenticated and switched to their database before the caller receives them; when that fails, the connection is discarded. The package does not change Swoole's runtime hooks: enable the socket hooks in the application so that Redis I/O yields to other coroutines.
+The result is a real `\Redis` object with phpredis's own signatures, return values, and errors, including by-reference cursors for `scan()`, `hScan()`, `sScan()`, and `zScan()`. New connections are not persistent, have automatic retries disabled (`OPT_MAX_RETRIES` is `0`) and the serializer off, and are authenticated and switched to their database before the caller receives them; when that fails, the connection is discarded. The package does not change Swoole's runtime hooks, and it refuses to open a connection in a coroutine that lacks the TCP socket hook, because Redis I/O would then block every coroutine of the thread. `Swoole\Coroutine\run()` enables the hooks, but a Swoole server starts its workers without them unless its settings say otherwise: add `Swoole\Constant::OPTION_HOOK_FLAGS => SWOOLE_HOOK_ALL` to the `settings()` of your `SwooleServerConfigInterface`.
 
 A service that counts page visits on the cache connection, saved as `src/Redis/VisitCounter.php`:
 
@@ -328,6 +328,7 @@ Closing a connection when its coroutine ends happens in a deferred callback, whi
 | One `PoolOption` in two items | `A pool option cannot be reused with another Redis configuration.` (`InvalidArgumentException`) |
 | One `RedisConnectionFactory` in two items | `A Redis connection factory belongs to one Redis option.` (`InvalidArgumentException`) |
 | A borrow outside a coroutine | `Redis connection acquisition requires an active Swoole coroutine.` (`PoolException`) |
+| A connection opened in a coroutine without Swoole's TCP socket hook | `A coroutine can use Redis only with Swoole's socket hooks, or each command blocks its thread; enable them with the server setting hook_flags or Swoole\Runtime::enableCoroutine(), such as SWOOLE_HOOK_ALL.` (`RedisConnectionException`) |
 | A pool used from another process or thread | `A Redis pool cannot be shared between processes or threads.` (`PoolException`) |
 | `discard()` from another coroutine | `The Redis connection does not belong to the current coroutine.` (`PoolException`) |
 | The proxy before `RedisFactory` exists | `The Redis proxy requires initialization through RedisFactoryProvider.` (`LogicException`) |

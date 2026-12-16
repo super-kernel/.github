@@ -31,7 +31,7 @@ SuperKernel 是一个面向组件的 PHP 框架，用于常驻运行的 Swoole �
 ## 环境要求
 
 - PHP `>=8.4.27 <8.5`
-- 基于 Swoole 的组件需要 `ext-swoole >=6.2.3 <6.3`：`http-server`、`pool`、`process`、`server`、`skeleton` 和 `swoole`
+- 基于 Swoole 的组件需要 `ext-swoole >=6.2.3 <6.3`：`http-server`、`pool`、`process`、`redis`、`server`、`skeleton` 和 `swoole`
 - `redis` 需要 `ext-redis >=6.3.0 <6.4`
 - Linux；部分组件还需要 `ext-pcntl`、`ext-posix` 或 `ext-sockets`。确切要求以各仓库的 `composer.json` 为准。
 
