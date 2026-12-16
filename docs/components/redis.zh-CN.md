@@ -95,7 +95,7 @@ final class RedisConfigurations implements MultipleConfigInterface
 
 `SuperKernel\Redis\Factory\RedisFactory` 只有一个方法 `get(?string $name = null, ?int $database = null): \Redis`。`get()` 和 `get(null)` 使用默认条目；名称会选择该条目的服务器、凭据、超时、数据库和连接池。`$database` 只替换连接上选择的数据库，不会改变条目。请通过构造函数注入接收工厂，并在使用连接的地方调用 `get()`。
 
-结果是真正的 `\Redis` 对象，带有 phpredis 自己的签名、返回值和错误，包括 `scan()`、`hScan()`、`sScan()` 和 `zScan()` 的引用传递游标。新连接不是持久连接，禁用了自动重试（`OPT_MAX_RETRIES` 为 `0`）并关闭了序列化器，在调用方收到之前已完成认证并切换到其数据库；失败时连接会被丢弃。本包不会修改 Swoole 的运行时钩子：请在应用中启用套接字钩子，使 Redis I/O 让出给其他协程。
+结果是真正的 `\Redis` 对象，带有 phpredis 自己的签名、返回值和错误，包括 `scan()`、`hScan()`、`sScan()` 和 `zScan()` 的引用传递游标。新连接不是持久连接，禁用了自动重试（`OPT_MAX_RETRIES` 为 `0`）并关闭了序列化器，在调用方收到之前已完成认证并切换到其数据库；失败时连接会被丢弃。本包不会修改 Swoole 的运行时钩子；协程缺少 TCP 套接字钩子时，它会拒绝打开连接，因为这时 Redis I/O 会阻塞该线程的所有协程。`Swoole\Coroutine\run()` 会启用这些钩子，但除非设置另有指定，Swoole 服务器启动的工作进程不带钩子：请在你的 `SwooleServerConfigInterface` 的 `settings()` 中加入 `Swoole\Constant::OPTION_HOOK_FLAGS => SWOOLE_HOOK_ALL`。
 
 在缓存连接上统计页面访问次数的服务，保存为 `src/Redis/VisitCounter.php`：
 
@@ -328,6 +328,7 @@ LogicException: The Redis pool is closed.
 | 一个 `PoolOption` 用于两个条目 | `A pool option cannot be reused with another Redis configuration.`（`InvalidArgumentException`） |
 | 一个 `RedisConnectionFactory` 用于两个条目 | `A Redis connection factory belongs to one Redis option.`（`InvalidArgumentException`） |
 | 在协程之外借用 | `Redis connection acquisition requires an active Swoole coroutine.`（`PoolException`） |
+| 在缺少 Swoole TCP 套接字钩子的协程中打开连接 | `A coroutine can use Redis only with Swoole's socket hooks, or each command blocks its thread; enable them with the server setting hook_flags or Swoole\Runtime::enableCoroutine(), such as SWOOLE_HOOK_ALL.`（`RedisConnectionException`） |
 | 从另一个进程或线程使用连接池 | `A Redis pool cannot be shared between processes or threads.`（`PoolException`） |
 | 从另一个协程调用 `discard()` | `The Redis connection does not belong to the current coroutine.`（`PoolException`） |
 | 在 `RedisFactory` 存在之前使用代理 | `The Redis proxy requires initialization through RedisFactoryProvider.`（`LogicException`） |
