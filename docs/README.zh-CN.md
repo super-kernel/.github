@@ -65,6 +65,7 @@ SuperKernel 是一个面向长期运行的 Swoole 应用、以组件为中心的
 ### 集成
 
 - [logger](components/logger.zh-CN.md)：基于 Monolog 的 PSR-3 日志器工厂，以及具名的标准输出日志。
+- [mysql](components/mysql.zh-CN.md)：MySQL 集成，支持 SQL 与实体。
 - [redis](components/redis.zh-CN.md)：Redis 集成。
 - [filesystem](components/filesystem.zh-CN.md)：生命周期安全的可读文件系统资源。
 
