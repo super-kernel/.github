@@ -29,7 +29,7 @@
 | `charset` | `'utf8mb4'` | 连接的字符集。 |
 | `collation` | `null` | 字符集的排序规则；`null` 保留字符集的默认排序规则。 |
 | `timezone` | `null` | 会话时区，可以是 `+08:00` 这样的偏移量，或者 PHP 也认识的 `UTC` 这样的时区名。日期按它交换；`null` 保留服务器的时区，并按 PHP 的默认时区交换日期。 |
-| `connectTimeout` | `1` | 允许连接耗费的整秒数。 |
+| `connectTimeout` | `1` | 建立连接允许耗费的整秒数，涵盖从 TCP 连接、服务器握手到会话设置的全过程。语句不受此限制。 |
 
 在一个标有 `#[Configuration(MysqlConfig::class)]` 并实现 `SuperKernel\Contract\MultipleConfigInterface` 的类中声明这些条目。每个标有 `#[Configuration]` 的无参数公开方法返回一个条目，以方法名命名。只有一个条目时它就是默认条目；有多个条目时，用 `#[Configuration(default: true)]` 标记默认条目。未知名称绝不会退回到其他条目。`super-kernel/config` 找到该类，在首次需要时创建每个条目，并保留该对象。
 
@@ -344,6 +344,7 @@ public function settings(): array
 | 在协程之外借用 | `MySQL connection acquisition requires an active Swoole coroutine.`（`PoolException`） |
 | 协程缺少其主机所需的套接字钩子 | `A coroutine can use MySQL only with Swoole's socket hooks, or each query blocks its thread; enable them with the server setting hook_flags or Swoole\Runtime::enableCoroutine(), such as SWOOLE_HOOK_ALL.`（`MysqlConnectionException`） |
 | 连接失败 | `Connecting to MySQL failed with MySQL error 1045.`，驱动的消息在异常的原因中（`MysqlConnectionException`） |
+| 在协程中建立连接的耗时超过 `connectTimeout`，例如服务器接受连接后一直不应答 | `Connecting to MySQL took longer than its connect timeout of 1 s.`，驱动的消息在异常的原因中（`MysqlConnectionException`） |
 | `Database` 被其他协程使用 | `The MySQL database belongs to another coroutine; get one in this coroutine from MysqlFactory.`（`LogicException`） |
 | 协程结束之后使用 `Database` | `The MySQL session has already finished.`（`LogicException`） |
 | 其他类型的绑定值，或者 INF 或 NAN | `A MySQL binding must be null, a scalar, a DateTimeInterface, or a BackedEnum; stdClass was given.` 或 `A MySQL binding must be a finite float; MySQL stores no INF or NAN.`（`InvalidArgumentException`） |
