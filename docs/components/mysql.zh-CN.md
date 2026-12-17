@@ -29,7 +29,8 @@
 | `charset` | `'utf8mb4'` | 连接的字符集。 |
 | `collation` | `null` | 字符集的排序规则；`null` 保留字符集的默认排序规则。 |
 | `timezone` | `null` | 会话时区，可以是 `+08:00` 这样的偏移量，或者 PHP 也认识的 `UTC` 这样的时区名。日期按它交换；`null` 保留服务器的时区，并按 PHP 的默认时区交换日期。 |
-| `connectTimeout` | `1` | 建立连接允许耗费的整秒数，涵盖从 TCP 连接、服务器握手到会话设置的全过程。语句不受此限制。 |
+| `connectTimeout` | `1` | 建立连接允许耗费的整秒数，涵盖从 TCP 连接、服务器握手到会话设置的全过程。 |
+| `statementTimeout` | `null` | 一条语句或事务命令允许耗费的秒数，至少为 `0.001`；超过后它会被终止，连接会被关闭。`null` 表示不设限制。 |
 
 在一个标有 `#[Configuration(MysqlConfig::class)]` 并实现 `SuperKernel\Contract\MultipleConfigInterface` 的类中声明这些条目。每个标有 `#[Configuration]` 的无参数公开方法返回一个条目，以方法名命名。只有一个条目时它就是默认条目；有多个条目时，用 `#[Configuration(default: true)]` 标记默认条目。未知名称绝不会退回到其他条目。`super-kernel/config` 找到该类，在首次需要时创建每个条目，并保留该对象。
 
@@ -104,10 +105,10 @@ CREATE TABLE orders (id INT AUTO_INCREMENT PRIMARY KEY, customer_id INT NOT NULL
 
 | `Database` 的方法 | 结果 |
 | --- | --- |
-| `select($sql, $bindings)` | 所有行，每行是以列名为键的数组。 |
-| `selectOne($sql, $bindings)` | 第一行，或者 `null`。 |
-| `scalar($sql, $bindings)` | 第一行的第一列，或者 `null`。 |
-| `execute($sql, $bindings)` | 发生变化的行数；本来就持有这些值的行不计在内。 |
+| `select($sql, $bindings, $timeout)` | 所有行，每行是以列名为键的数组。 |
+| `selectOne($sql, $bindings, $timeout)` | 第一行，或者 `null`。 |
+| `scalar($sql, $bindings, $timeout)` | 第一行的第一列，或者 `null`。 |
+| `execute($sql, $bindings, $timeout)` | 发生变化的行数；本来就持有这些值的行不计在内。 |
 | `lastInsertId()` | 最近一条语句生成的 AUTO_INCREMENT 值，或者 `'0'`。 |
 | `timeZone()` | 交换日期所用的时区。 |
 | `pdo()` | 原生的 `Pdo\Mysql` 句柄；之后该连接会在协程结束时被关闭，而不是复用。 |
@@ -186,6 +187,27 @@ for ($attempt = 1; ; ++$attempt) {
     }
 }
 ```
+
+### 语句超时
+
+不设限制时，语句等待 MySQL 的时间最长可达 PHP 的 `mysqlnd.net_read_timeout`，默认为一天，因此静默的服务器或永不结束的语句会让协程等待同样久。`statementTimeout` 限制一个条目的每条语句，包括 `EntityManager` 的语句；`timeout:` 则为单次调用替换它：
+
+```php
+$config = new MysqlConfig(poolOption: $poolOption, database: 'shop', statementTimeout: 5.0);
+
+$orders = $database->select('SELECT id, amount FROM orders WHERE customer_id = ?', [$customerId]);
+$totals = $database->select('SELECT customer_id, SUM(amount) FROM orders GROUP BY customer_id', timeout: 300.0);
+```
+
+第一条语句最多可以耗费 5 秒，第二条最多 5 分钟，都从预处理算到收到最后一行为止。条目的超时也适用于开始、提交和回滚事务，以及连接池的健康检查。超过时限的语句会抛出 SQLSTATE 为 `HYT00`、没有 `driverCode` 的 `MysqlQueryException`，并留下以下状态：
+
+- 它的连接被关闭，该协程不会得到新的连接：之后的语句会抛出 `MysqlConnectionException`。请在另一个协程中继续。
+- 它的事务被回滚。与死锁之后一样，之后的语句、保存点和提交都会以 SQLSTATE `25000` 被拒绝，直到该事务回滚到开始之处；`transaction()` 会自行完成回滚，并重新抛出该超时。
+- 服务器本来仍会把该语句执行完并一直持有它的锁，因此会有一个连接池之外的短暂连接，以条目自己的凭据用 `KILL` 在服务器上终止它。MySQL 允许每个用户终止自己的连接。如果该连接到达的是另一台服务器，例如在故障转移之后，则不会终止任何语句。
+
+当事务之外的写入或提交超时时，服务器可能刚好在此之前完成了它，也可能没有收到 `KILL`，因此无法确定它是否已经生效。
+
+连接上第一条带超时的语句之前，会先执行一条查询连接 ID 的语句。如果要用 `SELECT ROW_COUNT()` 或 `SHOW WARNINGS` 之类的 SQL 查询前一条语句的情况，请给前一条语句也加上超时。
 
 ### 实体
 
@@ -337,6 +359,7 @@ public function settings(): array
 | 字符集或排序规则含有字母、数字和下划线以外的字符 | `The MySQL charset must consist of letters, digits, and underscores.` 或 `The MySQL collation must consist of letters, digits, and underscores.` |
 | 时区不是 PHP 认识的偏移量或时区名 | `The MySQL time zone must be an offset such as +08:00 or a zone name such as UTC.` |
 | 连接超时小于一秒 | `The MySQL connect timeout must be at least one second.` |
+| 条目的语句超时不是有限值或小于一毫秒 | `The MySQL statement timeout must be finite and at least 0.001 seconds when it is given.` |
 | 无效的连接池上限 | `The MySQL pool must allow at least one connection.`、`The MySQL pool wait timeout must be finite and non-negative.` 或 `The MySQL pool capacity must match its connection limit.` |
 | 其他类型的配置条目 | `The MySQL configuration item must be a MysqlConfig.` |
 | 未知名称 | `No MySQL configuration item is registered for this name.`（`ConfigurationNotFoundException`） |
@@ -350,6 +373,9 @@ public function settings(): array
 | 其他类型的绑定值，或者 INF 或 NAN | `A MySQL binding must be null, a scalar, a DateTimeInterface, or a BackedEnum; stdClass was given.` 或 `A MySQL binding must be a finite float; MySQL stores no INF or NAN.`（`InvalidArgumentException`） |
 | 混用位置与名称的绑定值 | `MySQL bindings must be a list for ? placeholders or a map for :name placeholders.`（`InvalidArgumentException`） |
 | 语句失败 | 驱动的消息，附带 `sqlState` 和 `driverCode`（`MysqlQueryException`） |
+| 语句的耗时超过其超时 | `A MySQL statement took longer than its timeout of 5 s; its connection is closed.`，驱动的消息在异常的原因中（`MysqlQueryException`，SQLSTATE `HYT00`） |
+| 超时关闭了连接之后继续使用 `Database` | `The MySQL connection was closed when a statement took longer than its timeout; another coroutine gets a new one.`（`MysqlConnectionException`） |
+| `timeout:` 参数不是有限值或小于一毫秒 | `A MySQL statement timeout must be a finite number of seconds and at least 0.001.`（`InvalidArgumentException`） |
 | 在服务器已结束的事务中继续工作 | `The MySQL server ended the transaction, such as on a deadlock or an implicit commit; roll it back to where it began before running statements.`（`MysqlQueryException`，SQLSTATE `25000`） |
 | 没有事务时提交或回滚 | `No MySQL transaction is active.`（`LogicException`） |
 | 不平衡的 `transaction()` 回调 | `A transaction() callback must commit or roll back the transactions it begins, and no other.`（`LogicException`） |
@@ -376,6 +402,10 @@ public function settings(): array
 **不要把会话状态留在连接上。** 用户变量、`SET SESSION` 的值、临时表和锁会到达下一个借用该连接的协程。请撤销它们，或者使用会废弃连接的 `pdo()`。
 
 **不要在事务中捕获死锁后继续该事务。** 服务器已经回滚了它；在它回滚到开始之处以前，它之后的语句都会被拒绝。请整体重试该事务。
+
+**不要未经检查就重复执行超时的写入。** 在事务之外或在提交时，它可能已经生效。请先读取数据，或者让该写入可以安全地重复执行，例如使用唯一键。
+
+**不要在让多个客户端共用服务器连接的代理之后设置语句超时。** 超时会终止服务器所报告的 ID 对应的连接，而到那时该连接可能正在为代理的另一个客户端服务。
 
 **不要更新由部分 SQL 读出的实体。** `query()` 的列清单如果漏掉了映射的列，得到的实体不能被更新。请先用 `find()` 或 `findBy()` 读取该实体。
 

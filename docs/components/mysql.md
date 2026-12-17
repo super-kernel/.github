@@ -29,7 +29,8 @@ Applications use it in two ways that share connections and transactions: SQL wit
 | `charset` | `'utf8mb4'` | The character set of the connection. |
 | `collation` | `null` | A collation for the character set; `null` keeps the character set's default. |
 | `timezone` | `null` | The session time zone, an offset such as `+08:00` or a zone name such as `UTC` that PHP also knows. Dates are exchanged in it; `null` keeps the server's zone and exchanges dates in PHP's default zone. |
-| `connectTimeout` | `1` | Whole seconds allowed to establish a connection, from the TCP connection through the server's handshake to the session settings. Statements have no such bound. |
+| `connectTimeout` | `1` | Whole seconds allowed to establish a connection, from the TCP connection through the server's handshake to the session settings. |
+| `statementTimeout` | `null` | Seconds, at least `0.001`, that a statement or a transaction command may take before it is ended and its connection closed; `null` sets no limit. |
 
 Declare the items in a class marked with `#[Configuration(MysqlConfig::class)]` that implements `SuperKernel\Contract\MultipleConfigInterface`. Each public method without parameters that is marked with `#[Configuration]` returns one item, named by the method name. With one item, it is the default; with several, `#[Configuration(default: true)]` marks the default. An unknown name never falls back to another item. `super-kernel/config` finds the class, creates each item when it is first needed, and keeps that object.
 
@@ -104,10 +105,10 @@ CREATE TABLE orders (id INT AUTO_INCREMENT PRIMARY KEY, customer_id INT NOT NULL
 
 | Method of `Database` | Result |
 | --- | --- |
-| `select($sql, $bindings)` | Every row, as arrays keyed by column name. |
-| `selectOne($sql, $bindings)` | The first row, or `null`. |
-| `scalar($sql, $bindings)` | The first column of the first row, or `null`. |
-| `execute($sql, $bindings)` | The number of rows that changed; a row that already held the values does not count. |
+| `select($sql, $bindings, $timeout)` | Every row, as arrays keyed by column name. |
+| `selectOne($sql, $bindings, $timeout)` | The first row, or `null`. |
+| `scalar($sql, $bindings, $timeout)` | The first column of the first row, or `null`. |
+| `execute($sql, $bindings, $timeout)` | The number of rows that changed; a row that already held the values does not count. |
 | `lastInsertId()` | The AUTO_INCREMENT value that the latest statement generated, or `'0'`. |
 | `timeZone()` | The zone in which dates are exchanged. |
 | `pdo()` | The native `Pdo\Mysql` handle; the connection is then closed instead of reused when the coroutine ends. |
@@ -186,6 +187,27 @@ for ($attempt = 1; ; ++$attempt) {
     }
 }
 ```
+
+### Statement timeouts
+
+Without a limit, a statement waits for MySQL up to PHP's `mysqlnd.net_read_timeout`, a day by default, so a silent server or an endless statement holds its coroutine that long. `statementTimeout` limits every statement of an item, including those of `EntityManager`, and `timeout:` replaces it for one call:
+
+```php
+$config = new MysqlConfig(poolOption: $poolOption, database: 'shop', statementTimeout: 5.0);
+
+$orders = $database->select('SELECT id, amount FROM orders WHERE customer_id = ?', [$customerId]);
+$totals = $database->select('SELECT customer_id, SUM(amount) FROM orders GROUP BY customer_id', timeout: 300.0);
+```
+
+The first statement may take 5 seconds and the second 5 minutes, each from its preparation to its last row. The item's timeout also covers beginning, committing, and rolling back a transaction, and the pool's health checks. A statement that takes longer raises `MysqlQueryException` with SQLSTATE `HYT00` and no `driverCode`, and leaves this behind:
+
+- Its connection is closed, and the coroutine gets no new one: further statements raise `MysqlConnectionException`. Continue in another coroutine.
+- Its transaction is rolled back. As after a deadlock, further statements, savepoints, and the commit are refused with SQLSTATE `25000` until it is rolled back to where it began; `transaction()` does so itself and rethrows the timeout.
+- The server would still run the statement to its end and hold its locks, so a short-lived connection outside the pool, with the item's own credentials, ends it there with `KILL`. MySQL lets every user end its own connections. Nothing is ended when that connection reaches another server, as after a failover.
+
+When a write outside a transaction, or a commit, times out, the server may have finished it just before, or may not have received the `KILL`, so whether it took effect is unknown.
+
+A connection's first statement with a timeout follows a query that asks for the connection's id. Pass a timeout to the earlier statement as well when SQL such as `SELECT ROW_COUNT()` or `SHOW WARNINGS` asks about it.
 
 ### Entities
 
@@ -337,6 +359,7 @@ A pool belongs to the process and the thread that created it; using it from anot
 | A charset or collation with other characters than letters, digits, and underscores | `The MySQL charset must consist of letters, digits, and underscores.` or `The MySQL collation must consist of letters, digits, and underscores.` |
 | A time zone that is no offset or zone name that PHP knows | `The MySQL time zone must be an offset such as +08:00 or a zone name such as UTC.` |
 | A connect timeout below one second | `The MySQL connect timeout must be at least one second.` |
+| A statement timeout of an item that is not finite or below a millisecond | `The MySQL statement timeout must be finite and at least 0.001 seconds when it is given.` |
 | Invalid pool limits | `The MySQL pool must allow at least one connection.`, `The MySQL pool wait timeout must be finite and non-negative.`, or `The MySQL pool capacity must match its connection limit.` |
 | A configuration item of another type | `The MySQL configuration item must be a MysqlConfig.` |
 | An unknown name | `No MySQL configuration item is registered for this name.` (`ConfigurationNotFoundException`) |
@@ -350,6 +373,9 @@ A pool belongs to the process and the thread that created it; using it from anot
 | A binding of another type, or INF or NAN | `A MySQL binding must be null, a scalar, a DateTimeInterface, or a BackedEnum; stdClass was given.` or `A MySQL binding must be a finite float; MySQL stores no INF or NAN.` (`InvalidArgumentException`) |
 | Bindings that mix positions and names | `MySQL bindings must be a list for ? placeholders or a map for :name placeholders.` (`InvalidArgumentException`) |
 | A failed statement | The driver's message, with `sqlState` and `driverCode` (`MysqlQueryException`) |
+| A statement that takes longer than its timeout | `A MySQL statement took longer than its timeout of 5 s; its connection is closed.`, with the driver's message in the cause (`MysqlQueryException`, SQLSTATE `HYT00`) |
+| Use of a `Database` after a timeout closed its connection | `The MySQL connection was closed when a statement took longer than its timeout; another coroutine gets a new one.` (`MysqlConnectionException`) |
+| A `timeout:` argument that is not finite or below a millisecond | `A MySQL statement timeout must be a finite number of seconds and at least 0.001.` (`InvalidArgumentException`) |
 | Work in a transaction that the server ended | `The MySQL server ended the transaction, such as on a deadlock or an implicit commit; roll it back to where it began before running statements.` (`MysqlQueryException`, SQLSTATE `25000`) |
 | A commit or rollback without a transaction | `No MySQL transaction is active.` (`LogicException`) |
 | An unbalanced `transaction()` callback | `A transaction() callback must commit or roll back the transactions it begins, and no other.` (`LogicException`) |
@@ -376,6 +402,10 @@ Messages without a class are `SuperKernel\Mysql\Exception\InvalidMysqlConfigurat
 **Do not leave session state on a connection.** User variables, `SET SESSION` values, temporary tables, and locks reach the next coroutine that borrows the connection. Undo them, or use `pdo()`, which retires the connection.
 
 **Do not continue a transaction after catching a deadlock inside it.** The server has rolled it back; its further statements are refused until it is rolled back to where it began. Retry the whole transaction instead.
+
+**Do not repeat a write that timed out without checking it.** Outside a transaction, or on a commit, it can have taken effect. Read the data first, or make the write safe to repeat, such as with a unique key.
+
+**Do not set a statement timeout behind a proxy that shares server connections between its clients.** A timeout ends the connection whose id the server reported, which may serve another client of the proxy by then.
 
 **Do not update an entity that partial SQL read.** `query()` with a column list that leaves out mapped columns gives entities that cannot be updated. Read the entity with `find()` or `findBy()` first.
 
