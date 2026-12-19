@@ -31,7 +31,7 @@ SuperKernel 是一个面向组件的 PHP 框架，用于常驻运行的 Swoole �
 ## 环境要求
 
 - PHP `>=8.4.27 <8.5`
-- 基于 Swoole 的组件需要 `ext-swoole >=6.2.3 <6.3`：`http-server`、`mysql`、`pool`、`process`、`redis`、`server`、`skeleton` 和 `swoole`
+- 基于 Swoole 的组件需要 `ext-swoole >=6.2.3 <6.3`：`http-server`、`mysql`、`mysql-migration`、`pool`、`process`、`redis`、`server`、`skeleton` 和 `swoole`
 - `mysql` 需要 `ext-pdo` 和 `ext-pdo_mysql`
 - `redis` 需要 `ext-redis >=6.3.0 <6.4`
 - Linux；部分组件还需要 `ext-pcntl`、`ext-posix` 或 `ext-sockets`。确切要求以各仓库的 `composer.json` 为准。
@@ -68,6 +68,7 @@ SuperKernel 是一个面向组件的 PHP 框架，用于常驻运行的 Swoole �
 | Swoole | [pool](https://github.com/super-kernel/pool) | 支持协程、进程和线程协调的连接池。 |
 | 集成 | [logger](https://github.com/super-kernel/logger) | 基于 Monolog 的 PSR-3 日志工厂，以及具名的 stdout 日志。 |
 | 集成 | [mysql](https://github.com/super-kernel/mysql) | MySQL 集成，支持 SQL 与实体。 |
+| 集成 | [mysql-migration](https://github.com/super-kernel/mysql-migration) | 通过控制台命令执行的 MySQL 数据库结构迁移。 |
 | 集成 | [redis](https://github.com/super-kernel/redis) | Redis 集成。 |
 | 集成 | [filesystem](https://github.com/super-kernel/filesystem) | 生命周期安全的只读文件系统资源抽象。 |
 

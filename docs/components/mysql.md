@@ -10,7 +10,7 @@ Package: [`super-kernel/mysql`](https://github.com/super-kernel/mysql) · [Packa
 
 `super-kernel/mysql` connects SuperKernel applications to MySQL through PDO and pdo_mysql. The application declares one or more named connections; the package validates them, keeps one pool of `super-kernel/pool` per connection, and gives each coroutine one `Database` per connection name, whose connection returns to the pool when the coroutine ends.
 
-Applications use it in two ways that share connections and transactions: SQL with bound values through `Database`, and entity classes that attributes map to tables through `EntityManager`. A query builder, relations between entities, lazy loading, migrations, composite keys, read/write splitting, and a static proxy are not provided.
+Applications use it in two ways that share connections and transactions: SQL with bound values through `Database`, and entity classes that attributes map to tables through `EntityManager`. A query builder, relations between entities, lazy loading, composite keys, read/write splitting, and a static proxy are not provided; [`super-kernel/mysql-migration`](mysql-migration.md) applies schema migrations.
 
 ## Capabilities
 
@@ -394,6 +394,7 @@ Messages without a class are `SuperKernel\Mysql\Exception\InvalidMysqlConfigurat
 - [`super-kernel/config`](config.md) finds the `#[Configuration]` source, names and keeps the items, and selects the default.
 - [`super-kernel/di`](di.md) provides `MysqlFactory`, `EntityManager`, `MysqlPool`, and `MysqlOptionLoader` to your services.
 - [`super-kernel/server`](server.md), [`super-kernel/swoole`](swoole.md), and [`super-kernel/http-server`](http-server.md) run the coroutines in which databases are borrowed; the server's settings enable the socket hooks.
+- [`super-kernel/mysql-migration`](mysql-migration.md) applies schema migrations through the items of this package.
 
 ## What not to do
 

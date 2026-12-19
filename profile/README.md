@@ -31,7 +31,7 @@ SuperKernel is a component-oriented PHP framework for long-running Swoole applic
 ## Requirements
 
 - PHP `>=8.4.27 <8.5`
-- `ext-swoole >=6.2.3 <6.3` for the Swoole-based components: `http-server`, `mysql`, `pool`, `process`, `redis`, `server`, `skeleton`, and `swoole`
+- `ext-swoole >=6.2.3 <6.3` for the Swoole-based components: `http-server`, `mysql`, `mysql-migration`, `pool`, `process`, `redis`, `server`, `skeleton`, and `swoole`
 - `ext-pdo` and `ext-pdo_mysql` for `mysql`
 - `ext-redis >=6.3.0 <6.4` for `redis`
 - Linux; some components also require `ext-pcntl`, `ext-posix`, or `ext-sockets`. Each repository's `composer.json` lists its exact requirements.
@@ -68,6 +68,7 @@ SuperKernel is a component-oriented PHP framework for long-running Swoole applic
 | Swoole | [pool](https://github.com/super-kernel/pool) | Connection pools with coroutine, process, and thread coordination. |
 | Integrations | [logger](https://github.com/super-kernel/logger) | Monolog-backed PSR-3 logger factories and named stdout logging. |
 | Integrations | [mysql](https://github.com/super-kernel/mysql) | MySQL integration, with SQL and with entities. |
+| Integrations | [mysql-migration](https://github.com/super-kernel/mysql-migration) | MySQL schema migrations through console commands. |
 | Integrations | [redis](https://github.com/super-kernel/redis) | Redis integration. |
 | Integrations | [filesystem](https://github.com/super-kernel/filesystem) | Lifecycle-safe readable filesystem resource abstractions. |
 

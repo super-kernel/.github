@@ -66,6 +66,7 @@ Examples use the layout of a project created from `super-kernel/skeleton`: appli
 
 - [logger](components/logger.md): PSR-3 logger factories backed by Monolog, and named stdout logging.
 - [mysql](components/mysql.md): MySQL integration, with SQL and with entities.
+- [mysql-migration](components/mysql-migration.md): MySQL schema migrations through console commands.
 - [redis](components/redis.md): Redis integration.
 - [filesystem](components/filesystem.md): readable filesystem resources with a safe lifecycle.
 
