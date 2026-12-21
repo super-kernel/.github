@@ -8,7 +8,7 @@ Package: [`super-kernel/mysql`](https://github.com/super-kernel/mysql) · [Packa
 
 ## Purpose
 
-`super-kernel/mysql` connects SuperKernel applications to MySQL through PDO and pdo_mysql. The application declares one or more named connections; the package validates them, keeps one pool of `super-kernel/pool` per connection, and gives each coroutine one `Database` per connection name, whose connection returns to the pool when the coroutine ends.
+`super-kernel/mysql` connects SuperKernel applications to MySQL through PDO and pdo_mysql. The application declares one or more named connections; the package validates them, keeps one pool of `super-kernel/pool` per connection, and gives each coroutine one `Database` per connection name, whose connection returns to the pool when the coroutine ends. The server must be MySQL 8.0 or later.
 
 Applications use it in two ways that share connections and transactions: SQL with bound values through `Database`, and entity classes that attributes map to tables through `EntityManager`. A query builder, relations between entities, lazy loading, composite keys, read/write splitting, and a static proxy are not provided; [`super-kernel/mysql-migration`](mysql-migration.md) applies schema migrations.
 
