@@ -8,7 +8,7 @@
 
 ## 用途
 
-`super-kernel/mysql` 通过 PDO 和 pdo_mysql 把 SuperKernel 应用连接到 MySQL。应用声明一个或多个命名连接；本包校验它们，为每个连接维护一个 `super-kernel/pool` 连接池，并让每个协程针对每个连接名称持有一个 `Database`，其连接在协程结束时归还给连接池。
+`super-kernel/mysql` 通过 PDO 和 pdo_mysql 把 SuperKernel 应用连接到 MySQL。应用声明一个或多个命名连接；本包校验它们，为每个连接维护一个 `super-kernel/pool` 连接池，并让每个协程针对每个连接名称持有一个 `Database`，其连接在协程结束时归还给连接池。服务器必须是 MySQL 8.0 或更高版本。
 
 应用可以用两种方式使用它，两者共享连接和事务：通过 `Database` 使用带绑定值的 SQL，以及通过 `EntityManager` 使用由注解映射到数据表的实体类。本包不提供查询构造器、实体之间的关联、延迟加载、复合主键、读写分离或静态代理；数据库结构迁移由 [`super-kernel/mysql-migration`](mysql-migration.zh-CN.md) 执行。
 
