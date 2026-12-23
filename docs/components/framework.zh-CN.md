@@ -264,6 +264,80 @@ Running invoice:import
 Failed: The invoice feed is unavailable.
 ```
 
+### 用 SIGINT 或 SIGTERM 停止命令
+
+被 SIGINT 或 SIGTERM 停止的命令以 128 加信号编号的状态结束进程：SIGINT（即 Ctrl+C 发送的信号）之后是 `130`，SIGTERM 之后是 `143`。因此 shell 或 CI 任务能看出命令没有完成：在 `skernel run invoice:import && skernel run invoice:report` 中，导入被停止后不会再运行报告。本包为此要求 Symfony Console 8.2；更早版本的 Symfony Console 以状态 `0` 结束这样的命令。
+
+`skernel run` 收到其中任一信号时用 SIGTERM 停止应用，因此通过它停止的命令以 `143` 退出。`swoole:start` 不属于这类命令：运行时自己处理这两个信号，完成关闭后以状态 `0` 退出，参见 [SuperKernel Swoole](swoole.zh-CN.md#停止运行时)。
+
+必须把手头工作做完的命令可以自行决定。它实现 Symfony 的 `SignalableCommandInterface`：`handleSignal()` 接收信号和本来会用来结束进程的状态，返回一个状态就以该状态结束进程，返回 `false` 则继续运行。一个会把正在发送的邮件发完的命令，保存为 `src/Command/SendMails.php`：
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace Src\Command;
+
+use SuperKernel\Command\Attribute\Command;
+use Symfony\Component\Console\Command\Command as SymfonyCommand;
+use Symfony\Component\Console\Command\SignalableCommandInterface;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Output\OutputInterface;
+
+#[Command(name: 'mail:send', description: 'Send the queued mails.')]
+final class SendMails extends SymfonyCommand implements SignalableCommandInterface
+{
+    private ?int $signal = null;
+
+    public function getSubscribedSignals(): array
+    {
+        return [
+            SIGINT,
+            SIGTERM,
+        ];
+    }
+
+    public function handleSignal(int $signal, int|false $previousExitCode = 0): int|false
+    {
+        $this->signal = $signal;
+
+        return false;
+    }
+
+    protected function execute(InputInterface $input, OutputInterface $output): int
+    {
+        foreach (['first', 'second', 'third'] as $mail) {
+            if (null !== $this->signal) {
+                $output->writeln('Stopped before the ' . $mail . ' mail.');
+
+                return 128 + $this->signal;
+            }
+
+            $output->writeln('Sending the ' . $mail . ' mail.');
+            sleep(2);
+        }
+
+        return self::SUCCESS;
+    }
+}
+```
+
+构建项目，运行该命令，并在它发送第一封邮件时按 Ctrl+C：
+
+```bash
+skernel run mail:send
+```
+
+它打印以下内容，并以状态 `143` 退出：
+
+```text
+Sending the first mail.
+Stopped before the second mail.
+```
+
+`Symfony\Component\Console\Event\ConsoleSignalEvent` 的 `#[Listener]` 可以为所有命令决定：`setExitCode()` 设置状态，`abortExit()` 让命令继续运行。PHP 通过 `pcntl` 扩展处理这些信号。由 skeleton 创建的项目带有该扩展，因为 [`super-kernel/swoole`](swoole.zh-CN.md) 要求它；没有这类包的项目，如果有自己的命令或监听器要做决定，需要自己要求 `ext-pcntl`。没有该扩展时，信号会立即结束进程，shell 报告的状态相同，不会询问任何监听器，Symfony Console 也拒绝运行实现了 `SignalableCommandInterface` 的命令。
+
 ### 不通过容器创建应用
 
 `SuperKernel\Framework\Provider\ApplicationProvider` 是容器调用的工厂。持有这三个服务的显式装配边界或测试可以用 `new ApplicationProvider()($events, $exceptions, $packageManager)` 直接创建应用，参数依次是 Symfony 的 `EventDispatcherInterface`、`SuperKernel\Contract\ExceptionDispatcherInterface` 和 `SuperKernel\Contract\PackageManagerInterface`。每次调用都会创建一个新应用，并为它发布 `BeforeApplicationStart`。其他任何地方都应从容器接收应用。

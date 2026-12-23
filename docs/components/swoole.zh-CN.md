@@ -169,7 +169,7 @@ PID 文件遵守以下规则：
 
 ### 停止运行时
 
-向 PID 文件中的 PID 发送 `SIGTERM` 或 `SIGINT`，或者在前台按 Ctrl+C。主进程按挂载顺序向它的每个仍在运行的子进程发送 `SIGTERM`，等待它们全部结束，然后删除 PID 文件。发送顺序并不决定子进程处理信号或退出的顺序。每个子进程停止它自己启动的内容：进程池的父进程停止并回收它的工作进程，服务器停止它自己的工作进程。主进程只等待它创建的子进程，因此同一个 PHP 进程的其他子进程会保留它们的退出状态。等待期间，它通过 PHP 的[信号掩码](https://www.php.net/manual/zh/function.pcntl-sigprocmask.php)阻塞这些信号并[等待它们](https://www.php.net/manual/zh/function.pcntl-sigwaitinfo.php)；`start()` 返回时会恢复原来的掩码。
+向 PID 文件中的 PID 发送 `SIGTERM` 或 `SIGINT`，或者在前台按 Ctrl+C。主进程按挂载顺序向它的每个仍在运行的子进程发送 `SIGTERM`，等待它们全部结束，然后删除 PID 文件。发送顺序并不决定子进程处理信号或退出的顺序。每个子进程停止它自己启动的内容：进程池的父进程停止并回收它的工作进程，服务器停止它自己的工作进程。主进程只等待它创建的子进程，因此同一个 PHP 进程的其他子进程会保留它们的退出状态。等待期间，它通过 PHP 的[信号掩码](https://www.php.net/manual/zh/function.pcntl-sigprocmask.php)阻塞这些信号并[等待它们](https://www.php.net/manual/zh/function.pcntl-sigwaitinfo.php)；`start()` 返回时会恢复原来的掩码。这样关闭之后，`swoole:start` 以状态 `0` 退出，这与被信号停止的命令不同，参见 [SuperKernel Framework](framework.zh-CN.md#用-sigint-或-sigterm-停止命令)。
 
 当子进程以异常、非零退出码或关闭信号以外的信号结束时，主进程会停止并回收其他子进程，并抛出 `SuperKernel\Swoole\Exception\SupervisorException`。异常无法作为同一个 PHP 对象跨越进程边界，因此子进程会记录它并以退出码 1 退出。初始化回调抛出的异常会在子进程停止并被回收之后原样传出。
 
