@@ -282,7 +282,7 @@ Src\Jobs\Daily, Src\Jobs\Schedule
 
 ### Read the skipped-class diagnostics
 
-When `skernel build` cannot collect the Attributes of a class, for example because its parent class is not installed, it skips the class, prints it, and records one diagnostic row. The collector and each package record also implement `SuperKernel\Contract\ScanDiagnosticsInterface`, whose `getDiagnostics()` returns the rows: a package its own, the collector all of them in build order. Nothing prints the rows when the application starts.
+When `skernel build` cannot collect the Attributes of a class, for example because its parent class is not installed, it skips the class and records one diagnostic row, and it prints the class when it belongs to the project itself. The collector and each package record also implement `SuperKernel\Contract\ScanDiagnosticsInterface`, whose `getDiagnostics()` returns the rows: a package its own, the collector all of them in build order. Nothing prints the rows when the application starts.
 
 Every row has exactly these fields:
 
@@ -318,7 +318,7 @@ if ($collector instanceof ScanDiagnosticsInterface) {
 }
 ```
 
-The rows depend on the installed packages. In a project whose `symfony/console` and `symfony/dotenv` contain classes that need packages it does not install, `php bin/skipped.php` prints:
+The rows depend on the installed packages, and they include the classes of dependencies, which `skernel build` does not print. In a project whose `symfony/console` and `symfony/dotenv` contain classes that need packages it does not install, `php bin/skipped.php` prints:
 
 ```text
 1 symfony/console Symfony\Component\Console\ConsoleBundle: Error
@@ -467,7 +467,7 @@ The records live below the vendor directory that `VendorDirInterface` names, als
 - [`super-kernel/metadata`](metadata.md) supplies the vendor directory and the package manager that restoration and publication check the records against.
 - [`super-kernel/di`](di.md) restores the collector when it creates the root container and keeps it under `AnnotationCollectorInterface`; it uses the collector to find providers, definers, resolvers, and property handlers.
 - [`super-kernel/attribute`](attribute.md) declares the Attributes that SuperKernel packages look up through the collector.
-- `skernel build` chooses the classes, constructs their Attributes, prints the skipped classes, and publishes the records; `skernel package` ships them.
+- `skernel build` chooses the classes, constructs their Attributes, prints the project's own skipped classes, and publishes the records; `skernel package` ships them.
 
 ## What not to do
 

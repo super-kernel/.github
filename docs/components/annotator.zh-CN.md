@@ -282,7 +282,7 @@ Src\Jobs\Daily, Src\Jobs\Schedule
 
 ### 读取跳过类诊断
 
-当 `skernel build` 无法收集某个类的注解时（例如它的父类没有安装），它会跳过该类、打印它，并记录一条诊断行。收集器和每条包记录还实现了 `SuperKernel\Contract\ScanDiagnosticsInterface`，其 `getDiagnostics()` 返回这些行：包返回自己的行，收集器按构建顺序返回全部行。应用启动时没有任何代码打印这些行。
+当 `skernel build` 无法收集某个类的注解时（例如它的父类没有安装），它会跳过该类并记录一条诊断行；该类属于项目自己时，还会打印它。收集器和每条包记录还实现了 `SuperKernel\Contract\ScanDiagnosticsInterface`，其 `getDiagnostics()` 返回这些行：包返回自己的行，收集器按构建顺序返回全部行。应用启动时没有任何代码打印这些行。
 
 每一行恰好包含以下字段：
 
@@ -318,7 +318,7 @@ if ($collector instanceof ScanDiagnosticsInterface) {
 }
 ```
 
-这些行取决于已安装的包。在一个 `symfony/console` 和 `symfony/dotenv` 中的某些类依赖于未安装的包的项目里，`php bin/skipped.php` 会打印：
+这些行取决于已安装的包，并且包含依赖中的类，而 `skernel build` 不打印这些类。在一个 `symfony/console` 和 `symfony/dotenv` 中的某些类依赖于未安装的包的项目里，`php bin/skipped.php` 会打印：
 
 ```text
 1 symfony/console Symfony\Component\Console\ConsoleBundle: Error
@@ -467,7 +467,7 @@ echo implode(', ', array_keys($collector->getClassesWithAttributeAssignableTo(Sc
 - [`super-kernel/metadata`](metadata.zh-CN.md) 提供依赖目录和包管理器，恢复和发布时用它们核对记录。
 - [`super-kernel/di`](di.zh-CN.md) 在创建根容器时恢复收集器，并把它保存在 `AnnotationCollectorInterface` 之下；它用收集器查找提供者、定义器、解析器和属性处理器。
 - [`super-kernel/attribute`](attribute.zh-CN.md) 声明了 SuperKernel 各个包通过收集器查找的注解。
-- `skernel build` 选择类、构造它们的注解、打印被跳过的类并发布记录；`skernel package` 分发这些记录。
+- `skernel build` 选择类、构造它们的注解、打印项目自己被跳过的类并发布记录；`skernel package` 分发这些记录。
 
 ## 不要这样做
 
