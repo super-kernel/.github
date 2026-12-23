@@ -264,6 +264,80 @@ Running invoice:import
 Failed: The invoice feed is unavailable.
 ```
 
+### Stop a command with SIGINT or SIGTERM
+
+A command that SIGINT or SIGTERM stops ends the process with status 128 plus the signal number: `130` after SIGINT, which Ctrl+C sends, and `143` after SIGTERM. A shell or a CI job therefore sees that the command did not finish: in `skernel run invoice:import && skernel run invoice:report`, the report does not run after the import was stopped. The package requires Symfony Console 8.2 for it; earlier versions of Symfony Console ended such a command with status `0`.
+
+`skernel run` stops the application with SIGTERM when it receives either signal, so a command stopped through it exits with `143`. `swoole:start` is no such command: the runtime handles both signals itself, shuts down, and exits with status `0`, as [SuperKernel Swoole](swoole.md#stop-the-runtime) describes.
+
+A command that must finish what it is doing decides itself. It implements Symfony's `SignalableCommandInterface`: `handleSignal()` receives the signal and the status that would end the process, and returns a status to end the process with it, or `false` to keep running. A command that finishes the mail it is sending, saved as `src/Command/SendMails.php`:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace Src\Command;
+
+use SuperKernel\Command\Attribute\Command;
+use Symfony\Component\Console\Command\Command as SymfonyCommand;
+use Symfony\Component\Console\Command\SignalableCommandInterface;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Output\OutputInterface;
+
+#[Command(name: 'mail:send', description: 'Send the queued mails.')]
+final class SendMails extends SymfonyCommand implements SignalableCommandInterface
+{
+    private ?int $signal = null;
+
+    public function getSubscribedSignals(): array
+    {
+        return [
+            SIGINT,
+            SIGTERM,
+        ];
+    }
+
+    public function handleSignal(int $signal, int|false $previousExitCode = 0): int|false
+    {
+        $this->signal = $signal;
+
+        return false;
+    }
+
+    protected function execute(InputInterface $input, OutputInterface $output): int
+    {
+        foreach (['first', 'second', 'third'] as $mail) {
+            if (null !== $this->signal) {
+                $output->writeln('Stopped before the ' . $mail . ' mail.');
+
+                return 128 + $this->signal;
+            }
+
+            $output->writeln('Sending the ' . $mail . ' mail.');
+            sleep(2);
+        }
+
+        return self::SUCCESS;
+    }
+}
+```
+
+Build the project, run the command, and press Ctrl+C while it sends the first mail:
+
+```bash
+skernel run mail:send
+```
+
+It prints the following and exits with status `143`:
+
+```text
+Sending the first mail.
+Stopped before the second mail.
+```
+
+A `#[Listener]` of `Symfony\Component\Console\Event\ConsoleSignalEvent` decides for every command: `setExitCode()` sets the status, and `abortExit()` keeps the command running. PHP handles the signals with the `pcntl` extension. A project created from the skeleton has it, because [`super-kernel/swoole`](swoole.md) requires it; a project without such a package requires `ext-pcntl` itself when a command or a listener of its own decides. Without the extension a signal ends the process at once, which a shell reports with the same status, no listener is asked, and Symfony Console refuses to run a command that implements `SignalableCommandInterface`.
+
 ### Create the application without the container
 
 `SuperKernel\Framework\Provider\ApplicationProvider` is the factory the container calls. An explicit assembly boundary or a test that has the three services can create the application directly with `new ApplicationProvider()($events, $exceptions, $packageManager)`, where the arguments are Symfony's `EventDispatcherInterface`, `SuperKernel\Contract\ExceptionDispatcherInterface`, and `SuperKernel\Contract\PackageManagerInterface`. Each call creates a new application and publishes `BeforeApplicationStart` for it. Everywhere else, receive the application from the container.
