@@ -160,7 +160,7 @@ skernel build
 Build artifacts written to /path/to/my-app/vendor/.cache.
 ```
 
-在这一行之前，它会列出无法收集其注解的类。在新项目中，这个列表会列出依赖未安装的可选 Symfony 集成中的类，例如 `Symfony\Component\Console\ConsoleBundle`；你自己的类不应该出现在其中。
+在这一行之前，它会列出你的项目中无法收集其注解的类；新项目没有这样的类。
 
 在 `skernel composer install` 或 `skernel composer update`（或你自己的 Composer 的同样命令）之后、修改自动加载规则之后，以及添加或修改带注解的类之后，请重新运行 `skernel build`。没有构建、或者构建所对应的 `composer.lock` 已经不同时，应用启动会停止，并给出以 ``Run `skernel build` to generate the project metadata.`` 结尾的消息。带有引导入口的项目在构建之后用你自己的 PHP 启动，例如 `php bin/bootstrap.php swoole:start`；这个 PHP 必须满足项目的要求，包括 `ext-swoole`。
 

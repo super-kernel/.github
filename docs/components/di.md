@@ -589,7 +589,7 @@ bool(true)
 - [`super-kernel/contract`](contract.md) declares `ContainerInterface`, `PropertyAttributeHandlerInterface`, `PropertyContextInterface`, and the services the root keeps. Type your code against these interfaces, not against this package's classes.
 - [`super-kernel/metadata`](metadata.md) restores the package metadata, the base path, and the vendor directory, and raises `BuildRequiredException`; [`super-kernel/annotator`](annotator.md) restores the annotation records; [`super-kernel/reflector`](reflector.md) provides the shared reflector.
 - [`super-kernel/context`](context.md) keeps the process's root container and creates it through `ContainerProvider`.
-- `skernel build` generates the metadata the container restores and prints skipped classes; `skernel run` builds before it starts the application.
+- `skernel build` generates the metadata the container restores and prints the project's own skipped classes; `skernel run` builds before it starts the application.
 - Every other SuperKernel package declares its services with the same Attributes, so after `skernel build` an installed package's services are available without configuration.
 
 ## What not to do

@@ -85,7 +85,7 @@ Next SuperKernel\Context\Exception\ContainerInitializationException: Unable to i
 
 ## Skipped classes
 
-The build skips a class that it cannot load or whose Attribute it cannot create, even when loading it ends the process with a fatal error. After the processes finish, it lists the skipped classes on STDERR, one per line, sorted by package and class, with the error type and message:
+The build skips a class that it cannot load or whose Attribute it cannot create, even when loading it ends the process with a fatal error. After the processes finish, it lists the project's own skipped classes on STDERR, one per line, sorted by class, with the error type and message:
 
 ```text
 SKERNEL skipped 2 classes whose attributes could not be collected:
@@ -93,9 +93,9 @@ SKERNEL skipped 2 classes whose attributes could not be collected:
   acme/app App\Broken\Proxy: fatal error: Declaration of App\Broken\Proxy::run() must be compatible with ...
 ```
 
-The build still succeeds, but a skipped class has no metadata: its service mapping, listener, route, or other Attribute does not exist for the application. Fix the class and build again. A list in a new skeleton project names classes of optional Symfony integrations whose dependencies are not installed, such as `Symfony\Component\Console\ConsoleBundle`; those can be ignored.
+The build still succeeds, but a skipped class has no metadata: its service mapping, listener, route, or other Attribute does not exist for the application. Fix the class and build again. A skipped class of a dependency is not listed, because the project cannot change it: a new skeleton project skips classes of optional Symfony integrations whose packages are not installed, such as `Symfony\Component\Console\ConsoleBundle`.
 
-The application does not print the list at start. The records keep it: the container's `SuperKernel\Contract\AnnotationCollectorInterface` also implements `SuperKernel\Contract\ScanDiagnosticsInterface`, whose `getDiagnostics()` returns one row per skipped class with the fields `sequence`, `package`, `class`, `exception_type`, and `message`.
+The application does not print the list at start. The records keep every skipped class, also those of dependencies: the container's `SuperKernel\Contract\AnnotationCollectorInterface` also implements `SuperKernel\Contract\ScanDiagnosticsInterface`, whose `getDiagnostics()` returns one row per skipped class with the fields `sequence`, `package`, `class`, `exception_type`, and `message`.
 
 ## The build protocol
 

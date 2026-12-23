@@ -85,7 +85,7 @@ Next SuperKernel\Context\Exception\ContainerInitializationException: Unable to i
 
 ## 被跳过的类
 
-构建会跳过它无法加载或者无法创建其注解的类，即使加载该类会以致命错误结束进程也是如此。各进程结束之后，它在 STDERR 上列出被跳过的类，每行一个，按包和类排序，并附上错误类型和消息：
+构建会跳过它无法加载或者无法创建其注解的类，即使加载该类会以致命错误结束进程也是如此。各进程结束之后，它在 STDERR 上列出项目自己被跳过的类，每行一个，按类排序，并附上错误类型和消息：
 
 ```text
 SKERNEL skipped 2 classes whose attributes could not be collected:
@@ -93,9 +93,9 @@ SKERNEL skipped 2 classes whose attributes could not be collected:
   acme/app App\Broken\Proxy: fatal error: Declaration of App\Broken\Proxy::run() must be compatible with ...
 ```
 
-构建仍然成功，但被跳过的类没有元数据：对应用来说，它的服务映射、监听器、路由或其他注解都不存在。请修复该类并重新构建。新 skeleton 项目中的列表会列出依赖未安装的可选 Symfony 集成中的类，例如 `Symfony\Component\Console\ConsoleBundle`；这些可以忽略。
+构建仍然成功，但被跳过的类没有元数据：对应用来说，它的服务映射、监听器、路由或其他注解都不存在。请修复该类并重新构建。依赖中被跳过的类不会列出，因为项目无法修改它：新 skeleton 项目会跳过相应包未安装的可选 Symfony 集成中的类，例如 `Symfony\Component\Console\ConsoleBundle`。
 
-应用启动时不会打印这个列表。记录中保存了它：容器中的 `SuperKernel\Contract\AnnotationCollectorInterface` 同时实现了 `SuperKernel\Contract\ScanDiagnosticsInterface`，其 `getDiagnostics()` 为每个被跳过的类返回一行，字段为 `sequence`、`package`、`class`、`exception_type` 和 `message`。
+应用启动时不会打印这个列表。记录中保存了每一个被跳过的类，包括依赖中的：容器中的 `SuperKernel\Contract\AnnotationCollectorInterface` 同时实现了 `SuperKernel\Contract\ScanDiagnosticsInterface`，其 `getDiagnostics()` 为每个被跳过的类返回一行，字段为 `sequence`、`package`、`class`、`exception_type` 和 `message`。
 
 ## 构建协议
 

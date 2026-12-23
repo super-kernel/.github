@@ -160,7 +160,7 @@ skernel build
 Build artifacts written to /path/to/my-app/vendor/.cache.
 ```
 
-Before that line it lists the classes whose Attributes it could not collect. In a new project, the list names classes of optional Symfony integrations whose dependencies are not installed, such as `Symfony\Component\Console\ConsoleBundle`; your own classes should not appear in it.
+Before that line it lists the classes of your project whose Attributes it could not collect; a new project has none.
 
 Run `skernel build` again after `skernel composer install` or `skernel composer update`, or the same commands of a Composer of your own, after changing autoload rules, and after adding or changing annotated classes. An application started without a build, or with a build made for a different `composer.lock`, stops with a message that ends with ``Run `skernel build` to generate the project metadata.`` A project that has the bootstrap entry starts with your own PHP after a build, as in `php bin/bootstrap.php swoole:start`; that PHP must satisfy the project's requirements, including `ext-swoole`.
 
