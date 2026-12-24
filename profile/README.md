@@ -82,7 +82,7 @@ SuperKernel's tools live in the [super-kernel-tools](https://github.com/super-ke
 
 ## Documentation
 
-The [developer documentation](https://github.com/super-kernel/.github/blob/main/docs/README.md) has a getting-started guide, a guide to building and build metadata, and one page per component with complete examples.
+The [developer documentation](https://github.com/super-kernel/.github/blob/main/README.md) has a getting-started guide, a guide to building and build metadata, and one page per component with complete examples.
 
 ## Repositories
 
