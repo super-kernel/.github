@@ -36,41 +36,9 @@ SuperKernel is a component-oriented PHP framework for long-running Swoole applic
 - `ext-redis >=6.3.0 <6.4` for `redis`
 - Linux; some components also require `ext-pcntl`, `ext-posix`, or `ext-sockets`. Each repository's `composer.json` lists its exact requirements.
 
-## Components
+## Documentation
 
-| Area | Component | Description |
-| --- | --- | --- |
-| Application | [skeleton](https://github.com/super-kernel/skeleton) | Composer project template for new applications. |
-| Application | [framework](https://github.com/super-kernel/framework) | Symfony Console application runtime and PSR-14 dispatcher adaptation. |
-| Application | [context](https://github.com/super-kernel/context) | Application container and transparent execution-scope context. |
-| Application | [command](https://github.com/super-kernel/command) | Lazy Symfony Console command registration. |
-| Application | [event](https://github.com/super-kernel/event) | Application startup event declaration. |
-| Application | [event-dispatcher](https://github.com/super-kernel/event-dispatcher) | PSR-14 event dispatching with native Attribute listener discovery. |
-| Application | [exception-dispatcher](https://github.com/super-kernel/exception-dispatcher) | Attribute-driven exception handler discovery and dispatch. |
-| Container | [di](https://github.com/super-kernel/di) | PSR-11 shared-service container with constructor autowiring. |
-| Container | [config](https://github.com/super-kernel/config) | Typed lazy configuration source registry. |
-| Container | [environment](https://github.com/super-kernel/environment) | Ordered external property sources and strict typed environment access. |
-| Container | [contract](https://github.com/super-kernel/contract) | Shared interface-only application, infrastructure, reflection, and event contracts. |
-| Container | [support](https://github.com/super-kernel/support) | Dependency-free namespaced helpers for caller-owned short-lived instances. |
-| Attributes | [attribute](https://github.com/super-kernel/attribute) | Native PHP Attribute contracts for configuration, DI, events, and third-party integrations. |
-| Attributes | [annotator](https://github.com/super-kernel/annotator) | Restoration and lookup of build-generated PHP attribute records. |
-| Attributes | [reflector](https://github.com/super-kernel/reflector) | Process-local cached native reflection service. |
-| Attributes | [metadata](https://github.com/super-kernel/metadata) | Read-only restoration of build-generated package metadata. |
-| Attributes | [autoloader](https://github.com/super-kernel/autoloader) | Factory-bootstrapped classmap autoloading and interception. |
-| Attributes | [composer-source-reference-plugin](https://github.com/super-kernel/composer-source-reference-plugin) | Deterministic source references for Composer path packages. |
-| AOP | [aop](https://github.com/super-kernel/aop) | Aspect declarations, method weaving, join points, and interceptor dispatch through Mimic. |
-| AOP | [mimic](https://github.com/super-kernel/mimic) | Source preparation with pluggable transformations, source-hash-validated file proxies, and stream fallback. |
-| Swoole | [server](https://github.com/super-kernel/server) | Creation and startup of the configured Swoole server, events for its creation and callbacks, and user processes. |
-| Swoole | [swoole](https://github.com/super-kernel/swoole) | Swoole console commands and main process supervision. |
-| Swoole | [http-server](https://github.com/super-kernel/http-server) | Attribute-driven HTTP routing, middleware, and Swoole integration. |
-| Swoole | [http-message](https://github.com/super-kernel/http-message) | PSR-7 messages and scoped HTTP message access. |
-| Swoole | [process](https://github.com/super-kernel/process) | Background process supervision and direct IPC. |
-| Swoole | [pool](https://github.com/super-kernel/pool) | Connection pools with coroutine, process, and thread coordination. |
-| Integrations | [logger](https://github.com/super-kernel/logger) | Monolog-backed PSR-3 logger factories and named stdout logging. |
-| Integrations | [mysql](https://github.com/super-kernel/mysql) | MySQL integration, with SQL and with entities. |
-| Integrations | [mysql-migration](https://github.com/super-kernel/mysql-migration) | MySQL schema migrations through console commands. |
-| Integrations | [redis](https://github.com/super-kernel/redis) | Redis integration. |
-| Integrations | [filesystem](https://github.com/super-kernel/filesystem) | Lifecycle-safe readable filesystem resource abstractions. |
+The [developer documentation](https://github.com/super-kernel/.github/blob/main/README.md) has a getting-started guide, a guide to building and build metadata, and one page per component with complete examples. Its [list of components](https://github.com/super-kernel/.github/blob/main/README.md#components) names every component by area, with its repository and its page.
 
 ## Tools
 
@@ -79,10 +47,6 @@ SuperKernel's tools live in the [super-kernel-tools](https://github.com/super-ke
 | Tool | Description |
 | --- | --- |
 | [skernel](https://github.com/super-kernel-tools/skernel) | Command-line project tool for SuperKernel applications: it creates, runs, builds, and packages a project. Published as a standalone binary through [GitHub Releases](https://github.com/super-kernel-tools/skernel/releases) for Linux and macOS; it needs no PHP. |
-
-## Documentation
-
-The [developer documentation](https://github.com/super-kernel/.github/blob/main/README.md) has a getting-started guide, a guide to building and build metadata, and one page per component with complete examples.
 
 ## Repositories
 

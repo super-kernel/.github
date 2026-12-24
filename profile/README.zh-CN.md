@@ -36,41 +36,9 @@ SuperKernel 是一个面向组件的 PHP 框架，用于常驻运行的 Swoole �
 - `redis` 需要 `ext-redis >=6.3.0 <6.4`
 - Linux；部分组件还需要 `ext-pcntl`、`ext-posix` 或 `ext-sockets`。确切要求以各仓库的 `composer.json` 为准。
 
-## 组件
+## 文档
 
-| 分类 | 组件 | 说明 |
-| --- | --- | --- |
-| 应用 | [skeleton](https://github.com/super-kernel/skeleton) | 用于创建新应用的 Composer 项目模板。 |
-| 应用 | [framework](https://github.com/super-kernel/framework) | Symfony Console 应用运行时，以及 PSR-14 调度器适配。 |
-| 应用 | [context](https://github.com/super-kernel/context) | 应用容器与透明的执行作用域上下文。 |
-| 应用 | [command](https://github.com/super-kernel/command) | Symfony Console 命令的延迟注册。 |
-| 应用 | [event](https://github.com/super-kernel/event) | 应用启动事件声明。 |
-| 应用 | [event-dispatcher](https://github.com/super-kernel/event-dispatcher) | PSR-14 事件调度，通过原生注解发现监听器。 |
-| 应用 | [exception-dispatcher](https://github.com/super-kernel/exception-dispatcher) | 注解驱动的异常处理器发现与调度。 |
-| 容器 | [di](https://github.com/super-kernel/di) | 支持构造函数自动装配的 PSR-11 共享服务容器。 |
-| 容器 | [config](https://github.com/super-kernel/config) | 类型化的延迟配置源注册表。 |
-| 容器 | [environment](https://github.com/super-kernel/environment) | 有序的外部属性源，以及严格类型的环境变量访问。 |
-| 容器 | [contract](https://github.com/super-kernel/contract) | 共享的纯接口契约：应用、基础设施、反射和事件。 |
-| 容器 | [support](https://github.com/super-kernel/support) | 无依赖的命名空间辅助函数，用于调用方持有的短生命周期实例。 |
-| 注解 | [attribute](https://github.com/super-kernel/attribute) | 原生 PHP 注解契约，覆盖配置、DI、事件和第三方集成。 |
-| 注解 | [annotator](https://github.com/super-kernel/annotator) | 还原并查询构建生成的 PHP 注解记录。 |
-| 注解 | [reflector](https://github.com/super-kernel/reflector) | 进程内缓存的原生反射服务。 |
-| 注解 | [metadata](https://github.com/super-kernel/metadata) | 只读地还原构建生成的包元数据。 |
-| 注解 | [autoloader](https://github.com/super-kernel/autoloader) | 由工厂引导的类映射自动加载与拦截。 |
-| 注解 | [composer-source-reference-plugin](https://github.com/super-kernel/composer-source-reference-plugin) | 为 Composer 路径包生成确定性的源码引用。 |
-| AOP | [aop](https://github.com/super-kernel/aop) | 切面声明、方法织入、连接点，以及通过 Mimic 的拦截器调度。 |
-| AOP | [mimic](https://github.com/super-kernel/mimic) | 可插拔转换的源码准备、带源码哈希校验的文件代理和流回退。 |
-| Swoole | [server](https://github.com/super-kernel/server) | 所配置的 Swoole 服务器的创建和启动、其创建和回调的事件，以及用户进程。 |
-| Swoole | [swoole](https://github.com/super-kernel/swoole) | Swoole 控制台命令与主进程监管。 |
-| Swoole | [http-server](https://github.com/super-kernel/http-server) | 注解驱动的 HTTP 路由、中间件，以及 Swoole 集成。 |
-| Swoole | [http-message](https://github.com/super-kernel/http-message) | PSR-7 消息与作用域内的 HTTP 消息访问。 |
-| Swoole | [process](https://github.com/super-kernel/process) | 后台进程监管与直接 IPC。 |
-| Swoole | [pool](https://github.com/super-kernel/pool) | 支持协程、进程和线程协调的连接池。 |
-| 集成 | [logger](https://github.com/super-kernel/logger) | 基于 Monolog 的 PSR-3 日志工厂，以及具名的 stdout 日志。 |
-| 集成 | [mysql](https://github.com/super-kernel/mysql) | MySQL 集成，支持 SQL 与实体。 |
-| 集成 | [mysql-migration](https://github.com/super-kernel/mysql-migration) | 通过控制台命令执行的 MySQL 数据库结构迁移。 |
-| 集成 | [redis](https://github.com/super-kernel/redis) | Redis 集成。 |
-| 集成 | [filesystem](https://github.com/super-kernel/filesystem) | 生命周期安全的只读文件系统资源抽象。 |
+[开发者文档](https://github.com/super-kernel/.github/blob/main/README.zh-CN.md)包含入门指南、构建与构建元数据指南，以及每个组件一页、带完整示例的说明。其中的[组件清单](https://github.com/super-kernel/.github/blob/main/README.zh-CN.md#组件)按分类列出全部组件，并给出各自的仓库和文档页。
 
 ## 工具
 
@@ -79,10 +47,6 @@ SuperKernel 的工具位于 [super-kernel-tools](https://github.com/super-kernel
 | 工具 | 说明 |
 | --- | --- |
 | [skernel](https://github.com/super-kernel-tools/skernel) | SuperKernel 应用的命令行项目工具，用于创建、运行、构建和打包项目。以独立的二进制文件通过 [GitHub Releases](https://github.com/super-kernel-tools/skernel/releases) 发布，支持 Linux 和 macOS，不需要 PHP。 |
-
-## 文档
-
-[开发者文档](https://github.com/super-kernel/.github/blob/main/README.zh-CN.md)包含入门指南、构建与构建元数据指南，以及每个组件一页、带完整示例的说明。
 
 ## 仓库说明
 
