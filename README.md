@@ -2,9 +2,19 @@
   <strong>English</strong> | <a href="README.zh-CN.md">中文文档</a>
 </p>
 
+<div align="center">
+
 # SuperKernel documentation
 
-SuperKernel is a component-oriented PHP framework for long-running Swoole applications. Each component is an independent Composer package under `super-kernel/*`, built on native PHP Attributes, a PSR-11 container, and standard PSR interfaces. SKERNEL, its command-line tool, creates, builds, runs, and packages SuperKernel projects.
+[![PHP](https://img.shields.io/badge/php-%3E%3D8.4.27%20%3C8.5-blue)](https://www.php.net/)
+[![Swoole](https://img.shields.io/badge/swoole-%3E%3D6.2.3%20%3C6.3-green)](https://www.swoole.com/)
+[![Platform](https://img.shields.io/badge/platform-linux-lightgrey.svg?logo=linux)](https://www.kernel.org)
+[![License](https://img.shields.io/badge/license-MIT-orange)](https://github.com/super-kernel/.github/blob/main/LICENSE)
+[![Code Style](https://img.shields.io/badge/code%20style-PSR--12-lightgrey)](https://www.php-fig.org/psr/psr-12/)
+
+</div>
+
+This is the developer documentation of SuperKernel, a component-oriented PHP framework for long-running Swoole applications, and of SKERNEL, its command-line tool. The [organization profile](https://github.com/super-kernel) introduces the framework, with its highlights and its requirements.
 
 ## How to read this documentation
 
@@ -22,58 +32,72 @@ Examples use the layout of a project created from `super-kernel/skeleton`: appli
 
 ## Components
 
+Each row leads to a component's page in this documentation and to its repository.
+
 ### Application
 
-- [framework](docs/en/components/framework.md): the Symfony Console application runtime and its PSR-14 dispatcher adaptation.
-- [context](docs/en/components/context.md): the process's application container and transparent execution-scope context.
-- [command](docs/en/components/command.md): lazy registration of Symfony Console commands.
-- [event](docs/en/components/event.md): the application lifecycle events published at start and at build time.
-- [event-dispatcher](docs/en/components/event-dispatcher.md): PSR-14 event dispatching with listeners discovered from Attributes.
-- [exception-dispatcher](docs/en/components/exception-dispatcher.md): exception handlers discovered from Attributes and dispatch to them.
+| Component | Repository | Purpose |
+| --- | --- | --- |
+| [framework](docs/en/components/framework.md) | [super-kernel/framework](https://github.com/super-kernel/framework) | The Symfony Console application runtime and its PSR-14 dispatcher adaptation. |
+| [context](docs/en/components/context.md) | [super-kernel/context](https://github.com/super-kernel/context) | The process's application container and transparent execution-scope context. |
+| [command](docs/en/components/command.md) | [super-kernel/command](https://github.com/super-kernel/command) | Lazy registration of Symfony Console commands. |
+| [event](docs/en/components/event.md) | [super-kernel/event](https://github.com/super-kernel/event) | The application lifecycle events published at start and at build time. |
+| [event-dispatcher](docs/en/components/event-dispatcher.md) | [super-kernel/event-dispatcher](https://github.com/super-kernel/event-dispatcher) | PSR-14 event dispatching with listeners discovered from Attributes. |
+| [exception-dispatcher](docs/en/components/exception-dispatcher.md) | [super-kernel/exception-dispatcher](https://github.com/super-kernel/exception-dispatcher) | Exception handlers discovered from Attributes and dispatch to them. |
 
 ### Container
 
-- [di](docs/en/components/di.md): the PSR-11 container that creates, injects, and shares the services classes declare with Attributes.
-- [config](docs/en/components/config.md): a registry of typed, lazily loaded configuration sources.
-- [environment](docs/en/components/environment.md): ordered external property sources and strictly typed environment access.
-- [contract](docs/en/components/contract.md): the shared interfaces of applications, infrastructure, reflection, and events.
-- [support](docs/en/components/support.md): dependency-free helpers for short-lived instances that the caller owns.
+| Component | Repository | Purpose |
+| --- | --- | --- |
+| [di](docs/en/components/di.md) | [super-kernel/di](https://github.com/super-kernel/di) | The PSR-11 container that creates, injects, and shares the services classes declare with Attributes. |
+| [config](docs/en/components/config.md) | [super-kernel/config](https://github.com/super-kernel/config) | A registry of typed, lazily loaded configuration sources. |
+| [environment](docs/en/components/environment.md) | [super-kernel/environment](https://github.com/super-kernel/environment) | Ordered external property sources and strictly typed environment access. |
+| [contract](docs/en/components/contract.md) | [super-kernel/contract](https://github.com/super-kernel/contract) | The shared interfaces of applications, infrastructure, reflection, and events. |
+| [support](docs/en/components/support.md) | [super-kernel/support](https://github.com/super-kernel/support) | Dependency-free helpers for short-lived instances that the caller owns. |
 
 ### Attributes
 
-- [attribute](docs/en/components/attribute.md): the native PHP Attributes for configuration, dependency injection, events, and integrations.
-- [annotator](docs/en/components/annotator.md): restoration and lookup of the Attribute records that `skernel build` generates.
-- [reflector](docs/en/components/reflector.md): a process-local cached reflection service.
-- [metadata](docs/en/components/metadata.md): read-only restoration of the package metadata that `skernel build` generates.
-- [autoloader](docs/en/components/autoloader.md): class-map autoloading and interception, created by a factory.
-- [composer-source-reference-plugin](docs/en/components/composer-source-reference-plugin.md): deterministic source references for Composer path packages.
+| Component | Repository | Purpose |
+| --- | --- | --- |
+| [attribute](docs/en/components/attribute.md) | [super-kernel/attribute](https://github.com/super-kernel/attribute) | The native PHP Attributes for configuration, dependency injection, events, and integrations. |
+| [annotator](docs/en/components/annotator.md) | [super-kernel/annotator](https://github.com/super-kernel/annotator) | Restoration and lookup of the Attribute records that `skernel build` generates. |
+| [reflector](docs/en/components/reflector.md) | [super-kernel/reflector](https://github.com/super-kernel/reflector) | A process-local cached reflection service. |
+| [metadata](docs/en/components/metadata.md) | [super-kernel/metadata](https://github.com/super-kernel/metadata) | Read-only restoration of the package metadata that `skernel build` generates. |
+| [autoloader](docs/en/components/autoloader.md) | [super-kernel/autoloader](https://github.com/super-kernel/autoloader) | Class-map autoloading and interception, created by a factory. |
+| [composer-source-reference-plugin](docs/en/components/composer-source-reference-plugin.md) | [super-kernel/composer-source-reference-plugin](https://github.com/super-kernel/composer-source-reference-plugin) | Deterministic source references for Composer path packages. |
 
 ### AOP
 
-- [aop](docs/en/components/aop.md): aspect declarations, method weaving, join points, and interceptor dispatch.
-- [mimic](docs/en/components/mimic.md): source transformation with hash-validated file proxies and a stream fallback.
+| Component | Repository | Purpose |
+| --- | --- | --- |
+| [aop](docs/en/components/aop.md) | [super-kernel/aop](https://github.com/super-kernel/aop) | Aspect declarations, method weaving, join points, and interceptor dispatch. |
+| [mimic](docs/en/components/mimic.md) | [super-kernel/mimic](https://github.com/super-kernel/mimic) | Source transformation with hash-validated file proxies and a stream fallback. |
 
 ### Swoole
 
-- [server](docs/en/components/server.md): creation and startup of the configured Swoole server, events for its creation and callbacks, and user processes.
-- [swoole](docs/en/components/swoole.md): the `swoole:start` command and main process supervision.
-- [http-server](docs/en/components/http-server.md): HTTP routing and middleware declared with Attributes, served by Swoole.
-- [http-message](docs/en/components/http-message.md): PSR-7 messages and scoped access to the current HTTP message.
-- [process](docs/en/components/process.md): supervised background processes and direct inter-process communication.
-- [pool](docs/en/components/pool.md): connection pools coordinated across coroutines, processes, and threads.
+| Component | Repository | Purpose |
+| --- | --- | --- |
+| [server](docs/en/components/server.md) | [super-kernel/server](https://github.com/super-kernel/server) | Creation and startup of the configured Swoole server, events for its creation and callbacks, and user processes. |
+| [swoole](docs/en/components/swoole.md) | [super-kernel/swoole](https://github.com/super-kernel/swoole) | The `swoole:start` command and main process supervision. |
+| [http-server](docs/en/components/http-server.md) | [super-kernel/http-server](https://github.com/super-kernel/http-server) | HTTP routing and middleware declared with Attributes, served by Swoole. |
+| [http-message](docs/en/components/http-message.md) | [super-kernel/http-message](https://github.com/super-kernel/http-message) | PSR-7 messages and scoped access to the current HTTP message. |
+| [process](docs/en/components/process.md) | [super-kernel/process](https://github.com/super-kernel/process) | Supervised background processes and direct inter-process communication. |
+| [pool](docs/en/components/pool.md) | [super-kernel/pool](https://github.com/super-kernel/pool) | Connection pools coordinated across coroutines, processes, and threads. |
 
 ### Integrations
 
-- [logger](docs/en/components/logger.md): PSR-3 logger factories backed by Monolog, and named stdout logging.
-- [mysql](docs/en/components/mysql.md): MySQL integration, with SQL and with entities.
-- [mysql-migration](docs/en/components/mysql-migration.md): MySQL schema migrations through console commands.
-- [redis](docs/en/components/redis.md): Redis integration.
-- [filesystem](docs/en/components/filesystem.md): readable filesystem resources with a safe lifecycle.
+| Component | Repository | Purpose |
+| --- | --- | --- |
+| [logger](docs/en/components/logger.md) | [super-kernel/logger](https://github.com/super-kernel/logger) | PSR-3 logger factories backed by Monolog, and named stdout logging. |
+| [mysql](docs/en/components/mysql.md) | [super-kernel/mysql](https://github.com/super-kernel/mysql) | MySQL integration, with SQL and with entities. |
+| [mysql-migration](docs/en/components/mysql-migration.md) | [super-kernel/mysql-migration](https://github.com/super-kernel/mysql-migration) | MySQL schema migrations through console commands. |
+| [redis](docs/en/components/redis.md) | [super-kernel/redis](https://github.com/super-kernel/redis) | Redis integration. |
+| [filesystem](docs/en/components/filesystem.md) | [super-kernel/filesystem](https://github.com/super-kernel/filesystem) | Readable filesystem resources with a safe lifecycle. |
 
 ## Project template and tool
 
 - [skeleton](https://github.com/super-kernel/skeleton): the project template that `skernel new` creates an application from; [Getting started](docs/en/guides/getting-started.md) walks through it.
-- [SKERNEL](https://github.com/super-kernel-tools/skernel): the command-line tool that creates, runs, builds, and packages a project, published as a standalone binary through [GitHub Releases](https://github.com/super-kernel-tools/skernel/releases).
+- [SKERNEL](https://github.com/super-kernel-tools/skernel): the command-line tool that the guides use; its README documents its installation, every command, the configuration file, and the managed PHP.
 
 ## License
 
