@@ -1,10 +1,10 @@
 <p align="right">
-  <a href="framework.md">English</a> | <strong>中文文档</strong>
+  <a href="../../en/components/framework.md">English</a> | <strong>中文文档</strong>
 </p>
 
 # SuperKernel Framework
 
-包：[`super-kernel/framework`](https://github.com/super-kernel/framework) · [Packagist](https://packagist.org/packages/super-kernel/framework) · [文档索引](../README.zh-CN.md)
+包：[`super-kernel/framework`](https://github.com/super-kernel/framework) · [Packagist](https://packagist.org/packages/super-kernel/framework) · [文档索引](../../../README.zh-CN.md)
 
 ## 用途
 
@@ -103,7 +103,7 @@ acme/billing 1.2.3
 
 ### 在应用运行之前配置它
 
-容器在第一次解析 `ApplicationInterface` 时创建一次应用。它设置名称和版本，安装 Symfony 的事件分发器，并在返回应用之前携带该应用同步发布 `SuperKernel\Event\BeforeApplicationStart`；它从不调用 `run()`。该事件的监听器用 Symfony 的设置方法配置应用，`super-kernel/command` 就是这样安装它的命令加载器的。监听器抛出的异常原样向外传播，应用不会被返回。[`super-kernel/event`](event.zh-CN.md) 页面展示了这样的监听器。
+容器在第一次解析 `ApplicationInterface` 时创建一次应用。它设置名称和版本，安装 Symfony 的事件分发器，并在返回应用之前携带该应用同步发布 `SuperKernel\Event\BeforeApplicationStart`；它从不调用 `run()`。该事件的监听器用 Symfony 的设置方法配置应用，`super-kernel/command` 就是这样安装它的命令加载器的。监听器抛出的异常原样向外传播，应用不会被返回。[`super-kernel/event`](event.md) 页面展示了这样的监听器。
 
 自行提供 `ApplicationInterface` 的应用要对其实现的行为负责；本页描述的行为都不适用于它。
 
@@ -173,7 +173,7 @@ Failed: The invoice feed is unavailable.
 status 1
 ```
 
-没有匹配的处理器时，`super-kernel/exception-dispatcher` 通过标准输出日志记录器写出完整的异常。[`super-kernel/exception-dispatcher`](exception-dispatcher.zh-CN.md) 页面介绍了处理器。
+没有匹配的处理器时，`super-kernel/exception-dispatcher` 通过标准输出日志记录器写出完整的异常。[`super-kernel/exception-dispatcher`](exception-dispatcher.md) 页面介绍了处理器。
 
 ### 处理未被捕获的异常
 
@@ -268,7 +268,7 @@ Failed: The invoice feed is unavailable.
 
 被 SIGINT 或 SIGTERM 停止的命令以 128 加信号编号的状态结束进程：SIGINT（即 Ctrl+C 发送的信号）之后是 `130`，SIGTERM 之后是 `143`。因此 shell 或 CI 任务能看出命令没有完成：在 `skernel run invoice:import && skernel run invoice:report` 中，导入被停止后不会再运行报告。本包为此要求 Symfony Console 8.2；更早版本的 Symfony Console 以状态 `0` 结束这样的命令。
 
-`skernel run` 收到其中任一信号时用 SIGTERM 停止应用，因此通过它停止的命令以 `143` 退出。`swoole:start` 不属于这类命令：运行时自己处理这两个信号，完成关闭后以状态 `0` 退出，参见 [SuperKernel Swoole](swoole.zh-CN.md#停止运行时)。
+`skernel run` 收到其中任一信号时用 SIGTERM 停止应用，因此通过它停止的命令以 `143` 退出。`swoole:start` 不属于这类命令：运行时自己处理这两个信号，完成关闭后以状态 `0` 退出，参见 [SuperKernel Swoole](swoole.md#停止运行时)。
 
 必须把手头工作做完的命令可以自行决定。它实现 Symfony 的 `SignalableCommandInterface`：`handleSignal()` 接收信号和本来会用来结束进程的状态，返回一个状态就以该状态结束进程，返回 `false` 则继续运行。一个会把正在发送的邮件发完的命令，保存为 `src/Command/SendMails.php`：
 
@@ -336,7 +336,7 @@ Sending the first mail.
 Stopped before the second mail.
 ```
 
-`Symfony\Component\Console\Event\ConsoleSignalEvent` 的 `#[Listener]` 可以为所有命令决定：`setExitCode()` 设置状态，`abortExit()` 让命令继续运行。PHP 通过 `pcntl` 扩展处理这些信号。由 skeleton 创建的项目带有该扩展，因为 [`super-kernel/swoole`](swoole.zh-CN.md) 要求它；没有这类包的项目，如果有自己的命令或监听器要做决定，需要自己要求 `ext-pcntl`。没有该扩展时，信号会立即结束进程，shell 报告的状态相同，不会询问任何监听器，Symfony Console 也拒绝运行实现了 `SignalableCommandInterface` 的命令。
+`Symfony\Component\Console\Event\ConsoleSignalEvent` 的 `#[Listener]` 可以为所有命令决定：`setExitCode()` 设置状态，`abortExit()` 让命令继续运行。PHP 通过 `pcntl` 扩展处理这些信号。由 skeleton 创建的项目带有该扩展，因为 [`super-kernel/swoole`](swoole.md) 要求它；没有这类包的项目，如果有自己的命令或监听器要做决定，需要自己要求 `ext-pcntl`。没有该扩展时，信号会立即结束进程，shell 报告的状态相同，不会询问任何监听器，Symfony Console 也拒绝运行实现了 `SignalableCommandInterface` 的命令。
 
 ### 不通过容器创建应用
 
@@ -344,12 +344,12 @@ Stopped before the second mail.
 
 ## 与其他包的关系
 
-- [`super-kernel/contract`](contract.zh-CN.md) 声明 `ApplicationInterface`、`ExceptionDispatcherInterface`、`PackageManagerInterface` 和 `ListenerInterface`；本包实现或使用它们，不依赖任何实现。
-- [`super-kernel/event`](event.zh-CN.md) 声明本包发布的 `BeforeApplicationStart`。
-- [`super-kernel/di`](di.zh-CN.md) 和 [`super-kernel/context`](context.zh-CN.md) 创建用来创建应用的容器；[`super-kernel/metadata`](metadata.zh-CN.md) 从构建元数据中提供根包的名称和版本。
-- [`super-kernel/event-dispatcher`](event-dispatcher.zh-CN.md) 提供 Symfony 分发器契约背后的 PSR-14 分发器，并发现监听器。
-- [`super-kernel/exception-dispatcher`](exception-dispatcher.zh-CN.md) 提供异常分发器及其处理器；[`super-kernel/logger`](logger.zh-CN.md) 提供它兜底使用的标准输出日志记录器。
-- [`super-kernel/command`](command.zh-CN.md) 监听 `BeforeApplicationStart` 来安装它的命令加载器。
+- [`super-kernel/contract`](contract.md) 声明 `ApplicationInterface`、`ExceptionDispatcherInterface`、`PackageManagerInterface` 和 `ListenerInterface`；本包实现或使用它们，不依赖任何实现。
+- [`super-kernel/event`](event.md) 声明本包发布的 `BeforeApplicationStart`。
+- [`super-kernel/di`](di.md) 和 [`super-kernel/context`](context.md) 创建用来创建应用的容器；[`super-kernel/metadata`](metadata.md) 从构建元数据中提供根包的名称和版本。
+- [`super-kernel/event-dispatcher`](event-dispatcher.md) 提供 Symfony 分发器契约背后的 PSR-14 分发器，并发现监听器。
+- [`super-kernel/exception-dispatcher`](exception-dispatcher.md) 提供异常分发器及其处理器；[`super-kernel/logger`](logger.md) 提供它兜底使用的标准输出日志记录器。
+- [`super-kernel/command`](command.md) 监听 `BeforeApplicationStart` 来安装它的命令加载器。
 - `skernel build` 生成元数据；`skernel run` 先构建再运行应用。
 
 ## 不要这样做

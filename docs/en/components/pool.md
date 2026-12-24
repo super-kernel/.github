@@ -1,10 +1,10 @@
 <p align="right">
-  <strong>English</strong> | <a href="pool.zh-CN.md">中文文档</a>
+  <strong>English</strong> | <a href="../../zh-CN/components/pool.md">中文文档</a>
 </p>
 
 # SuperKernel Pool
 
-Package: [`super-kernel/pool`](https://github.com/super-kernel/pool) · [Packagist](https://packagist.org/packages/super-kernel/pool) · [Documentation index](../README.md)
+Package: [`super-kernel/pool`](https://github.com/super-kernel/pool) · [Packagist](https://packagist.org/packages/super-kernel/pool) · [Documentation index](../../../README.md)
 
 ## Purpose
 

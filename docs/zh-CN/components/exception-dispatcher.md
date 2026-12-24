@@ -1,10 +1,10 @@
 <p align="right">
-  <a href="exception-dispatcher.md">English</a> | <strong>中文文档</strong>
+  <a href="../../en/components/exception-dispatcher.md">English</a> | <strong>中文文档</strong>
 </p>
 
 # SuperKernel Exception Dispatcher
 
-包：[`super-kernel/exception-dispatcher`](https://github.com/super-kernel/exception-dispatcher) · [Packagist](https://packagist.org/packages/super-kernel/exception-dispatcher) · [文档索引](../README.zh-CN.md)
+包：[`super-kernel/exception-dispatcher`](https://github.com/super-kernel/exception-dispatcher) · [Packagist](https://packagist.org/packages/super-kernel/exception-dispatcher) · [文档索引](../../../README.zh-CN.md)
 
 ## 用途
 
@@ -125,11 +125,11 @@ Stack trace:
 
 抛出异常的处理器不会中止分发。它的失败通过同一个日志记录器写出为 `Exception handler <handler> failed while processing <exception class>: <failure>`，其中 `<failure>` 是该处理器的完整异常，然后下一个匹配的处理器运行。这个失败永远不会被再次分发。日志记录器本身抛出的异常会向外传播。
 
-应用不需要为此做任何配置。要改变输出，请声明一个 `Throwable` 的处理器，或者按照 [`super-kernel/logger`](logger.zh-CN.md) 页面的说明提供另一个 `StdoutLoggerInterface`，这会改变框架写出的每条记录的阈值、格式和流。
+应用不需要为此做任何配置。要改变输出，请声明一个 `Throwable` 的处理器，或者按照 [`super-kernel/logger`](logger.md) 页面的说明提供另一个 `StdoutLoggerInterface`，这会改变框架写出的每条记录的阈值、格式和流。
 
 ### 了解异常从何而来
 
-本包自己不捕获任何异常。`super-kernel/framework` 分发控制台命令的异常，以及应用启动后未被捕获的异常；[`super-kernel/framework`](framework.zh-CN.md) 页面展示了这两种情况。服务器和协议包分发它们自己回调中的异常，或者像下一节所描述的那样维护自己的处理器家族。你自己的代码也可以像 `bin/report.php` 那样分发它捕获的异常，以同样的方式报告它。
+本包自己不捕获任何异常。`super-kernel/framework` 分发控制台命令的异常，以及应用启动后未被捕获的异常；[`super-kernel/framework`](framework.md) 页面展示了这两种情况。服务器和协议包分发它们自己回调中的异常，或者像下一节所描述的那样维护自己的处理器家族。你自己的代码也可以像 `bin/report.php` 那样分发它捕获的异常，以同样的方式报告它。
 
 ### 为其他边界维护处理器家族
 
@@ -285,9 +285,9 @@ Operator notified about LogicException
 
 ## 与其他包的关系
 
-- [`super-kernel/contract`](contract.zh-CN.md) 声明 `ExceptionDispatcherInterface` 和 `StdoutLoggerInterface`；[`super-kernel/logger`](logger.zh-CN.md) 提供接收兜底记录的标准输出日志记录器；本包建议（suggest）但并不依赖它。
-- [`super-kernel/framework`](framework.zh-CN.md) 分发控制台异常和未被捕获的异常；[`super-kernel/http-server`](http-server.zh-CN.md) 维护自己从 `ExceptionHandler` 派生的处理器家族。
-- [`super-kernel/di`](di.zh-CN.md) 创建处理器；[`super-kernel/annotator`](annotator.zh-CN.md) 提供记录下来的声明，包括派生注解。
+- [`super-kernel/contract`](contract.md) 声明 `ExceptionDispatcherInterface` 和 `StdoutLoggerInterface`；[`super-kernel/logger`](logger.md) 提供接收兜底记录的标准输出日志记录器；本包建议（suggest）但并不依赖它。
+- [`super-kernel/framework`](framework.md) 分发控制台异常和未被捕获的异常；[`super-kernel/http-server`](http-server.md) 维护自己从 `ExceptionHandler` 派生的处理器家族。
+- [`super-kernel/di`](di.md) 创建处理器；[`super-kernel/annotator`](annotator.md) 提供记录下来的声明，包括派生注解。
 - `skernel build` 收集处理器；`skernel run` 在启动应用之前先构建。
 
 ## 不要这样做

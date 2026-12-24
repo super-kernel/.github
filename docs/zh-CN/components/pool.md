@@ -1,10 +1,10 @@
 <p align="right">
-  <a href="pool.md">English</a> | <strong>中文文档</strong>
+  <a href="../../en/components/pool.md">English</a> | <strong>中文文档</strong>
 </p>
 
 # SuperKernel Pool
 
-包：[`super-kernel/pool`](https://github.com/super-kernel/pool) · [Packagist](https://packagist.org/packages/super-kernel/pool) · [文档索引](../README.zh-CN.md)
+包：[`super-kernel/pool`](https://github.com/super-kernel/pool) · [Packagist](https://packagist.org/packages/super-kernel/pool) · [文档索引](../../../README.zh-CN.md)
 
 ## 用途
 
@@ -439,7 +439,7 @@ After maintenance: 3 connections
 
 ## 与其他包的关系
 
-- [`super-kernel/redis`](redis.zh-CN.md) 用本包为每个 Redis 连接名称组装一个连接池。
+- [`super-kernel/redis`](redis.md) 用本包为每个 Redis 连接名称组装一个连接池。
 - 其他包和应用以同样的方式为自己的客户端构建连接池；本包不依赖它们中的任何一个。
 
 ## 不要这样做

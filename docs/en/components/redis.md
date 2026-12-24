@@ -1,10 +1,10 @@
 <p align="right">
-  <strong>English</strong> | <a href="redis.zh-CN.md">中文文档</a>
+  <strong>English</strong> | <a href="../../zh-CN/components/redis.md">中文文档</a>
 </p>
 
 # SuperKernel Redis
 
-Package: [`super-kernel/redis`](https://github.com/super-kernel/redis) · [Packagist](https://packagist.org/packages/super-kernel/redis) · [Documentation index](../README.md)
+Package: [`super-kernel/redis`](https://github.com/super-kernel/redis) · [Packagist](https://packagist.org/packages/super-kernel/redis) · [Documentation index](../../../README.md)
 
 ## Purpose
 

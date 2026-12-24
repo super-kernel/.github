@@ -1,10 +1,10 @@
 <p align="right">
-  <a href="redis.md">English</a> | <strong>中文文档</strong>
+  <a href="../../en/components/redis.md">English</a> | <strong>中文文档</strong>
 </p>
 
 # SuperKernel Redis
 
-包：[`super-kernel/redis`](https://github.com/super-kernel/redis) · [Packagist](https://packagist.org/packages/super-kernel/redis) · [文档索引](../README.zh-CN.md)
+包：[`super-kernel/redis`](https://github.com/super-kernel/redis) · [Packagist](https://packagist.org/packages/super-kernel/redis) · [文档索引](../../../README.zh-CN.md)
 
 ## 用途
 
@@ -341,10 +341,10 @@ LogicException: The Redis pool is closed.
 
 ## 与其他包的关系
 
-- [`super-kernel/pool`](pool.zh-CN.md) 提供每个条目使用的连接池、`PoolOption`、容量、健康检查和维护策略。
-- [`super-kernel/config`](config.zh-CN.md) 找到 `#[Configuration]` 配置源，为条目命名并保留它们，并选择默认条目。
-- [`super-kernel/di`](di.zh-CN.md) 把 `RedisFactory`、`RedisPool`、`RedisOptionLoader` 和代理提供给你的服务。
-- [`super-kernel/swoole`](swoole.zh-CN.md) 和 [`super-kernel/http-server`](http-server.zh-CN.md) 运行借用连接的协程。
+- [`super-kernel/pool`](pool.md) 提供每个条目使用的连接池、`PoolOption`、容量、健康检查和维护策略。
+- [`super-kernel/config`](config.md) 找到 `#[Configuration]` 配置源，为条目命名并保留它们，并选择默认条目。
+- [`super-kernel/di`](di.md) 把 `RedisFactory`、`RedisPool`、`RedisOptionLoader` 和代理提供给你的服务。
+- [`super-kernel/swoole`](swoole.md) 和 [`super-kernel/http-server`](http-server.md) 运行借用连接的协程。
 
 ## 不要这样做
 

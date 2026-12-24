@@ -1,10 +1,10 @@
 <p align="right">
-  <a href="http-message.md">English</a> | <strong>中文文档</strong>
+  <a href="../../en/components/http-message.md">English</a> | <strong>中文文档</strong>
 </p>
 
 # SuperKernel HTTP Message
 
-包：[`super-kernel/http-message`](https://github.com/super-kernel/http-message) · [Packagist](https://packagist.org/packages/super-kernel/http-message) · [文档索引](../README.zh-CN.md)
+包：[`super-kernel/http-message`](https://github.com/super-kernel/http-message) · [Packagist](https://packagist.org/packages/super-kernel/http-message) · [文档索引](../../../README.zh-CN.md)
 
 ## 用途
 
@@ -265,7 +265,7 @@ The current HTTP request context has not been initialized.
 
 ## 与其他包的关系
 
-- [`super-kernel/http-server`](http-server.zh-CN.md) 从每个原生请求创建 `ServerRequest`，保存当前消息，并发送响应。
-- [`super-kernel/context`](context.zh-CN.md) 提供保存当前消息的协程或进程作用域。
-- [`super-kernel/di`](di.zh-CN.md) 注入 `ServerRequestInterface` 和 `ResponseInterface`；这些服务从 `skernel build` 生成的元数据中发现。
+- [`super-kernel/http-server`](http-server.md) 从每个原生请求创建 `ServerRequest`，保存当前消息，并发送响应。
+- [`super-kernel/context`](context.md) 提供保存当前消息的协程或进程作用域。
+- [`super-kernel/di`](di.md) 注入 `ServerRequestInterface` 和 `ResponseInterface`；这些服务从 `skernel build` 生成的元数据中发现。
 - 任何接受 `psr/http-message` 2.0 对象的库都接受本包的消息、流、URI 和上传文件。

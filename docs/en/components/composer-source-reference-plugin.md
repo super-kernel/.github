@@ -1,10 +1,10 @@
 <p align="right">
-  <strong>English</strong> | <a href="composer-source-reference-plugin.zh-CN.md">中文文档</a>
+  <strong>English</strong> | <a href="../../zh-CN/components/composer-source-reference-plugin.md">中文文档</a>
 </p>
 
 # SuperKernel Composer Source Reference Plugin
 
-Package: [`super-kernel/composer-source-reference-plugin`](https://github.com/super-kernel/composer-source-reference-plugin) · [Packagist](https://packagist.org/packages/super-kernel/composer-source-reference-plugin) · [Documentation index](../README.md)
+Package: [`super-kernel/composer-source-reference-plugin`](https://github.com/super-kernel/composer-source-reference-plugin) · [Packagist](https://packagist.org/packages/super-kernel/composer-source-reference-plugin) · [Documentation index](../../../README.md)
 
 ## Purpose
 

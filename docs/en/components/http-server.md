@@ -1,10 +1,10 @@
 <p align="right">
-  <strong>English</strong> | <a href="http-server.zh-CN.md">中文文档</a>
+  <strong>English</strong> | <a href="../../zh-CN/components/http-server.md">中文文档</a>
 </p>
 
 # SuperKernel HTTP Server
 
-Package: [`super-kernel/http-server`](https://github.com/super-kernel/http-server) · [Packagist](https://packagist.org/packages/super-kernel/http-server) · [Documentation index](../README.md)
+Package: [`super-kernel/http-server`](https://github.com/super-kernel/http-server) · [Packagist](https://packagist.org/packages/super-kernel/http-server) · [Documentation index](../../../README.md)
 
 ## Purpose
 

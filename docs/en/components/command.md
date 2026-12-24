@@ -1,10 +1,10 @@
 <p align="right">
-  <strong>English</strong> | <a href="command.zh-CN.md">中文文档</a>
+  <strong>English</strong> | <a href="../../zh-CN/components/command.md">中文文档</a>
 </p>
 
 # SuperKernel Command
 
-Package: [`super-kernel/command`](https://github.com/super-kernel/command) · [Packagist](https://packagist.org/packages/super-kernel/command) · [Documentation index](../README.md)
+Package: [`super-kernel/command`](https://github.com/super-kernel/command) · [Packagist](https://packagist.org/packages/super-kernel/command) · [Documentation index](../../../README.md)
 
 ## Purpose
 

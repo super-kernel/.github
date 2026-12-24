@@ -1,10 +1,10 @@
 <p align="right">
-  <strong>English</strong> | <a href="environment.zh-CN.md">中文文档</a>
+  <strong>English</strong> | <a href="../../zh-CN/components/environment.md">中文文档</a>
 </p>
 
 # SuperKernel Environment
 
-Package: [`super-kernel/environment`](https://github.com/super-kernel/environment) · [Packagist](https://packagist.org/packages/super-kernel/environment) · [Documentation index](../README.md)
+Package: [`super-kernel/environment`](https://github.com/super-kernel/environment) · [Packagist](https://packagist.org/packages/super-kernel/environment) · [Documentation index](../../../README.md)
 
 ## Purpose
 

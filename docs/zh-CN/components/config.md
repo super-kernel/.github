@@ -1,10 +1,10 @@
 <p align="right">
-  <a href="config.md">English</a> | <strong>中文文档</strong>
+  <a href="../../en/components/config.md">English</a> | <strong>中文文档</strong>
 </p>
 
 # SuperKernel Config
 
-包：[`super-kernel/config`](https://github.com/super-kernel/config) · [Packagist](https://packagist.org/packages/super-kernel/config) · [文档索引](../README.zh-CN.md)
+包：[`super-kernel/config`](https://github.com/super-kernel/config) · [Packagist](https://packagist.org/packages/super-kernel/config) · [文档索引](../../../README.zh-CN.md)
 
 ## 用途
 
@@ -409,11 +409,11 @@ smtp://smtp.example.com:587
 
 ## 与其他包的关系
 
-- [`super-kernel/attribute`](attribute.zh-CN.md) 声明了 `#[Configuration]` 和 `#[Provision]`；[`super-kernel/contract`](contract.zh-CN.md) 声明了 `ConfigInterface`、`SingleConfigInterface` 和 `MultipleConfigInterface`。
-- [`super-kernel/di`](di.zh-CN.md) 创建来源和工厂方法所在的类，填充它们的参数，并保留工厂方法的产物；本包在其中注册一个定义器和一个解析器。
-- [`super-kernel/annotator`](annotator.zh-CN.md) 提供收集到的声明；[`super-kernel/reflector`](reflector.zh-CN.md) 提供共享的反射器；[`super-kernel/support`](support.zh-CN.md) 的 `make()` 创建 `ConfigInterface`。
-- [`super-kernel/environment`](environment.zh-CN.md) 读取来源可以使用的原始属性，例如 `.env` 中的值。
-- [`super-kernel/server`](server.zh-CN.md) 和 [`super-kernel/redis`](redis.zh-CN.md) 等组件发布配置契约并检查它们的值。
+- [`super-kernel/attribute`](attribute.md) 声明了 `#[Configuration]` 和 `#[Provision]`；[`super-kernel/contract`](contract.md) 声明了 `ConfigInterface`、`SingleConfigInterface` 和 `MultipleConfigInterface`。
+- [`super-kernel/di`](di.md) 创建来源和工厂方法所在的类，填充它们的参数，并保留工厂方法的产物；本包在其中注册一个定义器和一个解析器。
+- [`super-kernel/annotator`](annotator.md) 提供收集到的声明；[`super-kernel/reflector`](reflector.md) 提供共享的反射器；[`super-kernel/support`](support.md) 的 `make()` 创建 `ConfigInterface`。
+- [`super-kernel/environment`](environment.md) 读取来源可以使用的原始属性，例如 `.env` 中的值。
+- [`super-kernel/server`](server.md) 和 [`super-kernel/redis`](redis.md) 等组件发布配置契约并检查它们的值。
 
 ## 不要这样做
 

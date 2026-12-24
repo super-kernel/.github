@@ -1,10 +1,10 @@
 <p align="right">
-  <a href="environment.md">English</a> | <strong>中文文档</strong>
+  <a href="../../en/components/environment.md">English</a> | <strong>中文文档</strong>
 </p>
 
 # SuperKernel Environment
 
-包：[`super-kernel/environment`](https://github.com/super-kernel/environment) · [Packagist](https://packagist.org/packages/super-kernel/environment) · [文档索引](../README.zh-CN.md)
+包：[`super-kernel/environment`](https://github.com/super-kernel/environment) · [Packagist](https://packagist.org/packages/super-kernel/environment) · [文档索引](../../../README.zh-CN.md)
 
 ## 用途
 
@@ -340,9 +340,9 @@ MAIL_PORT=465 php bin/mail.php
 
 ## 与其他包的关系
 
-- [`super-kernel/attribute`](attribute.zh-CN.md) 声明了提供者上的 `#[FactoryProvider]` 注解；[`super-kernel/di`](di.zh-CN.md) 创建环境，并让应用的 `#[Provider]` 优先。
-- [`super-kernel/config`](config.zh-CN.md) 的配置来源读取环境，并构建组件接收的配置对象。
-- [`super-kernel/metadata`](metadata.zh-CN.md) 提供 `BasePathInterface`，即应用存放 `.env` 文件的项目目录。
+- [`super-kernel/attribute`](attribute.md) 声明了提供者上的 `#[FactoryProvider]` 注解；[`super-kernel/di`](di.md) 创建环境，并让应用的 `#[Provider]` 优先。
+- [`super-kernel/config`](config.md) 的配置来源读取环境，并构建组件接收的配置对象。
+- [`super-kernel/metadata`](metadata.md) 提供 `BasePathInterface`，即应用存放 `.env` 文件的项目目录。
 
 ## 不要这样做
 

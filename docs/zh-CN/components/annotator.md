@@ -1,10 +1,10 @@
 <p align="right">
-  <a href="annotator.md">English</a> | <strong>中文文档</strong>
+  <a href="../../en/components/annotator.md">English</a> | <strong>中文文档</strong>
 </p>
 
 # SuperKernel Annotator
 
-包：[`super-kernel/annotator`](https://github.com/super-kernel/annotator) · [Packagist](https://packagist.org/packages/super-kernel/annotator) · [文档索引](../README.zh-CN.md)
+包：[`super-kernel/annotator`](https://github.com/super-kernel/annotator) · [Packagist](https://packagist.org/packages/super-kernel/annotator) · [文档索引](../../../README.zh-CN.md)
 
 ## 用途
 
@@ -463,10 +463,10 @@ echo implode(', ', array_keys($collector->getClassesWithAttributeAssignableTo(Sc
 
 ## 与其他包的关系
 
-- [`super-kernel/contract`](contract.zh-CN.md) 声明了 `AnnotationCollectorInterface`、`AttributeMetadataInterface`、`PackageAnnotationsInterface` 和 `ScanDiagnosticsInterface`；本包只依赖它。请面向这些接口编写代码。
-- [`super-kernel/metadata`](metadata.zh-CN.md) 提供依赖目录和包管理器，恢复和发布时用它们核对记录。
-- [`super-kernel/di`](di.zh-CN.md) 在创建根容器时恢复收集器，并把它保存在 `AnnotationCollectorInterface` 之下；它用收集器查找提供者、定义器、解析器和属性处理器。
-- [`super-kernel/attribute`](attribute.zh-CN.md) 声明了 SuperKernel 各个包通过收集器查找的注解。
+- [`super-kernel/contract`](contract.md) 声明了 `AnnotationCollectorInterface`、`AttributeMetadataInterface`、`PackageAnnotationsInterface` 和 `ScanDiagnosticsInterface`；本包只依赖它。请面向这些接口编写代码。
+- [`super-kernel/metadata`](metadata.md) 提供依赖目录和包管理器，恢复和发布时用它们核对记录。
+- [`super-kernel/di`](di.md) 在创建根容器时恢复收集器，并把它保存在 `AnnotationCollectorInterface` 之下；它用收集器查找提供者、定义器、解析器和属性处理器。
+- [`super-kernel/attribute`](attribute.md) 声明了 SuperKernel 各个包通过收集器查找的注解。
 - `skernel build` 选择类、构造它们的注解、打印项目自己被跳过的类并发布记录；`skernel package` 分发这些记录。
 
 ## 不要这样做

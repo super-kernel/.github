@@ -1,10 +1,10 @@
 <p align="right">
-  <a href="autoloader.md">English</a> | <strong>中文文档</strong>
+  <a href="../../en/components/autoloader.md">English</a> | <strong>中文文档</strong>
 </p>
 
 # SuperKernel Autoloader
 
-包：[`super-kernel/autoloader`](https://github.com/super-kernel/autoloader) · [Packagist](https://packagist.org/packages/super-kernel/autoloader) · [文档索引](../README.zh-CN.md)
+包：[`super-kernel/autoloader`](https://github.com/super-kernel/autoloader) · [Packagist](https://packagist.org/packages/super-kernel/autoloader) · [文档索引](../../../README.zh-CN.md)
 
 ## 用途
 
@@ -251,10 +251,10 @@ array(0) {
 
 ## 与其他包的关系
 
-- [`super-kernel/contract`](contract.zh-CN.md) 声明了 `AutoLoaderInterface`；请面向它编写代码。
-- [`super-kernel/metadata`](metadata.zh-CN.md) 从 `skernel build` 的元数据恢复各个包的类映射。
-- [`super-kernel/attribute`](attribute.zh-CN.md) 声明了提供者上的 `#[FactoryProvider]` 注解，[`super-kernel/di`](di.zh-CN.md) 解析并保留加载器。
-- [`super-kernel/aop`](aop.zh-CN.md) 在应用启动时解析加载器，读取它的待加载类映射，并在本加载器引入之前加载它要织入的类。
+- [`super-kernel/contract`](contract.md) 声明了 `AutoLoaderInterface`；请面向它编写代码。
+- [`super-kernel/metadata`](metadata.md) 从 `skernel build` 的元数据恢复各个包的类映射。
+- [`super-kernel/attribute`](attribute.md) 声明了提供者上的 `#[FactoryProvider]` 注解，[`super-kernel/di`](di.md) 解析并保留加载器。
+- [`super-kernel/aop`](aop.md) 在应用启动时解析加载器，读取它的待加载类映射，并在本加载器引入之前加载它要织入的类。
 - `skernel build` 生成类映射；添加、删除或移动类之后请重新运行它。
 
 ## 不要这样做

@@ -1,10 +1,10 @@
 <p align="right">
-  <a href="filesystem.md">English</a> | <strong>中文文档</strong>
+  <a href="../../en/components/filesystem.md">English</a> | <strong>中文文档</strong>
 </p>
 
 # SuperKernel Filesystem
 
-包：[`super-kernel/filesystem`](https://github.com/super-kernel/filesystem) · [Packagist](https://packagist.org/packages/super-kernel/filesystem) · [文档索引](../README.zh-CN.md)
+包：[`super-kernel/filesystem`](https://github.com/super-kernel/filesystem) · [Packagist](https://packagist.org/packages/super-kernel/filesystem) · [文档索引](../../../README.zh-CN.md)
 
 ## 用途
 
@@ -240,7 +240,7 @@ php bin/read-memory.php
 ## 与其他包的关系
 
 - 本包不依赖任何其他包；请在你的代码中直接使用它。
-- 它不在 [`super-kernel/di`](di.zh-CN.md) 中注册任何服务；请在组装代码的地方创建 `LocalResourceFactory`。
+- 它不在 [`super-kernel/di`](di.md) 中注册任何服务；请在组装代码的地方创建 `LocalResourceFactory`。
 
 ## 不要这样做
 

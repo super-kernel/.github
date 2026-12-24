@@ -82,7 +82,7 @@ SuperKernel 的工具位于 [super-kernel-tools](https://github.com/super-kernel
 
 ## 文档
 
-[开发者文档](https://github.com/super-kernel/.github/blob/main/docs/README.zh-CN.md)包含入门指南、构建与构建元数据指南，以及每个组件一页、带完整示例的说明。
+[开发者文档](https://github.com/super-kernel/.github/blob/main/README.zh-CN.md)包含入门指南、构建与构建元数据指南，以及每个组件一页、带完整示例的说明。
 
 ## 仓库说明
 

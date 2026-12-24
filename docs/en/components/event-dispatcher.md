@@ -1,10 +1,10 @@
 <p align="right">
-  <strong>English</strong> | <a href="event-dispatcher.zh-CN.md">中文文档</a>
+  <strong>English</strong> | <a href="../../zh-CN/components/event-dispatcher.md">中文文档</a>
 </p>
 
 # SuperKernel Event Dispatcher
 
-Package: [`super-kernel/event-dispatcher`](https://github.com/super-kernel/event-dispatcher) · [Packagist](https://packagist.org/packages/super-kernel/event-dispatcher) · [Documentation index](../README.md)
+Package: [`super-kernel/event-dispatcher`](https://github.com/super-kernel/event-dispatcher) · [Packagist](https://packagist.org/packages/super-kernel/event-dispatcher) · [Documentation index](../../../README.md)
 
 ## Purpose
 

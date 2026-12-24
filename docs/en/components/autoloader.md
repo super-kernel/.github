@@ -1,10 +1,10 @@
 <p align="right">
-  <strong>English</strong> | <a href="autoloader.zh-CN.md">中文文档</a>
+  <strong>English</strong> | <a href="../../zh-CN/components/autoloader.md">中文文档</a>
 </p>
 
 # SuperKernel Autoloader
 
-Package: [`super-kernel/autoloader`](https://github.com/super-kernel/autoloader) · [Packagist](https://packagist.org/packages/super-kernel/autoloader) · [Documentation index](../README.md)
+Package: [`super-kernel/autoloader`](https://github.com/super-kernel/autoloader) · [Packagist](https://packagist.org/packages/super-kernel/autoloader) · [Documentation index](../../../README.md)
 
 ## Purpose
 

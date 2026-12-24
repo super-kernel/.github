@@ -1,10 +1,10 @@
 <p align="right">
-  <a href="metadata.md">English</a> | <strong>中文文档</strong>
+  <a href="../../en/components/metadata.md">English</a> | <strong>中文文档</strong>
 </p>
 
 # SuperKernel Metadata
 
-包：[`super-kernel/metadata`](https://github.com/super-kernel/metadata) · [Packagist](https://packagist.org/packages/super-kernel/metadata) · [文档索引](../README.zh-CN.md)
+包：[`super-kernel/metadata`](https://github.com/super-kernel/metadata) · [Packagist](https://packagist.org/packages/super-kernel/metadata) · [文档索引](../../../README.zh-CN.md)
 
 ## 用途
 
@@ -278,11 +278,11 @@ echo count(new PackageManagerProvider()($vendorDir, $basePath)->all()), ' packag
 
 ## 与其他包的关系
 
-- [`super-kernel/contract`](contract.zh-CN.md) 声明了 `VendorDirInterface`、`BasePathInterface`、`PackageManagerInterface`、`PackageMetadataInterface` 和 `EnvironmentRequirementInterface`。请面向这些接口编写代码。
-- [`super-kernel/attribute`](attribute.zh-CN.md) 声明了提供者上的 `#[FactoryProvider]` 注解。
-- [`super-kernel/di`](di.zh-CN.md) 在创建根容器时调用这些提供者并保留这三个服务；它把缺失的元数据报告为本包的 `BuildRequiredException`。
-- [`super-kernel/annotator`](annotator.zh-CN.md) 用包管理器核对它的注解记录，并把它们写在元数据旁边。
-- [`super-kernel/environment`](environment.zh-CN.md) 检查环境要求；[`super-kernel/autoloader`](autoloader.zh-CN.md) 使用类映射。
+- [`super-kernel/contract`](contract.md) 声明了 `VendorDirInterface`、`BasePathInterface`、`PackageManagerInterface`、`PackageMetadataInterface` 和 `EnvironmentRequirementInterface`。请面向这些接口编写代码。
+- [`super-kernel/attribute`](attribute.md) 声明了提供者上的 `#[FactoryProvider]` 注解。
+- [`super-kernel/di`](di.md) 在创建根容器时调用这些提供者并保留这三个服务；它把缺失的元数据报告为本包的 `BuildRequiredException`。
+- [`super-kernel/annotator`](annotator.md) 用包管理器核对它的注解记录，并把它们写在元数据旁边。
+- [`super-kernel/environment`](environment.md) 检查环境要求；[`super-kernel/autoloader`](autoloader.md) 使用类映射。
 - `skernel build` 收集并发布元数据；`skernel package` 把它与 `composer.lock` 一起分发。
 
 ## 不要这样做

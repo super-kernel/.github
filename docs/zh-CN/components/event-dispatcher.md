@@ -1,10 +1,10 @@
 <p align="right">
-  <a href="event-dispatcher.md">English</a> | <strong>中文文档</strong>
+  <a href="../../en/components/event-dispatcher.md">English</a> | <strong>中文文档</strong>
 </p>
 
 # SuperKernel Event Dispatcher
 
-包：[`super-kernel/event-dispatcher`](https://github.com/super-kernel/event-dispatcher) · [Packagist](https://packagist.org/packages/super-kernel/event-dispatcher) · [文档索引](../README.zh-CN.md)
+包：[`super-kernel/event-dispatcher`](https://github.com/super-kernel/event-dispatcher) · [Packagist](https://packagist.org/packages/super-kernel/event-dispatcher) · [文档索引](../../../README.zh-CN.md)
 
 ## 用途
 
@@ -398,9 +398,9 @@ Src\Order\ShipOrder
 
 ## 与其他包的关系
 
-- [`super-kernel/attribute`](attribute.zh-CN.md) 声明 `#[Listener]`，[`super-kernel/contract`](contract.zh-CN.md) 声明 `ListenerInterface` 和 `EventInterface`；本包赋予它们含义。
-- [`super-kernel/di`](di.zh-CN.md) 创建监听器并共享分发器；[`super-kernel/annotator`](annotator.zh-CN.md) 提供记录下来的 `#[Listener]` 声明。
-- [`super-kernel/event`](event.zh-CN.md) 声明生命周期事件；[`super-kernel/framework`](framework.zh-CN.md) 发布 `BeforeApplicationStart`，并把 Symfony 的分发器契约适配到本分发器，使 Symfony Console 事件到达同样的监听器。
+- [`super-kernel/attribute`](attribute.md) 声明 `#[Listener]`，[`super-kernel/contract`](contract.md) 声明 `ListenerInterface` 和 `EventInterface`；本包赋予它们含义。
+- [`super-kernel/di`](di.md) 创建监听器并共享分发器；[`super-kernel/annotator`](annotator.md) 提供记录下来的 `#[Listener]` 声明。
+- [`super-kernel/event`](event.md) 声明生命周期事件；[`super-kernel/framework`](framework.md) 发布 `BeforeApplicationStart`，并把 Symfony 的分发器契约适配到本分发器，使 Symfony Console 事件到达同样的监听器。
 - `skernel build` 收集监听器，并通过本分发器发布 `ApplicationBuild`；`skernel run` 在启动应用之前先构建。
 
 ## 不要这样做

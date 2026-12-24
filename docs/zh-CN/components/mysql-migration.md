@@ -1,10 +1,10 @@
 <p align="right">
-  <a href="mysql-migration.md">English</a> | <strong>中文文档</strong>
+  <a href="../../en/components/mysql-migration.md">English</a> | <strong>中文文档</strong>
 </p>
 
 # SuperKernel MySQL Migration
 
-包：[`super-kernel/mysql-migration`](https://github.com/super-kernel/mysql-migration) · [Packagist](https://packagist.org/packages/super-kernel/mysql-migration) · [文档索引](../README.zh-CN.md)
+包：[`super-kernel/mysql-migration`](https://github.com/super-kernel/mysql-migration) · [Packagist](https://packagist.org/packages/super-kernel/mysql-migration) · [文档索引](../../../README.zh-CN.md)
 
 ## 用途
 
@@ -272,9 +272,9 @@ $ skernel run mysql:migration:repair --not-applied
 
 ## 与其他包的关系
 
-- [`super-kernel/mysql`](mysql.zh-CN.md) 提供迁移所依据的 `MysqlConfig` 条目、连接和语句超时。
-- [`super-kernel/config`](config.zh-CN.md) 找到两个包的 `#[Configuration]` 配置源，为它们的条目命名并保留，并选出默认条目。
-- [`super-kernel/command`](command.zh-CN.md) 注册这三个命令，由 [`super-kernel/framework`](framework.zh-CN.md) 运行。
+- [`super-kernel/mysql`](mysql.md) 提供迁移所依据的 `MysqlConfig` 条目、连接和语句超时。
+- [`super-kernel/config`](config.md) 找到两个包的 `#[Configuration]` 配置源，为它们的条目命名并保留，并选出默认条目。
+- [`super-kernel/command`](command.md) 注册这三个命令，由 [`super-kernel/framework`](framework.md) 运行。
 - SKERNEL 构建发现条目和命令所需的元数据，用 `skernel run` 运行命令，并用 `skernel package` 把迁移打包进二进制程序。
 
 ## 不要这样做

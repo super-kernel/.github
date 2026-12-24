@@ -1,10 +1,10 @@
 <p align="right">
-  <strong>English</strong> | <a href="framework.zh-CN.md">中文文档</a>
+  <strong>English</strong> | <a href="../../zh-CN/components/framework.md">中文文档</a>
 </p>
 
 # SuperKernel Framework
 
-Package: [`super-kernel/framework`](https://github.com/super-kernel/framework) · [Packagist](https://packagist.org/packages/super-kernel/framework) · [Documentation index](../README.md)
+Package: [`super-kernel/framework`](https://github.com/super-kernel/framework) · [Packagist](https://packagist.org/packages/super-kernel/framework) · [Documentation index](../../../README.md)
 
 ## Purpose
 

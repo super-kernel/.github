@@ -1,10 +1,10 @@
 <p align="right">
-  <strong>English</strong> | <a href="filesystem.zh-CN.md">中文文档</a>
+  <strong>English</strong> | <a href="../../zh-CN/components/filesystem.md">中文文档</a>
 </p>
 
 # SuperKernel Filesystem
 
-Package: [`super-kernel/filesystem`](https://github.com/super-kernel/filesystem) · [Packagist](https://packagist.org/packages/super-kernel/filesystem) · [Documentation index](../README.md)
+Package: [`super-kernel/filesystem`](https://github.com/super-kernel/filesystem) · [Packagist](https://packagist.org/packages/super-kernel/filesystem) · [Documentation index](../../../README.md)
 
 ## Purpose
 

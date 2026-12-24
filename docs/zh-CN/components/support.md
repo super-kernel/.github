@@ -1,10 +1,10 @@
 <p align="right">
-  <a href="support.md">English</a> | <strong>中文文档</strong>
+  <a href="../../en/components/support.md">English</a> | <strong>中文文档</strong>
 </p>
 
 # SuperKernel Support
 
-包：[`super-kernel/support`](https://github.com/super-kernel/support) · [Packagist](https://packagist.org/packages/super-kernel/support) · [文档索引](../README.zh-CN.md)
+包：[`super-kernel/support`](https://github.com/super-kernel/support) · [Packagist](https://packagist.org/packages/super-kernel/support) · [文档索引](../../../README.zh-CN.md)
 
 ## 用途
 
@@ -351,9 +351,9 @@ echo make(Report::class, [new Formatter(), 'csv'])->render('Sales'), PHP_EOL;
 
 ## 与其他包的关系
 
-- [`super-kernel/context`](context.zh-CN.md) 提供容器；只有安装了该包，`make()` 才会使用它。
-- [`super-kernel/di`](di.zh-CN.md) 对它调用的构造函数应用相同的参数规则；它自己创建不保留的对象的方式见 [解析调用方持有的对象](di.zh-CN.md#解析调用方持有的对象)。`super-kernel/di` 抛出 `ResolutionException` 的地方，`make()` 抛出 `InvalidArgumentException`。
-- 其他包，例如 [`super-kernel/config`](config.zh-CN.md) 和 [`super-kernel/http-server`](http-server.zh-CN.md)，用 `make()` 创建除注入的依赖外还接收自己参数的对象。
+- [`super-kernel/context`](context.md) 提供容器；只有安装了该包，`make()` 才会使用它。
+- [`super-kernel/di`](di.md) 对它调用的构造函数应用相同的参数规则；它自己创建不保留的对象的方式见 [解析调用方持有的对象](di.md#解析调用方持有的对象)。`super-kernel/di` 抛出 `ResolutionException` 的地方，`make()` 抛出 `InvalidArgumentException`。
+- 其他包，例如 [`super-kernel/config`](config.md) 和 [`super-kernel/http-server`](http-server.md)，用 `make()` 创建除注入的依赖外还接收自己参数的对象。
 
 ## 不要这样做
 

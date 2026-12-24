@@ -1,10 +1,10 @@
 <p align="right">
-  <a href="context.md">English</a> | <strong>中文文档</strong>
+  <a href="../../en/components/context.md">English</a> | <strong>中文文档</strong>
 </p>
 
 # SuperKernel Context
 
-包：[`super-kernel/context`](https://github.com/super-kernel/context) · [Packagist](https://packagist.org/packages/super-kernel/context) · [文档索引](../README.zh-CN.md)
+包：[`super-kernel/context`](https://github.com/super-kernel/context) · [Packagist](https://packagist.org/packages/super-kernel/context) · [文档索引](../../../README.zh-CN.md)
 
 ## 用途
 
@@ -267,11 +267,11 @@ Billing
 
 ## 与其他包的关系
 
-- [`super-kernel/di`](di.zh-CN.md) 提供 `ContainerProvider`，`getContainer()` 调用它，用 `skernel build` 的元数据创建默认容器。
-- SKERNEL 写入的入口从 `ApplicationContext` 获取容器，并运行 [`super-kernel/framework`](framework.zh-CN.md) 的应用。
-- [`super-kernel/support`](support.zh-CN.md) 在 `make()` 中使用 `ApplicationContext` 的容器。
-- [`super-kernel/swoole`](swoole.zh-CN.md) 和各个服务器包运行协程和线程，`Context` 为它们分开保存值。
-- [`super-kernel/logger`](logger.zh-CN.md) 把 `DiagnosticContext` 的字段写在每条记录的消息之后，[`super-kernel/http-server`](http-server.zh-CN.md) 为每个请求设置 `http.request.method` 和 `url.path`。
+- [`super-kernel/di`](di.md) 提供 `ContainerProvider`，`getContainer()` 调用它，用 `skernel build` 的元数据创建默认容器。
+- SKERNEL 写入的入口从 `ApplicationContext` 获取容器，并运行 [`super-kernel/framework`](framework.md) 的应用。
+- [`super-kernel/support`](support.md) 在 `make()` 中使用 `ApplicationContext` 的容器。
+- [`super-kernel/swoole`](swoole.md) 和各个服务器包运行协程和线程，`Context` 为它们分开保存值。
+- [`super-kernel/logger`](logger.md) 把 `DiagnosticContext` 的字段写在每条记录的消息之后，[`super-kernel/http-server`](http-server.md) 为每个请求设置 `http.request.method` 和 `url.path`。
 
 ## 不要这样做
 

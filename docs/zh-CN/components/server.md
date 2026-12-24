@@ -1,10 +1,10 @@
 <p align="right">
-  <a href="server.md">English</a> | <strong>中文文档</strong>
+  <a href="../../en/components/server.md">English</a> | <strong>中文文档</strong>
 </p>
 
 # SuperKernel Server
 
-包：[`super-kernel/server`](https://github.com/super-kernel/server) · [Packagist](https://packagist.org/packages/super-kernel/server) · [文档索引](../README.zh-CN.md)
+包：[`super-kernel/server`](https://github.com/super-kernel/server) · [Packagist](https://packagist.org/packages/super-kernel/server) · [文档索引](../../../README.zh-CN.md)
 
 ## 用途
 
@@ -323,11 +323,11 @@ php bin/serve.php
 
 ## 与其他包的关系
 
-- [`super-kernel/swoole`](swoole.zh-CN.md) 运行 `swoole:start`；本包监听它的 `MainProcessCreated` 事件，并挂载一个启动服务器的子进程。
-- [`super-kernel/http-server`](http-server.zh-CN.md) 在 `AfterServerCreated` 监听器中挂上 HTTP 的 `request` 回调。
-- [`super-kernel/process`](process.zh-CN.md) 在服务器旁边的独立进程池中运行后台进程；本包的用户进程则属于服务器。
-- [`super-kernel/config`](config.zh-CN.md) 找到 `#[Configuration]` 配置源，[`super-kernel/logger`](logger.zh-CN.md) 为启动记录提供 `StdoutLoggerInterface` 服务。
-- [`super-kernel/event-dispatcher`](event-dispatcher.zh-CN.md) 把这些事件交给 `skernel build` 发现的监听器。
+- [`super-kernel/swoole`](swoole.md) 运行 `swoole:start`；本包监听它的 `MainProcessCreated` 事件，并挂载一个启动服务器的子进程。
+- [`super-kernel/http-server`](http-server.md) 在 `AfterServerCreated` 监听器中挂上 HTTP 的 `request` 回调。
+- [`super-kernel/process`](process.md) 在服务器旁边的独立进程池中运行后台进程；本包的用户进程则属于服务器。
+- [`super-kernel/config`](config.md) 找到 `#[Configuration]` 配置源，[`super-kernel/logger`](logger.md) 为启动记录提供 `StdoutLoggerInterface` 服务。
+- [`super-kernel/event-dispatcher`](event-dispatcher.md) 把这些事件交给 `skernel build` 发现的监听器。
 
 ## 不要这样做
 

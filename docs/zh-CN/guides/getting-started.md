@@ -1,10 +1,10 @@
 <p align="right">
-  <a href="getting-started.md">English</a> | <strong>中文文档</strong>
+  <a href="../../en/guides/getting-started.md">English</a> | <strong>中文文档</strong>
 </p>
 
 # 快速入门
 
-本指南带你从安装 SKERNEL 走到一个运行中的 SuperKernel 应用，然后修改、构建并打包它。[文档索引](../README.zh-CN.md)
+本指南带你从安装 SKERNEL 走到一个运行中的 SuperKernel 应用，然后修改、构建并打包它。[文档索引](../../../README.zh-CN.md)
 
 ## 开始之前
 
@@ -164,7 +164,7 @@ Build artifacts written to /path/to/my-app/vendor/.cache.
 
 在 `skernel composer install` 或 `skernel composer update`（或你自己的 Composer 的同样命令）之后、修改自动加载规则之后，以及添加或修改带注解的类之后，请重新运行 `skernel build`。没有构建、或者构建所对应的 `composer.lock` 已经不同时，应用启动会停止，并给出以 ``Run `skernel build` to generate the project metadata.`` 结尾的消息。带有引导入口的项目在构建之后用你自己的 PHP 启动，例如 `php bin/bootstrap.php swoole:start`；这个 PHP 必须满足项目的要求，包括 `ext-swoole`。
 
-[构建与元数据](building-and-metadata.zh-CN.md)说明了构建生成的内容以及它可能产生的每一条消息。
+[构建与元数据](building-and-metadata.md)说明了构建生成的内容以及它可能产生的每一条消息。
 
 ## 测试项目
 
@@ -207,7 +207,7 @@ Package written to /path/to/my-app/target/my-app.
 
 ## 下一步
 
-- [构建与元数据](building-and-metadata.zh-CN.md)：构建写出什么，以及缺失或过期的构建如何报告。
-- [SuperKernel DI](../components/di.zh-CN.md)：声明服务并注入它们。
-- [SuperKernel Event](../components/event.zh-CN.md)：在应用启动或构建时执行操作。
+- [构建与元数据](building-and-metadata.md)：构建写出什么，以及缺失或过期的构建如何报告。
+- [SuperKernel DI](../components/di.md)：声明服务并注入它们。
+- [SuperKernel Event](../components/event.md)：在应用启动或构建时执行操作。
 - [SKERNEL README](https://github.com/super-kernel-tools/skernel/blob/main/README.zh-CN.md)：每个命令、项目声明的命令，以及 `skernel.json` 和 `skernel.json.dist` 的每个设置及其默认值。

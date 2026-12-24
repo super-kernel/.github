@@ -1,10 +1,10 @@
 <p align="right">
-  <a href="reflector.md">English</a> | <strong>中文文档</strong>
+  <a href="../../en/components/reflector.md">English</a> | <strong>中文文档</strong>
 </p>
 
 # SuperKernel Reflector
 
-包：[`super-kernel/reflector`](https://github.com/super-kernel/reflector) · [Packagist](https://packagist.org/packages/super-kernel/reflector) · [文档索引](../README.zh-CN.md)
+包：[`super-kernel/reflector`](https://github.com/super-kernel/reflector) · [Packagist](https://packagist.org/packages/super-kernel/reflector) · [文档索引](../../../README.zh-CN.md)
 
 ## 用途
 
@@ -270,10 +270,10 @@ bool(true)
 
 ## 与其他包的关系
 
-- [`super-kernel/contract`](contract.zh-CN.md) 声明了 `ReflectorInterface`；请面向它编写代码。
-- [`super-kernel/attribute`](attribute.zh-CN.md) 声明了提供者上的 `#[FactoryProvider]` 注解。
-- [`super-kernel/di`](di.zh-CN.md) 在创建根容器时调用该提供者，保留反射器，并用它检查构造函数、工厂和属性。
-- 其他包（例如 [`super-kernel/config`](config.zh-CN.md)）从容器接收同一个反射器。
+- [`super-kernel/contract`](contract.md) 声明了 `ReflectorInterface`；请面向它编写代码。
+- [`super-kernel/attribute`](attribute.md) 声明了提供者上的 `#[FactoryProvider]` 注解。
+- [`super-kernel/di`](di.md) 在创建根容器时调用该提供者，保留反射器，并用它检查构造函数、工厂和属性。
+- 其他包（例如 [`super-kernel/config`](config.md)）从容器接收同一个反射器。
 
 ## 不要这样做
 

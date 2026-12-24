@@ -1,10 +1,10 @@
 <p align="right">
-  <a href="composer-source-reference-plugin.md">English</a> | <strong>中文文档</strong>
+  <a href="../../en/components/composer-source-reference-plugin.md">English</a> | <strong>中文文档</strong>
 </p>
 
 # SuperKernel Composer Source Reference Plugin
 
-包：[`super-kernel/composer-source-reference-plugin`](https://github.com/super-kernel/composer-source-reference-plugin) · [Packagist](https://packagist.org/packages/super-kernel/composer-source-reference-plugin) · [文档索引](../README.zh-CN.md)
+包：[`super-kernel/composer-source-reference-plugin`](https://github.com/super-kernel/composer-source-reference-plugin) · [Packagist](https://packagist.org/packages/super-kernel/composer-source-reference-plugin) · [文档索引](../../../README.zh-CN.md)
 
 ## 用途
 
@@ -113,7 +113,7 @@ composer update super-kernel/filesystem
 
 ## 与其他包的关系
 
-- [`super-kernel/metadata`](metadata.zh-CN.md) 把 `skernel build` 记录的 `composer.lock` 哈希与当前的锁文件比较，二者不同时抛出 `BuildRequiredException`。
+- [`super-kernel/metadata`](metadata.md) 把 `skernel build` 记录的 `composer.lock` 哈希与当前的锁文件比较，二者不同时抛出 `BuildRequiredException`。
 - `skernel build` 根据更新后的锁文件重新生成元数据；`skernel run` 在启动应用之前先构建。
 - 该插件不依赖任何其他 SuperKernel 包，也没有 SuperKernel 包依赖它；它服务于从本地路径安装 SuperKernel 包的项目。
 

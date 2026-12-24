@@ -1,10 +1,10 @@
 <p align="right">
-  <strong>English</strong> | <a href="context.zh-CN.md">中文文档</a>
+  <strong>English</strong> | <a href="../../zh-CN/components/context.md">中文文档</a>
 </p>
 
 # SuperKernel Context
 
-Package: [`super-kernel/context`](https://github.com/super-kernel/context) · [Packagist](https://packagist.org/packages/super-kernel/context) · [Documentation index](../README.md)
+Package: [`super-kernel/context`](https://github.com/super-kernel/context) · [Packagist](https://packagist.org/packages/super-kernel/context) · [Documentation index](../../../README.md)
 
 ## Purpose
 

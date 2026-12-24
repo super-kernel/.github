@@ -1,10 +1,10 @@
 <p align="right">
-  <a href="http-server.md">English</a> | <strong>中文文档</strong>
+  <a href="../../en/components/http-server.md">English</a> | <strong>中文文档</strong>
 </p>
 
 # SuperKernel HTTP Server
 
-包：[`super-kernel/http-server`](https://github.com/super-kernel/http-server) · [Packagist](https://packagist.org/packages/super-kernel/http-server) · [文档索引](../README.zh-CN.md)
+包：[`super-kernel/http-server`](https://github.com/super-kernel/http-server) · [Packagist](https://packagist.org/packages/super-kernel/http-server) · [文档索引](../../../README.zh-CN.md)
 
 ## 用途
 
@@ -430,12 +430,12 @@ URI 由各个部分通过 PSR-7 的 `with*()` 方法构建，从不通过解析�
 
 ## 与其他包的关系
 
-- [`super-kernel/server`](server.zh-CN.md) 创建监听器并发布 `AfterServerCreated`，本包在其中设置 `request` 回调。
-- [`super-kernel/http-message`](http-message.zh-CN.md) 提供 PSR-7 消息、流、`RequestContext`、`ResponseContext`，以及可注入的 `ServerRequestInterface` 和 `ResponseInterface`。
-- [`super-kernel/exception-dispatcher`](exception-dispatcher.zh-CN.md) 提供 `HttpExceptionHandler` 所继承的 `ExceptionHandler` 注解、处理器注册表，以及报告未处理异常的通用分发器。
-- [`super-kernel/context`](context.zh-CN.md) 保存每个请求的诊断字段 `http.request.method` 和 `url.path`，[`super-kernel/logger`](logger.zh-CN.md) 把它们写入每条记录。
-- [`super-kernel/di`](di.zh-CN.md) 创建控制器、中间件、处理器和动作依赖；[`super-kernel/annotator`](annotator.zh-CN.md) 提供 `skernel build` 收集的声明。
-- [`super-kernel/swoole`](swoole.zh-CN.md) 通过 `swoole:start` 启动服务器。
+- [`super-kernel/server`](server.md) 创建监听器并发布 `AfterServerCreated`，本包在其中设置 `request` 回调。
+- [`super-kernel/http-message`](http-message.md) 提供 PSR-7 消息、流、`RequestContext`、`ResponseContext`，以及可注入的 `ServerRequestInterface` 和 `ResponseInterface`。
+- [`super-kernel/exception-dispatcher`](exception-dispatcher.md) 提供 `HttpExceptionHandler` 所继承的 `ExceptionHandler` 注解、处理器注册表，以及报告未处理异常的通用分发器。
+- [`super-kernel/context`](context.md) 保存每个请求的诊断字段 `http.request.method` 和 `url.path`，[`super-kernel/logger`](logger.md) 把它们写入每条记录。
+- [`super-kernel/di`](di.md) 创建控制器、中间件、处理器和动作依赖；[`super-kernel/annotator`](annotator.md) 提供 `skernel build` 收集的声明。
+- [`super-kernel/swoole`](swoole.md) 通过 `swoole:start` 启动服务器。
 
 ## 不要这样做
 

@@ -1,10 +1,10 @@
 <p align="right">
-  <strong>English</strong> | <a href="attribute.zh-CN.md">中文文档</a>
+  <strong>English</strong> | <a href="../../zh-CN/components/attribute.md">中文文档</a>
 </p>
 
 # SuperKernel Attribute
 
-Package: [`super-kernel/attribute`](https://github.com/super-kernel/attribute) · [Packagist](https://packagist.org/packages/super-kernel/attribute) · [Documentation index](../README.md)
+Package: [`super-kernel/attribute`](https://github.com/super-kernel/attribute) · [Packagist](https://packagist.org/packages/super-kernel/attribute) · [Documentation index](../../../README.md)
 
 ## Purpose
 

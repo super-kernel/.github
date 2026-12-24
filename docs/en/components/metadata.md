@@ -1,10 +1,10 @@
 <p align="right">
-  <strong>English</strong> | <a href="metadata.zh-CN.md">中文文档</a>
+  <strong>English</strong> | <a href="../../zh-CN/components/metadata.md">中文文档</a>
 </p>
 
 # SuperKernel Metadata
 
-Package: [`super-kernel/metadata`](https://github.com/super-kernel/metadata) · [Packagist](https://packagist.org/packages/super-kernel/metadata) · [Documentation index](../README.md)
+Package: [`super-kernel/metadata`](https://github.com/super-kernel/metadata) · [Packagist](https://packagist.org/packages/super-kernel/metadata) · [Documentation index](../../../README.md)
 
 ## Purpose
 

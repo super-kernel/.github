@@ -1,10 +1,10 @@
 <p align="right">
-  <strong>English</strong> | <a href="server.zh-CN.md">中文文档</a>
+  <strong>English</strong> | <a href="../../zh-CN/components/server.md">中文文档</a>
 </p>
 
 # SuperKernel Server
 
-Package: [`super-kernel/server`](https://github.com/super-kernel/server) · [Packagist](https://packagist.org/packages/super-kernel/server) · [Documentation index](../README.md)
+Package: [`super-kernel/server`](https://github.com/super-kernel/server) · [Packagist](https://packagist.org/packages/super-kernel/server) · [Documentation index](../../../README.md)
 
 ## Purpose
 

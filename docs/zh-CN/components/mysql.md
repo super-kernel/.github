@@ -1,16 +1,16 @@
 <p align="right">
-  <a href="mysql.md">English</a> | <strong>中文文档</strong>
+  <a href="../../en/components/mysql.md">English</a> | <strong>中文文档</strong>
 </p>
 
 # SuperKernel MySQL
 
-包：[`super-kernel/mysql`](https://github.com/super-kernel/mysql) · [Packagist](https://packagist.org/packages/super-kernel/mysql) · [文档索引](../README.zh-CN.md)
+包：[`super-kernel/mysql`](https://github.com/super-kernel/mysql) · [Packagist](https://packagist.org/packages/super-kernel/mysql) · [文档索引](../../../README.zh-CN.md)
 
 ## 用途
 
 `super-kernel/mysql` 通过 PDO 和 pdo_mysql 把 SuperKernel 应用连接到 MySQL。应用声明一个或多个命名连接；本包校验它们，为每个连接维护一个 `super-kernel/pool` 连接池，并让每个协程针对每个连接名称持有一个 `Database`，其连接在协程结束时归还给连接池。服务器必须是 MySQL 8.0 或更高版本。
 
-应用可以用两种方式使用它，两者共享连接和事务：通过 `Database` 使用带绑定值的 SQL，以及通过 `EntityManager` 使用由注解映射到数据表的实体类。本包不提供查询构造器、实体之间的关联、延迟加载、复合主键、读写分离或静态代理；数据库结构迁移由 [`super-kernel/mysql-migration`](mysql-migration.zh-CN.md) 执行。
+应用可以用两种方式使用它，两者共享连接和事务：通过 `Database` 使用带绑定值的 SQL，以及通过 `EntityManager` 使用由注解映射到数据表的实体类。本包不提供查询构造器、实体之间的关联、延迟加载、复合主键、读写分离或静态代理；数据库结构迁移由 [`super-kernel/mysql-migration`](mysql-migration.md) 执行。
 
 ## 能力
 
@@ -390,11 +390,11 @@ public function settings(): array
 
 ## 与其他包的关系
 
-- [`super-kernel/pool`](pool.zh-CN.md) 为每个条目提供连接池、`PoolOption`、容量、健康检查和维护策略。
-- [`super-kernel/config`](config.zh-CN.md) 找到 `#[Configuration]` 配置源，为条目命名并保留它们，并选出默认条目。
-- [`super-kernel/di`](di.zh-CN.md) 向你的服务提供 `MysqlFactory`、`EntityManager`、`MysqlPool` 和 `MysqlOptionLoader`。
-- [`super-kernel/server`](server.zh-CN.md)、[`super-kernel/swoole`](swoole.zh-CN.md) 和 [`super-kernel/http-server`](http-server.zh-CN.md) 运行借用数据库的协程；服务器的设置会启用套接字钩子。
-- [`super-kernel/mysql-migration`](mysql-migration.zh-CN.md) 通过本包的条目执行数据库结构迁移。
+- [`super-kernel/pool`](pool.md) 为每个条目提供连接池、`PoolOption`、容量、健康检查和维护策略。
+- [`super-kernel/config`](config.md) 找到 `#[Configuration]` 配置源，为条目命名并保留它们，并选出默认条目。
+- [`super-kernel/di`](di.md) 向你的服务提供 `MysqlFactory`、`EntityManager`、`MysqlPool` 和 `MysqlOptionLoader`。
+- [`super-kernel/server`](server.md)、[`super-kernel/swoole`](swoole.md) 和 [`super-kernel/http-server`](http-server.md) 运行借用数据库的协程；服务器的设置会启用套接字钩子。
+- [`super-kernel/mysql-migration`](mysql-migration.md) 通过本包的条目执行数据库结构迁移。
 
 ## 不要这样做
 

@@ -1,10 +1,10 @@
 <p align="right">
-  <strong>English</strong> | <a href="getting-started.zh-CN.md">中文文档</a>
+  <strong>English</strong> | <a href="../../zh-CN/guides/getting-started.md">中文文档</a>
 </p>
 
 # Getting started
 
-This guide takes you from installing SKERNEL to a running SuperKernel application, then through changing it, building it, and packaging it. [Documentation index](../README.md)
+This guide takes you from installing SKERNEL to a running SuperKernel application, then through changing it, building it, and packaging it. [Documentation index](../../../README.md)
 
 ## Before you start
 

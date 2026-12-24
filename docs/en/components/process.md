@@ -1,10 +1,10 @@
 <p align="right">
-  <strong>English</strong> | <a href="process.zh-CN.md">中文文档</a>
+  <strong>English</strong> | <a href="../../zh-CN/components/process.md">中文文档</a>
 </p>
 
 # SuperKernel Process
 
-Package: [`super-kernel/process`](https://github.com/super-kernel/process) · [Packagist](https://packagist.org/packages/super-kernel/process) · [Documentation index](../README.md)
+Package: [`super-kernel/process`](https://github.com/super-kernel/process) · [Packagist](https://packagist.org/packages/super-kernel/process) · [Documentation index](../../../README.md)
 
 ## Purpose
 

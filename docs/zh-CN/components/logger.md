@@ -1,10 +1,10 @@
 <p align="right">
-  <a href="logger.md">English</a> | <strong>中文文档</strong>
+  <a href="../../en/components/logger.md">English</a> | <strong>中文文档</strong>
 </p>
 
 # SuperKernel Logger
 
-包：[`super-kernel/logger`](https://github.com/super-kernel/logger) · [Packagist](https://packagist.org/packages/super-kernel/logger) · [文档索引](../README.zh-CN.md)
+包：[`super-kernel/logger`](https://github.com/super-kernel/logger) · [Packagist](https://packagist.org/packages/super-kernel/logger) · [文档索引](../../../README.zh-CN.md)
 
 ## 用途
 
@@ -90,7 +90,7 @@ php bin/import.php
 
 ### 查看记录是哪项工作写的
 
-`LoggerFactory` 创建的每个日志记录器（包括标准输出日志记录器）都带有 `SuperKernel\Logger\Processor\DiagnosticContextProcessor`。它把当前协程的 [`SuperKernel\Context\DiagnosticContext`](context.zh-CN.md) 字段加入记录的附加数据，放在 `SuperKernel\Logger\Constants\RecordExtraName::DiagnosticContext`（`diagnostic_context`）之下，`ConsoleFormatter` 则以 `name=value` 的形式把它们写在消息第一行之后。`super-kernel/http-server` 为每个请求设置 `http.request.method` 和 `url.path`，因此处理请求期间写出的每条记录都会标明这个请求：
+`LoggerFactory` 创建的每个日志记录器（包括标准输出日志记录器）都带有 `SuperKernel\Logger\Processor\DiagnosticContextProcessor`。它把当前协程的 [`SuperKernel\Context\DiagnosticContext`](context.md) 字段加入记录的附加数据，放在 `SuperKernel\Logger\Constants\RecordExtraName::DiagnosticContext`（`diagnostic_context`）之下，`ConsoleFormatter` 则以 `name=value` 的形式把它们写在消息第一行之后。`super-kernel/http-server` 为每个请求设置 `http.request.method` 和 `url.path`，因此处理请求期间写出的每条记录都会标明这个请求：
 
 ```text
 2026-08-18T03:05:47.120+00:00 [WARNING] 404 Not Found http.request.method=GET url.path=/missing
@@ -234,10 +234,10 @@ php bin/import.php
 
 ## 与其他包的关系
 
-- [`super-kernel/contract`](contract.zh-CN.md) 声明 `StdoutLoggerInterface`；每个写日志的包都依赖该接口，而不是本包。
-- [`super-kernel/exception-dispatcher`](exception-dispatcher.zh-CN.md) 通过标准输出日志记录器写出没有处理器接手的异常以及处理器的失败。
-- [`super-kernel/context`](context.zh-CN.md) 保存记录所显示的诊断字段，[`super-kernel/http-server`](http-server.zh-CN.md) 为每个请求设置 `http.request.method` 和 `url.path`。
-- [`super-kernel/di`](di.zh-CN.md) 创建并保留日志记录器；[`super-kernel/attribute`](attribute.zh-CN.md) 声明用于替换或添加日志记录器的 `#[Provider]` 和 `#[FactoryProvider]`。
+- [`super-kernel/contract`](contract.md) 声明 `StdoutLoggerInterface`；每个写日志的包都依赖该接口，而不是本包。
+- [`super-kernel/exception-dispatcher`](exception-dispatcher.md) 通过标准输出日志记录器写出没有处理器接手的异常以及处理器的失败。
+- [`super-kernel/context`](context.md) 保存记录所显示的诊断字段，[`super-kernel/http-server`](http-server.md) 为每个请求设置 `http.request.method` 和 `url.path`。
+- [`super-kernel/di`](di.md) 创建并保留日志记录器；[`super-kernel/attribute`](attribute.md) 声明用于替换或添加日志记录器的 `#[Provider]` 和 `#[FactoryProvider]`。
 - Monolog 提供日志记录器、处理器和格式化器。
 
 ## 不要这样做

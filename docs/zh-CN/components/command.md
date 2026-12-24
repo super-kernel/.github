@@ -1,10 +1,10 @@
 <p align="right">
-  <a href="command.md">English</a> | <strong>中文文档</strong>
+  <a href="../../en/components/command.md">English</a> | <strong>中文文档</strong>
 </p>
 
 # SuperKernel Command
 
-包：[`super-kernel/command`](https://github.com/super-kernel/command) · [Packagist](https://packagist.org/packages/super-kernel/command) · [文档索引](../README.zh-CN.md)
+包：[`super-kernel/command`](https://github.com/super-kernel/command) · [Packagist](https://packagist.org/packages/super-kernel/command) · [文档索引](../../../README.zh-CN.md)
 
 ## 用途
 
@@ -164,9 +164,9 @@ Symfony 的应用自己提供 `help`、`list`、`completion` 和 `_complete`，�
 
 ## 与其他包的关系
 
-- [`super-kernel/framework`](framework.zh-CN.md) 创建应用并发布本包监听的 `BeforeApplicationStart`；Symfony Console 运行命令。
-- [`super-kernel/event`](event.zh-CN.md) 声明 `BeforeApplicationStart`；[`super-kernel/event-dispatcher`](event-dispatcher.zh-CN.md) 发现安装加载器的监听器。
-- [`super-kernel/di`](di.zh-CN.md) 创建并保留命令及其依赖；[`super-kernel/annotator`](annotator.zh-CN.md) 提供记录下来的 `#[Command]` 声明。
+- [`super-kernel/framework`](framework.md) 创建应用并发布本包监听的 `BeforeApplicationStart`；Symfony Console 运行命令。
+- [`super-kernel/event`](event.md) 声明 `BeforeApplicationStart`；[`super-kernel/event-dispatcher`](event-dispatcher.md) 发现安装加载器的监听器。
+- [`super-kernel/di`](di.md) 创建并保留命令及其依赖；[`super-kernel/annotator`](annotator.md) 提供记录下来的 `#[Command]` 声明。
 - `skernel build` 收集声明，声明无效时构建失败；`skernel run` 在启动应用之前先构建。
 
 ## 不要这样做

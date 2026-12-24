@@ -1,10 +1,10 @@
 <p align="right">
-  <strong>English</strong> | <a href="mysql.zh-CN.md">中文文档</a>
+  <strong>English</strong> | <a href="../../zh-CN/components/mysql.md">中文文档</a>
 </p>
 
 # SuperKernel MySQL
 
-Package: [`super-kernel/mysql`](https://github.com/super-kernel/mysql) · [Packagist](https://packagist.org/packages/super-kernel/mysql) · [Documentation index](../README.md)
+Package: [`super-kernel/mysql`](https://github.com/super-kernel/mysql) · [Packagist](https://packagist.org/packages/super-kernel/mysql) · [Documentation index](../../../README.md)
 
 ## Purpose
 

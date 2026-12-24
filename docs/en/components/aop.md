@@ -1,10 +1,10 @@
 <p align="right">
-  <strong>English</strong> | <a href="aop.zh-CN.md">中文文档</a>
+  <strong>English</strong> | <a href="../../zh-CN/components/aop.md">中文文档</a>
 </p>
 
 # SuperKernel AOP
 
-Package: [`super-kernel/aop`](https://github.com/super-kernel/aop) · [Packagist](https://packagist.org/packages/super-kernel/aop) · [Documentation index](../README.md)
+Package: [`super-kernel/aop`](https://github.com/super-kernel/aop) · [Packagist](https://packagist.org/packages/super-kernel/aop) · [Documentation index](../../../README.md)
 
 ## Purpose
 

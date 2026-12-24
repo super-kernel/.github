@@ -1,10 +1,10 @@
 <p align="right">
-  <strong>English</strong> | <a href="building-and-metadata.zh-CN.md">中文文档</a>
+  <strong>English</strong> | <a href="../../zh-CN/guides/building-and-metadata.md">中文文档</a>
 </p>
 
 # Building and metadata
 
-A SuperKernel application does not discover its classes when it starts. `skernel build` discovers them once and writes what it found as metadata; the application restores that metadata at start. This guide explains what the build writes, when it must run again, and how a missing or outdated build is reported. [Documentation index](../README.md)
+A SuperKernel application does not discover its classes when it starts. `skernel build` discovers them once and writes what it found as metadata; the application restores that metadata at start. This guide explains what the build writes, when it must run again, and how a missing or outdated build is reported. [Documentation index](../../../README.md)
 
 ## Why the application does not scan at start
 

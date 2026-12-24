@@ -1,10 +1,10 @@
 <p align="right">
-  <strong>English</strong> | <a href="contract.zh-CN.md">中文文档</a>
+  <strong>English</strong> | <a href="../../zh-CN/components/contract.md">中文文档</a>
 </p>
 
 # SuperKernel Contract
 
-Package: [`super-kernel/contract`](https://github.com/super-kernel/contract) · [Packagist](https://packagist.org/packages/super-kernel/contract) · [Documentation index](../README.md)
+Package: [`super-kernel/contract`](https://github.com/super-kernel/contract) · [Packagist](https://packagist.org/packages/super-kernel/contract) · [Documentation index](../../../README.md)
 
 ## Purpose
 

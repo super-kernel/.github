@@ -1,10 +1,10 @@
 <p align="right">
-  <a href="event.md">English</a> | <strong>中文文档</strong>
+  <a href="../../en/components/event.md">English</a> | <strong>中文文档</strong>
 </p>
 
 # SuperKernel Event
 
-包：[`super-kernel/event`](https://github.com/super-kernel/event) · [Packagist](https://packagist.org/packages/super-kernel/event) · [文档索引](../README.zh-CN.md)
+包：[`super-kernel/event`](https://github.com/super-kernel/event) · [Packagist](https://packagist.org/packages/super-kernel/event) · [文档索引](../../../README.zh-CN.md)
 
 ## 用途
 
@@ -227,8 +227,8 @@ php bin/pay.php
 
 ## 与其他包的关系
 
-- [`super-kernel/contract`](contract.zh-CN.md) 声明了 `EventInterface`、`ApplicationInterface` 和 `ListenerInterface`；本包只依赖它。
-- [`super-kernel/event-dispatcher`](event-dispatcher.zh-CN.md) 发现带有 [`super-kernel/attribute`](attribute.zh-CN.md) 中 `#[Listener]` 注解的类，并把事件分发给它们。单独安装本包不会选定任何分发器。
-- [`super-kernel/framework`](framework.zh-CN.md) 发布 `BeforeApplicationStart`。[`super-kernel/command`](command.zh-CN.md) 和 `super-kernel/framework` 自身监听它。
-- `skernel build` 发布 `ApplicationBuild`。[`super-kernel/aop`](aop.zh-CN.md) 监听它来准备代理。
-- 监听器是从 `skernel build` 生成、由 [`super-kernel/di`](di.zh-CN.md) 恢复的元数据中找到的：添加、删除或修改监听器之后，请重新运行 `skernel build`，或者用会先构建的 `skernel run` 启动。
+- [`super-kernel/contract`](contract.md) 声明了 `EventInterface`、`ApplicationInterface` 和 `ListenerInterface`；本包只依赖它。
+- [`super-kernel/event-dispatcher`](event-dispatcher.md) 发现带有 [`super-kernel/attribute`](attribute.md) 中 `#[Listener]` 注解的类，并把事件分发给它们。单独安装本包不会选定任何分发器。
+- [`super-kernel/framework`](framework.md) 发布 `BeforeApplicationStart`。[`super-kernel/command`](command.md) 和 `super-kernel/framework` 自身监听它。
+- `skernel build` 发布 `ApplicationBuild`。[`super-kernel/aop`](aop.md) 监听它来准备代理。
+- 监听器是从 `skernel build` 生成、由 [`super-kernel/di`](di.md) 恢复的元数据中找到的：添加、删除或修改监听器之后，请重新运行 `skernel build`，或者用会先构建的 `skernel run` 启动。

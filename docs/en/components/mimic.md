@@ -1,10 +1,10 @@
 <p align="right">
-  <strong>English</strong> | <a href="mimic.zh-CN.md">中文文档</a>
+  <strong>English</strong> | <a href="../../zh-CN/components/mimic.md">中文文档</a>
 </p>
 
 # SuperKernel Mimic
 
-Package: [`super-kernel/mimic`](https://github.com/super-kernel/mimic) · [Packagist](https://packagist.org/packages/super-kernel/mimic) · [Documentation index](../README.md)
+Package: [`super-kernel/mimic`](https://github.com/super-kernel/mimic) · [Packagist](https://packagist.org/packages/super-kernel/mimic) · [Documentation index](../../../README.md)
 
 ## Purpose
 

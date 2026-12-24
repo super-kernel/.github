@@ -1,10 +1,10 @@
 <p align="right">
-  <a href="aop.md">English</a> | <strong>中文文档</strong>
+  <a href="../../en/components/aop.md">English</a> | <strong>中文文档</strong>
 </p>
 
 # SuperKernel AOP
 
-包：[`super-kernel/aop`](https://github.com/super-kernel/aop) · [Packagist](https://packagist.org/packages/super-kernel/aop) · [文档索引](../README.zh-CN.md)
+包：[`super-kernel/aop`](https://github.com/super-kernel/aop) · [Packagist](https://packagist.org/packages/super-kernel/aop) · [文档索引](../../../README.zh-CN.md)
 
 ## 用途
 
@@ -308,7 +308,7 @@ php bin/clock.php
 
 `skernel build` 在项目自己的进程中发布 `SuperKernel\Event\ApplicationBuild`。当至少存在一个切面时，本包随后为类映射中有文件的每个目标准备转换后的源码，而不加载目标、不创建切面，也不注册加载器。打包后的应用（例如由 `skernel package` 构建的应用）会加载这些代理，而不在运行时转换源码；没有预先准备代理的目标会在加载时被转换为一个 `mimic://` 流。解析或转换失败会使构建失败。
 
-代理写入 `vendor/.cache/mimic/<以点分隔的类名>.tpl`，例如 `Src.Billing.PriceCalculator.tpl`；[`super-kernel/mimic`](mimic.zh-CN.md) 页面介绍了该缓存。`SuperKernel\Aop\Mutation\Mutator::getCacheKey()` 标识转换，因此改变生成代码的版本会替换这些代理。进程已经加载的类无法被替换：修改之后请重启长时间运行的工作进程。
+代理写入 `vendor/.cache/mimic/<以点分隔的类名>.tpl`，例如 `Src.Billing.PriceCalculator.tpl`；[`super-kernel/mimic`](mimic.md) 页面介绍了该缓存。`SuperKernel\Aop\Mutation\Mutator::getCacheKey()` 标识转换，因此改变生成代码的版本会替换这些代理。进程已经加载的类无法被替换：修改之后请重启长时间运行的工作进程。
 
 ### 编写可以被织入的源码
 
@@ -346,10 +346,10 @@ php bin/clock.php
 
 ## 与其他包的关系
 
-- [`super-kernel/mimic`](mimic.zh-CN.md) 准备并缓存转换后的源码；本包提供它所用的转换。
-- [`super-kernel/autoloader`](autoloader.zh-CN.md) 提供 `AutoLoaderInterface` 和类映射；本包建议（suggest）但并不依赖它，因此只要存在一个切面，就请与本包一起安装它。
-- [`super-kernel/framework`](framework.zh-CN.md) 发布开始织入的 `BeforeApplicationStart`；[`super-kernel/event`](event.zh-CN.md) 声明它和 `ApplicationBuild`。
-- [`super-kernel/di`](di.zh-CN.md) 创建切面；[`super-kernel/annotator`](annotator.zh-CN.md) 提供记录下来的 `#[Aspect]` 声明；[`super-kernel/metadata`](metadata.zh-CN.md) 提供用于命名源码常量的包位置。
+- [`super-kernel/mimic`](mimic.md) 准备并缓存转换后的源码；本包提供它所用的转换。
+- [`super-kernel/autoloader`](autoloader.md) 提供 `AutoLoaderInterface` 和类映射；本包建议（suggest）但并不依赖它，因此只要存在一个切面，就请与本包一起安装它。
+- [`super-kernel/framework`](framework.md) 发布开始织入的 `BeforeApplicationStart`；[`super-kernel/event`](event.md) 声明它和 `ApplicationBuild`。
+- [`super-kernel/di`](di.md) 创建切面；[`super-kernel/annotator`](annotator.md) 提供记录下来的 `#[Aspect]` 声明；[`super-kernel/metadata`](metadata.md) 提供用于命名源码常量的包位置。
 - `skernel build` 收集切面并准备代理；`skernel run` 在启动应用之前先构建。
 
 ## 不要这样做

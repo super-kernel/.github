@@ -1,10 +1,10 @@
 <p align="right">
-  <strong>English</strong> | <a href="exception-dispatcher.zh-CN.md">中文文档</a>
+  <strong>English</strong> | <a href="../../zh-CN/components/exception-dispatcher.md">中文文档</a>
 </p>
 
 # SuperKernel Exception Dispatcher
 
-Package: [`super-kernel/exception-dispatcher`](https://github.com/super-kernel/exception-dispatcher) · [Packagist](https://packagist.org/packages/super-kernel/exception-dispatcher) · [Documentation index](../README.md)
+Package: [`super-kernel/exception-dispatcher`](https://github.com/super-kernel/exception-dispatcher) · [Packagist](https://packagist.org/packages/super-kernel/exception-dispatcher) · [Documentation index](../../../README.md)
 
 ## Purpose
 

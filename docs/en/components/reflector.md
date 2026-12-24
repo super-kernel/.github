@@ -1,10 +1,10 @@
 <p align="right">
-  <strong>English</strong> | <a href="reflector.zh-CN.md">中文文档</a>
+  <strong>English</strong> | <a href="../../zh-CN/components/reflector.md">中文文档</a>
 </p>
 
 # SuperKernel Reflector
 
-Package: [`super-kernel/reflector`](https://github.com/super-kernel/reflector) · [Packagist](https://packagist.org/packages/super-kernel/reflector) · [Documentation index](../README.md)
+Package: [`super-kernel/reflector`](https://github.com/super-kernel/reflector) · [Packagist](https://packagist.org/packages/super-kernel/reflector) · [Documentation index](../../../README.md)
 
 ## Purpose
 

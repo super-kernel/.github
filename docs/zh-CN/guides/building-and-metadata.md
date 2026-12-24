@@ -1,10 +1,10 @@
 <p align="right">
-  <a href="building-and-metadata.md">English</a> | <strong>中文文档</strong>
+  <a href="../../en/guides/building-and-metadata.md">English</a> | <strong>中文文档</strong>
 </p>
 
 # 构建与元数据
 
-SuperKernel 应用启动时不会发现它的类。`skernel build` 一次性发现它们，并把发现的结果写成元数据；应用在启动时恢复这些元数据。本指南说明构建写出什么、何时必须重新运行，以及缺失或过期的构建如何报告。[文档索引](../README.zh-CN.md)
+SuperKernel 应用启动时不会发现它的类。`skernel build` 一次性发现它们，并把发现的结果写成元数据；应用在启动时恢复这些元数据。本指南说明构建写出什么、何时必须重新运行，以及缺失或过期的构建如何报告。[文档索引](../../../README.zh-CN.md)
 
 ## 为什么应用启动时不扫描
 
@@ -115,7 +115,7 @@ SKERNEL skipped 2 classes whose attributes could not be collected:
 
 ## 相关页面
 
-- [快速入门](getting-started.zh-CN.md)：按开发者使用的顺序介绍各个命令。
-- [SuperKernel Metadata](../components/metadata.zh-CN.md)、[SuperKernel Annotator](../components/annotator.zh-CN.md) 和 [SuperKernel DI](../components/di.zh-CN.md)：恢复构建结果的包。
-- [SuperKernel Event](../components/event.zh-CN.md)：`ApplicationBuild` 以及从监听器写出构建产物。
+- [快速入门](getting-started.md)：按开发者使用的顺序介绍各个命令。
+- [SuperKernel Metadata](../components/metadata.md)、[SuperKernel Annotator](../components/annotator.md) 和 [SuperKernel DI](../components/di.md)：恢复构建结果的包。
+- [SuperKernel Event](../components/event.md)：`ApplicationBuild` 以及从监听器写出构建产物。
 - [SKERNEL README](https://github.com/super-kernel-tools/skernel/blob/main/README.zh-CN.md)：`build`、`run`、`package` 和 `clean` 命令。

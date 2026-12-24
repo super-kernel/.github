@@ -1,10 +1,10 @@
 <p align="right">
-  <a href="contract.md">English</a> | <strong>中文文档</strong>
+  <a href="../../en/components/contract.md">English</a> | <strong>中文文档</strong>
 </p>
 
 # SuperKernel Contract
 
-包：[`super-kernel/contract`](https://github.com/super-kernel/contract) · [Packagist](https://packagist.org/packages/super-kernel/contract) · [文档索引](../README.zh-CN.md)
+包：[`super-kernel/contract`](https://github.com/super-kernel/contract) · [Packagist](https://packagist.org/packages/super-kernel/contract) · [文档索引](../../../README.zh-CN.md)
 
 ## 用途
 
@@ -20,15 +20,15 @@
 
 | 契约 | 实现方 |
 | --- | --- |
-| `ContainerInterface` | [`super-kernel/di`](di.zh-CN.md) |
-| `ApplicationInterface` | [`super-kernel/framework`](framework.zh-CN.md) |
-| `ConfigInterface` | [`super-kernel/config`](config.zh-CN.md) |
-| `BasePathInterface`、`VendorDirInterface`、`PackageManagerInterface` | [`super-kernel/metadata`](metadata.zh-CN.md) |
-| `AnnotationCollectorInterface` | [`super-kernel/annotator`](annotator.zh-CN.md) |
-| `ReflectorInterface` | [`super-kernel/reflector`](reflector.zh-CN.md) |
-| `AutoLoaderInterface` | [`super-kernel/autoloader`](autoloader.zh-CN.md) |
-| `ExceptionDispatcherInterface` | [`super-kernel/exception-dispatcher`](exception-dispatcher.zh-CN.md) |
-| `StdoutLoggerInterface` | [`super-kernel/logger`](logger.zh-CN.md) |
+| `ContainerInterface` | [`super-kernel/di`](di.md) |
+| `ApplicationInterface` | [`super-kernel/framework`](framework.md) |
+| `ConfigInterface` | [`super-kernel/config`](config.md) |
+| `BasePathInterface`、`VendorDirInterface`、`PackageManagerInterface` | [`super-kernel/metadata`](metadata.md) |
+| `AnnotationCollectorInterface` | [`super-kernel/annotator`](annotator.md) |
+| `ReflectorInterface` | [`super-kernel/reflector`](reflector.md) |
+| `AutoLoaderInterface` | [`super-kernel/autoloader`](autoloader.md) |
+| `ExceptionDispatcherInterface` | [`super-kernel/exception-dispatcher`](exception-dispatcher.md) |
+| `StdoutLoggerInterface` | [`super-kernel/logger`](logger.md) |
 
 其他接口描述这些服务返回的值，或者由你自己的类实现：`ListenerInterface` 由监听器实现，`PropertyAttributeHandlerInterface` 由属性处理器实现，`SingleConfigInterface` 和 `MultipleConfigInterface` 由配置实现。
 
@@ -128,7 +128,7 @@ php bin/report.php
 - `has($contract, $name = null)` 报告某个配置项是否已声明，不加载任何内容。不带名称时，它检查该契约是否有配置来源，即使该来源有多个配置项且没有默认项。
 - `get($contract, $name = null)` 返回配置项，它是 `$contract` 的实例；第一次成功查找时加载它，之后返回同一个对象。不带名称时返回默认项。单一来源本身就是它的配置项，也可以用名称 `default` 获取；有多个配置项的来源以方法名公开每一项，唯一的配置项自动成为默认项。对于未声明的契约或名称，它返回 `null`；加载失败或多个配置项没有默认项时，抛出 `Psr\Container\ContainerExceptionInterface`。失败的加载可以重试。
 
-`SingleConfigInterface` 标记一个自身就是默认项的配置对象；各个包的配置接口扩展它。`MultipleConfigInterface` 标记一个由其方法提供具名配置项的配置来源。两者都没有方法。具体规则见 [`super-kernel/config`](config.zh-CN.md) 的页面。
+`SingleConfigInterface` 标记一个自身就是默认项的配置对象；各个包的配置接口扩展它。`MultipleConfigInterface` 标记一个由其方法提供具名配置项的配置来源。两者都没有方法。具体规则见 [`super-kernel/config`](config.md) 的页面。
 
 ### 定位项目及其包
 
@@ -136,7 +136,7 @@ php bin/report.php
 - `PackageManagerInterface` 先列出根包，再按名称列出已安装的包；它可以按任意大小写的名称、按确切的 Composer 类型或按其中的某个类查找包，并返回类映射和环境要求。
 - `PackageMetadataInterface` 是一个包；`version()` 返回原样声明的版本，根包未声明版本时返回 `null`，不做规范化或比较。`EnvironmentRequirementInterface` 是对某个 Composer 平台包的一项要求、声明它的包，以及它是否是根包的开发要求。
 
-这些值来自 `skernel build` 的元数据；参见 [`super-kernel/metadata`](metadata.zh-CN.md)。
+这些值来自 `skernel build` 的元数据；参见 [`super-kernel/metadata`](metadata.md)。
 
 ### 读取收集到的注解
 
@@ -144,30 +144,30 @@ php bin/report.php
 
 `ScanDiagnosticsInterface` 是一种独立的能力，只有一个方法 `getDiagnostics()`，它返回 `skernel build` 无法收集的类。它本身不是容器条目：请检查收集器或包是否实现了它。读取一行诊断从不加载其中命名的类，这些行也不保存异常对象。
 
-你可以自己实现这些接口，例如在测试中；`super-kernel/annotator` 只发布它自己的模型。查询的说明见 [`super-kernel/annotator`](annotator.zh-CN.md) 的页面。
+你可以自己实现这些接口，例如在测试中；`super-kernel/annotator` 只发布它自己的模型。查询的说明见 [`super-kernel/annotator`](annotator.md) 的页面。
 
 ### 处理自定义属性注解
 
-处理器实现 `PropertyAttributeHandlerInterface`：它的构造函数恰好接收 `ContainerInterface`，`handle($context, $attribute)` 处理一个属性上的一个注解。它收到的 `PropertyContextInterface` 给出类和被反射的属性，并接受一次赋值：`assign($value)` 设置值，第二次 `assign()` 抛出 `LogicException`，不赋值则保持属性不变。`hasAssignment()` 和 `assignment()` 读取这次赋值；没有赋值时 `assignment()` 抛出 `LogicException`。完整示例见 DI 页面：[自定义属性注解](di.zh-CN.md#自定义属性注解)。
+处理器实现 `PropertyAttributeHandlerInterface`：它的构造函数恰好接收 `ContainerInterface`，`handle($context, $attribute)` 处理一个属性上的一个注解。它收到的 `PropertyContextInterface` 给出类和被反射的属性，并接受一次赋值：`assign($value)` 设置值，第二次 `assign()` 抛出 `LogicException`，不赋值则保持属性不变。`hasAssignment()` 和 `assignment()` 读取这次赋值；没有赋值时 `assignment()` 抛出 `LogicException`。完整示例见 DI 页面：[自定义属性注解](di.md#自定义属性注解)。
 
 ### 发布和接收事件
 
-- `EventInterface` 标记 SuperKernel 各个包的事件。它没有方法，也不规定载荷；[`super-kernel/event`](event.zh-CN.md) 声明了生命周期事件。
-- `ListenerInterface` 由监听器实现：`listen()` 返回它处理的事件类，`process($event)` 接收每个匹配的事件。处理多种事件类型的监听器在 `process()` 中区分它们。[`super-kernel/event-dispatcher`](event-dispatcher.zh-CN.md) 注册并调用监听器。
+- `EventInterface` 标记 SuperKernel 各个包的事件。它没有方法，也不规定载荷；[`super-kernel/event`](event.md) 声明了生命周期事件。
+- `ListenerInterface` 由监听器实现：`listen()` 返回它处理的事件类，`process($event)` 接收每个匹配的事件。处理多种事件类型的监听器在 `process()` 中区分它们。[`super-kernel/event-dispatcher`](event-dispatcher.md) 注册并调用监听器。
 
 ### 报告异常
 
-`ExceptionDispatcherInterface::dispatch($throwable)` 把一个 throwable 交给与之匹配的异常处理器，没有处理器处理它时报告它。参见 [`super-kernel/exception-dispatcher`](exception-dispatcher.zh-CN.md)。
+`ExceptionDispatcherInterface::dispatch($throwable)` 把一个 throwable 交给与之匹配的异常处理器，没有处理器处理它时报告它。参见 [`super-kernel/exception-dispatcher`](exception-dispatcher.md)。
 
 ### 反射、加载类和记录日志
 
-- `ReflectorInterface` 返回 PHP 原生的 `Reflection*` 对象，覆盖类、方法、属性、常量、枚举、函数、参数、扩展、生成器、纤程和引用，并在多次调用之间复用。失败时抛出 PHP 自己的 `ReflectionException`。参见 [`super-kernel/reflector`](reflector.zh-CN.md)。
-- `AutoLoaderInterface` 是进程的类加载器：它的待加载类映射、拦截器以及移除，移除失败时抛出 `RuntimeException`。参见 [`super-kernel/autoloader`](autoloader.zh-CN.md)。
-- `StdoutLoggerInterface` 扩展了 `Psr\Log\LoggerInterface`，没有增加方法。它为 SuperKernel 各个包写入日志记录所用的日志记录器命名；默认实现写到标准输出，应用可以替换它的目标、格式和最低级别。参见 [`super-kernel/logger`](logger.zh-CN.md)。
+- `ReflectorInterface` 返回 PHP 原生的 `Reflection*` 对象，覆盖类、方法、属性、常量、枚举、函数、参数、扩展、生成器、纤程和引用，并在多次调用之间复用。失败时抛出 PHP 自己的 `ReflectionException`。参见 [`super-kernel/reflector`](reflector.md)。
+- `AutoLoaderInterface` 是进程的类加载器：它的待加载类映射、拦截器以及移除，移除失败时抛出 `RuntimeException`。参见 [`super-kernel/autoloader`](autoloader.md)。
+- `StdoutLoggerInterface` 扩展了 `Psr\Log\LoggerInterface`，没有增加方法。它为 SuperKernel 各个包写入日志记录所用的日志记录器命名；默认实现写到标准输出，应用可以替换它的目标、格式和最低级别。参见 [`super-kernel/logger`](logger.md)。
 
 ## 与其他包的关系
 
 - 每个提供或使用共享服务的 SuperKernel 包都依赖本包；本包不依赖任何其他 SuperKernel 包。
 - 实现这些契约的包列在 [依赖能力，而不是依赖包](#依赖能力而不是依赖包) 中。
-- [`super-kernel/attribute`](attribute.zh-CN.md) 声明了实现这些接口的类所带的注解，例如 `ListenerInterface` 上的 `#[Listener]`。
-- [`super-kernel/context`](context.zh-CN.md) 保存进程的根容器，该容器由 `super-kernel/di` 创建为一个 `ContainerInterface`。
+- [`super-kernel/attribute`](attribute.md) 声明了实现这些接口的类所带的注解，例如 `ListenerInterface` 上的 `#[Listener]`。
+- [`super-kernel/context`](context.md) 保存进程的根容器，该容器由 `super-kernel/di` 创建为一个 `ContainerInterface`。

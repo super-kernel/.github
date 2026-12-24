@@ -1,10 +1,10 @@
 <p align="right">
-  <strong>English</strong> | <a href="mysql-migration.zh-CN.md">中文文档</a>
+  <strong>English</strong> | <a href="../../zh-CN/components/mysql-migration.md">中文文档</a>
 </p>
 
 # SuperKernel MySQL Migration
 
-Package: [`super-kernel/mysql-migration`](https://github.com/super-kernel/mysql-migration) · [Packagist](https://packagist.org/packages/super-kernel/mysql-migration) · [Documentation index](../README.md)
+Package: [`super-kernel/mysql-migration`](https://github.com/super-kernel/mysql-migration) · [Packagist](https://packagist.org/packages/super-kernel/mysql-migration) · [Documentation index](../../../README.md)
 
 ## Purpose
 

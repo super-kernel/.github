@@ -1,10 +1,10 @@
 <p align="right">
-  <a href="swoole.md">English</a> | <strong>中文文档</strong>
+  <a href="../../en/components/swoole.md">English</a> | <strong>中文文档</strong>
 </p>
 
 # SuperKernel Swoole
 
-包：[`super-kernel/swoole`](https://github.com/super-kernel/swoole) · [Packagist](https://packagist.org/packages/super-kernel/swoole) · [文档索引](../README.zh-CN.md)
+包：[`super-kernel/swoole`](https://github.com/super-kernel/swoole) · [Packagist](https://packagist.org/packages/super-kernel/swoole) · [文档索引](../../../README.zh-CN.md)
 
 ## 用途
 
@@ -169,11 +169,11 @@ PID 文件遵守以下规则：
 
 ### 停止运行时
 
-向 PID 文件中的 PID 发送 `SIGTERM` 或 `SIGINT`，或者在前台按 Ctrl+C。主进程按挂载顺序向它的每个仍在运行的子进程发送 `SIGTERM`，等待它们全部结束，然后删除 PID 文件。发送顺序并不决定子进程处理信号或退出的顺序。每个子进程停止它自己启动的内容：进程池的父进程停止并回收它的工作进程，服务器停止它自己的工作进程。主进程只等待它创建的子进程，因此同一个 PHP 进程的其他子进程会保留它们的退出状态。等待期间，它通过 PHP 的[信号掩码](https://www.php.net/manual/zh/function.pcntl-sigprocmask.php)阻塞这些信号并[等待它们](https://www.php.net/manual/zh/function.pcntl-sigwaitinfo.php)；`start()` 返回时会恢复原来的掩码。这样关闭之后，`swoole:start` 以状态 `0` 退出，这与被信号停止的命令不同，参见 [SuperKernel Framework](framework.zh-CN.md#用-sigint-或-sigterm-停止命令)。
+向 PID 文件中的 PID 发送 `SIGTERM` 或 `SIGINT`，或者在前台按 Ctrl+C。主进程按挂载顺序向它的每个仍在运行的子进程发送 `SIGTERM`，等待它们全部结束，然后删除 PID 文件。发送顺序并不决定子进程处理信号或退出的顺序。每个子进程停止它自己启动的内容：进程池的父进程停止并回收它的工作进程，服务器停止它自己的工作进程。主进程只等待它创建的子进程，因此同一个 PHP 进程的其他子进程会保留它们的退出状态。等待期间，它通过 PHP 的[信号掩码](https://www.php.net/manual/zh/function.pcntl-sigprocmask.php)阻塞这些信号并[等待它们](https://www.php.net/manual/zh/function.pcntl-sigwaitinfo.php)；`start()` 返回时会恢复原来的掩码。这样关闭之后，`swoole:start` 以状态 `0` 退出，这与被信号停止的命令不同，参见 [SuperKernel Framework](framework.md#用-sigint-或-sigterm-停止命令)。
 
 当子进程以异常、非零退出码或关闭信号以外的信号结束时，主进程会停止并回收其他子进程，并抛出 `SuperKernel\Swoole\Exception\SupervisorException`。异常无法作为同一个 PHP 对象跨越进程边界，因此子进程会记录它并以退出码 1 退出。初始化回调抛出的异常会在子进程停止并被回收之后原样传出。
 
-主进程没有重启策略，也没有关闭期限：忽略 `SIGTERM` 的子进程运行多久，关闭就延迟多久。进程池会替换它自己的工作进程，参见 [`super-kernel/process`](process.zh-CN.md)。`SIGKILL` 之后的重启和资源限制由应用之外的服务管理器负责。
+主进程没有重启策略，也没有关闭期限：忽略 `SIGTERM` 的子进程运行多久，关闭就延迟多久。进程池会替换它自己的工作进程，参见 [`super-kernel/process`](process.md)。`SIGKILL` 之后的重启和资源限制由应用之外的服务管理器负责。
 
 ### 日志与输出
 
@@ -198,12 +198,12 @@ PID 文件遵守以下规则：
 
 ## 与其他包的关系
 
-- [`super-kernel/server`](server.zh-CN.md) 监听 `MainProcessCreated`，并在其配置启用服务器时挂载一个启动服务器的子进程。
-- [`super-kernel/process`](process.zh-CN.md) 监听同一个事件，并在注册了进程时挂载另一个运行进程池的子进程。
-- [`super-kernel/command`](command.zh-CN.md) 把 `swoole:start` 注册到 [`super-kernel/framework`](framework.zh-CN.md) 的控制台应用中。
-- [`super-kernel/config`](config.zh-CN.md) 找到应用的 `#[Configuration]` 配置源。
-- [`super-kernel/logger`](logger.zh-CN.md) 提供记录失败的 `StdoutLoggerInterface` 服务。
-- [`super-kernel/event-dispatcher`](event-dispatcher.zh-CN.md) 把 `MainProcessCreated` 交给 `skernel build` 发现的监听器。
+- [`super-kernel/server`](server.md) 监听 `MainProcessCreated`，并在其配置启用服务器时挂载一个启动服务器的子进程。
+- [`super-kernel/process`](process.md) 监听同一个事件，并在注册了进程时挂载另一个运行进程池的子进程。
+- [`super-kernel/command`](command.md) 把 `swoole:start` 注册到 [`super-kernel/framework`](framework.md) 的控制台应用中。
+- [`super-kernel/config`](config.md) 找到应用的 `#[Configuration]` 配置源。
+- [`super-kernel/logger`](logger.md) 提供记录失败的 `StdoutLoggerInterface` 服务。
+- [`super-kernel/event-dispatcher`](event-dispatcher.md) 把 `MainProcessCreated` 交给 `skernel build` 发现的监听器。
 
 ## 不要这样做
 

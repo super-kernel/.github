@@ -1,10 +1,10 @@
 <p align="right">
-  <strong>English</strong> | <a href="event.zh-CN.md">中文文档</a>
+  <strong>English</strong> | <a href="../../zh-CN/components/event.md">中文文档</a>
 </p>
 
 # SuperKernel Event
 
-Package: [`super-kernel/event`](https://github.com/super-kernel/event) · [Packagist](https://packagist.org/packages/super-kernel/event) · [Documentation index](../README.md)
+Package: [`super-kernel/event`](https://github.com/super-kernel/event) · [Packagist](https://packagist.org/packages/super-kernel/event) · [Documentation index](../../../README.md)
 
 ## Purpose
 

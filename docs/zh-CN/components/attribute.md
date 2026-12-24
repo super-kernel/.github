@@ -1,10 +1,10 @@
 <p align="right">
-  <a href="attribute.md">English</a> | <strong>中文文档</strong>
+  <a href="../../en/components/attribute.md">English</a> | <strong>中文文档</strong>
 </p>
 
 # SuperKernel Attribute
 
-包：[`super-kernel/attribute`](https://github.com/super-kernel/attribute) · [Packagist](https://packagist.org/packages/super-kernel/attribute) · [文档索引](../README.zh-CN.md)
+包：[`super-kernel/attribute`](https://github.com/super-kernel/attribute) · [Packagist](https://packagist.org/packages/super-kernel/attribute) · [文档索引](../../../README.zh-CN.md)
 
 ## 用途
 
@@ -114,7 +114,7 @@ Asia/Shanghai
 bool(false)
 ```
 
-`super-kernel/di` 对这两个注解的规则见其页面：[声明服务](di.zh-CN.md#声明服务)。
+`super-kernel/di` 对这两个注解的规则见其页面：[声明服务](di.md#声明服务)。
 
 ### 注入属性
 
@@ -159,14 +159,14 @@ echo ApplicationContext::getContainer()->get(Schedule::class)->clock->zone(), PH
 
 运行 `skernel build` 之后，`php bin/schedule.php` 会打印 `UTC`。
 
-注入顺序和延迟代理见 DI 页面：[属性注入](di.zh-CN.md#属性注入)。
+注入顺序和延迟代理见 DI 页面：[属性注入](di.md#属性注入)。
 
 ### 扩展容器
 
 - `#[Definer(priority: N)]` 注册一个把标识符转换为定义的类；`#[Resolver(priority: N)]` 注册一个把定义转换为值的类。两者都接收一个整数 `priority`（默认 `0`），都不可重复。优先级越高越先被询问；优先级相同的保持发现顺序。
 - `#[PropertyHandler(TheAttribute::class)]` 把被注解的类注册为某个自定义属性注解的处理器。它可以重复，因此一个处理器可以服务多个注解。被映射的注解用 PHP 的 `#[Attribute(Attribute::TARGET_PROPERTY)]` 声明自己的目标；名称必须是不含 NUL 字节的非空字符串。
 
-这些类要实现的接口以及完整示例见 DI 页面：[自定义属性注解](di.zh-CN.md#自定义属性注解) 和 [定义器与解析器](di.zh-CN.md#定义器与解析器)。
+这些类要实现的接口以及完整示例见 DI 页面：[自定义属性注解](di.md#自定义属性注解) 和 [定义器与解析器](di.md#定义器与解析器)。
 
 ### 声明配置
 
@@ -260,7 +260,7 @@ echo ApplicationContext::getContainer()->get('mail.dsn'), PHP_EOL;
 
 运行 `skernel build` 之后，`php bin/mail.php` 会打印 `smtp://smtp.example.com`。
 
-配置来源、配置项、默认项和工厂方法见 Config 页面：[SuperKernel Config](config.zh-CN.md)。
+配置来源、配置项、默认项和工厂方法见 Config 页面：[SuperKernel Config](config.md)。
 
 ### 注册事件监听器
 
@@ -391,12 +391,12 @@ Newsletter: ada@example.com added
 
 ## 与其他包的关系
 
-- [`super-kernel/di`](di.zh-CN.md) 解释服务、注入和扩展类注解。
-- [`super-kernel/config`](config.zh-CN.md) 解释 `Configuration` 和 `Provision`。
-- [`super-kernel/event-dispatcher`](event-dispatcher.zh-CN.md) 解释 `Listener`。
-- [`super-kernel/annotator`](annotator.zh-CN.md) 存储 `skernel build` 收集的注解，并回答关于它们的查询。
-- [`super-kernel/contract`](contract.zh-CN.md) 声明了被注解的类所实现的接口，例如 `ListenerInterface` 和 `MultipleConfigInterface`。
-- 异常处理器用 [`super-kernel/exception-dispatcher`](exception-dispatcher.zh-CN.md) 的注解声明，而不是用本包的注解。
+- [`super-kernel/di`](di.md) 解释服务、注入和扩展类注解。
+- [`super-kernel/config`](config.md) 解释 `Configuration` 和 `Provision`。
+- [`super-kernel/event-dispatcher`](event-dispatcher.md) 解释 `Listener`。
+- [`super-kernel/annotator`](annotator.md) 存储 `skernel build` 收集的注解，并回答关于它们的查询。
+- [`super-kernel/contract`](contract.md) 声明了被注解的类所实现的接口，例如 `ListenerInterface` 和 `MultipleConfigInterface`。
+- 异常处理器用 [`super-kernel/exception-dispatcher`](exception-dispatcher.md) 的注解声明，而不是用本包的注解。
 
 ## 不要这样做
 

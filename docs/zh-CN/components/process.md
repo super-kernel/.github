@@ -1,10 +1,10 @@
 <p align="right">
-  <a href="process.md">English</a> | <strong>中文文档</strong>
+  <a href="../../en/components/process.md">English</a> | <strong>中文文档</strong>
 </p>
 
 # SuperKernel Process
 
-包：[`super-kernel/process`](https://github.com/super-kernel/process) · [Packagist](https://packagist.org/packages/super-kernel/process) · [文档索引](../README.zh-CN.md)
+包：[`super-kernel/process`](https://github.com/super-kernel/process) · [Packagist](https://packagist.org/packages/super-kernel/process) · [文档索引](../../../README.zh-CN.md)
 
 ## 用途
 
@@ -201,10 +201,10 @@ Supervisor finished
 
 ## 与其他包的关系
 
-- [`super-kernel/swoole`](swoole.zh-CN.md) 运行 `swoole:start` 和主进程；本包把进程池挂载为它的一个子进程。
-- [`super-kernel/server`](server.zh-CN.md) 在同一个主进程的另一个子进程中运行服务器；它的用户进程是服务器的工作进程，而不是本进程池的。
-- [`super-kernel/di`](di.zh-CN.md) 创建 `#[Process]` 类及其依赖；这些声明来自 `skernel build` 的构建元数据。
-- [`super-kernel/logger`](logger.zh-CN.md) 为需要记录日志的任务提供 `StdoutLoggerInterface`。
+- [`super-kernel/swoole`](swoole.md) 运行 `swoole:start` 和主进程；本包把进程池挂载为它的一个子进程。
+- [`super-kernel/server`](server.md) 在同一个主进程的另一个子进程中运行服务器；它的用户进程是服务器的工作进程，而不是本进程池的。
+- [`super-kernel/di`](di.md) 创建 `#[Process]` 类及其依赖；这些声明来自 `skernel build` 的构建元数据。
+- [`super-kernel/logger`](logger.md) 为需要记录日志的任务提供 `StdoutLoggerInterface`。
 
 ## 不要这样做
 

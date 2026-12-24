@@ -1,10 +1,10 @@
 <p align="right">
-  <strong>English</strong> | <a href="di.zh-CN.md">中文文档</a>
+  <strong>English</strong> | <a href="../../zh-CN/components/di.md">中文文档</a>
 </p>
 
 # SuperKernel DI
 
-Package: [`super-kernel/di`](https://github.com/super-kernel/di) · [Packagist](https://packagist.org/packages/super-kernel/di) · [Documentation index](../README.md)
+Package: [`super-kernel/di`](https://github.com/super-kernel/di) · [Packagist](https://packagist.org/packages/super-kernel/di) · [Documentation index](../../../README.md)
 
 ## Purpose
 

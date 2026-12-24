@@ -1,10 +1,10 @@
 <p align="right">
-  <a href="mimic.md">English</a> | <strong>中文文档</strong>
+  <a href="../../en/components/mimic.md">English</a> | <strong>中文文档</strong>
 </p>
 
 # SuperKernel Mimic
 
-包：[`super-kernel/mimic`](https://github.com/super-kernel/mimic) · [Packagist](https://packagist.org/packages/super-kernel/mimic) · [文档索引](../README.zh-CN.md)
+包：[`super-kernel/mimic`](https://github.com/super-kernel/mimic) · [Packagist](https://packagist.org/packages/super-kernel/mimic) · [文档索引](../../../README.zh-CN.md)
 
 ## 用途
 
@@ -193,9 +193,9 @@ Edition: Community
 
 ## 与其他包的关系
 
-- [`super-kernel/aop`](aop.zh-CN.md) 把它的 `Mutator` 绑定到 `MutatorInterface`，并通过本包加载它织入的类；`skernel build` 准备它们的代理。
-- [`super-kernel/metadata`](metadata.zh-CN.md) 从构建元数据中提供 `VendorDirInterface` 和 `PackageManagerInterface`；[`super-kernel/contract`](contract.zh-CN.md) 声明它们。
-- [`super-kernel/di`](di.zh-CN.md) 创建 `MimicFactory` 和两个驱动。
+- [`super-kernel/aop`](aop.md) 把它的 `Mutator` 绑定到 `MutatorInterface`，并通过本包加载它织入的类；`skernel build` 准备它们的代理。
+- [`super-kernel/metadata`](metadata.md) 从构建元数据中提供 `VendorDirInterface` 和 `PackageManagerInterface`；[`super-kernel/contract`](contract.md) 声明它们。
+- [`super-kernel/di`](di.md) 创建 `MimicFactory` 和两个驱动。
 - 本包在其所有者授权下移植了 [wheakerd/mimic](https://github.com/wheakerd/mimic) 的修订版本 `443ad3e4a2c8dd9ce7b6028b0b7aea163be4e47d`：Composer 包 `wheakerd/php-mimic` 变为 `super-kernel/mimic`，命名空间 `PhpMimic\` 变为 `SuperKernel\Mimic\`。
 
 ## 不要这样做

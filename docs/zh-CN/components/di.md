@@ -1,10 +1,10 @@
 <p align="right">
-  <a href="di.md">English</a> | <strong>中文文档</strong>
+  <a href="../../en/components/di.md">English</a> | <strong>中文文档</strong>
 </p>
 
 # SuperKernel DI
 
-包：[`super-kernel/di`](https://github.com/super-kernel/di) · [Packagist](https://packagist.org/packages/super-kernel/di) · [文档索引](../README.zh-CN.md)
+包：[`super-kernel/di`](https://github.com/super-kernel/di) · [Packagist](https://packagist.org/packages/super-kernel/di) · [文档索引](../../../README.zh-CN.md)
 
 ## 用途
 
@@ -585,10 +585,10 @@ bool(true)
 
 ## 与其他包的关系
 
-- [`super-kernel/attribute`](attribute.zh-CN.md) 声明了 `Provider`、`FactoryProvider`、`Autowired`、`PropertyHandler`、`Definer` 和 `Resolver`；本包赋予它们含义。
-- [`super-kernel/contract`](contract.zh-CN.md) 声明了 `ContainerInterface`、`PropertyAttributeHandlerInterface`、`PropertyContextInterface` 以及根容器保留的各项服务。请针对这些接口编写代码，而不是针对本包的类。
-- [`super-kernel/metadata`](metadata.zh-CN.md) 恢复包元数据、基础路径和依赖目录，并抛出 `BuildRequiredException`；[`super-kernel/annotator`](annotator.zh-CN.md) 恢复注解记录；[`super-kernel/reflector`](reflector.zh-CN.md) 提供共享的反射器。
-- [`super-kernel/context`](context.zh-CN.md) 保存进程的根容器，并通过 `ContainerProvider` 创建它。
+- [`super-kernel/attribute`](attribute.md) 声明了 `Provider`、`FactoryProvider`、`Autowired`、`PropertyHandler`、`Definer` 和 `Resolver`；本包赋予它们含义。
+- [`super-kernel/contract`](contract.md) 声明了 `ContainerInterface`、`PropertyAttributeHandlerInterface`、`PropertyContextInterface` 以及根容器保留的各项服务。请针对这些接口编写代码，而不是针对本包的类。
+- [`super-kernel/metadata`](metadata.md) 恢复包元数据、基础路径和依赖目录，并抛出 `BuildRequiredException`；[`super-kernel/annotator`](annotator.md) 恢复注解记录；[`super-kernel/reflector`](reflector.md) 提供共享的反射器。
+- [`super-kernel/context`](context.md) 保存进程的根容器，并通过 `ContainerProvider` 创建它。
 - `skernel build` 生成容器所恢复的元数据，并打印项目自己被跳过的类；`skernel run` 在启动应用之前先构建。
 - 其他每个 SuperKernel 包都用同样的注解声明自己的服务，因此运行 `skernel build` 之后，已安装包的服务无需配置即可使用。
 
