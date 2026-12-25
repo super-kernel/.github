@@ -12,7 +12,7 @@ This guide takes you from installing SKERNEL to a running SuperKernel applicatio
 - Network access. A managed PHP that is not published prebuilt is built on your machine, which needs build tools: a C compiler, `perl`, `re2c`, `autoconf`, `automake`, `cmake`, `libtool`, and `gettext`. SKERNEL never installs system packages; when a build fails, the output names what is missing.
 - Nothing more. SKERNEL brings its own Composer 2, which `skernel new` uses when your machine has none and `skernel composer` uses for changing dependencies, so you need neither Composer nor PHP.
 
-SKERNEL builds, runs, and packages a project with a static PHP of its own, the managed PHP, not with the PHP on your system. **The first command that needs a managed PHP on a machine downloads it prebuilt from [super-kernel-tools/runtimes](https://github.com/super-kernel-tools/runtimes), which publishes the managed PHP of the project this guide creates.** A project with a PHP version or extensions that are not published there gets its managed PHP built from source instead, which takes a while and needs the build tools above; so does every project whose `skernel.json` sets `"prebuilt": false`. SKERNEL keeps a managed PHP in `~/.skernel`, or in the directory that `SKERNEL_HOME` names, and reuses it for every later command that needs the same PHP version and extensions.
+SKERNEL builds, runs, and packages a project with a static PHP of its own, the managed PHP, not with the PHP on your system. **The first command that needs a managed PHP on a machine downloads it prebuilt from [super-kernel-tools/runtimes](https://github.com/super-kernel-tools/runtimes), which publishes the managed PHP of the project this guide creates.** A project with a PHP version or extensions that are not published there gets its managed PHP built from source instead, which takes a while and needs the build tools above; so does every project whose `skernel.json` sets `"prebuilt": false`. Such a build keeps its compiled objects as parts, and a later project on the machine with the same PHP version whose extensions are all among them gets its managed PHP linked from those parts in seconds instead of built again; the [SKERNEL README](https://github.com/super-kernel-tools/skernel#managed-php) says when parts serve. SKERNEL keeps a managed PHP in `~/.skernel`, or in the directory that `SKERNEL_HOME` names, and reuses it for every later command that needs the same PHP version and extensions.
 
 ## Install SKERNEL
 
@@ -165,6 +165,17 @@ Before that line it lists the classes of your project whose Attributes it could 
 Run `skernel build` again after `skernel composer install` or `skernel composer update`, or the same commands of a Composer of your own, after changing autoload rules, and after adding or changing annotated classes. An application started without a build, or with a build made for a different `composer.lock`, stops with a message that ends with ``Run `skernel build` to generate the project metadata.`` A project that has the bootstrap entry starts with your own PHP after a build, as in `php bin/bootstrap.php swoole:start`; that PHP must satisfy the project's requirements, including `ext-swoole`.
 
 [Building and metadata](building-and-metadata.md) explains what the build generates and every message it can produce.
+
+## Run a script on the managed PHP
+
+`skernel php` runs the project's managed PHP in the project directory, with the extensions and the `ini` setting that the project is built with, so a script needs no PHP on your machine. The first argument that is not an option is the script, as in `skernel php bin/import.php users.csv`; options of PHP go after `--`:
+
+```bash
+skernel php -- -m
+skernel php -- -r 'echo PHP_VERSION, PHP_EOL;'
+```
+
+The first lists the extensions of the managed PHP, the second prints its version. `skernel php` does not build, so a script that needs the build artifacts runs after `skernel build`. A project that has the bootstrap entry starts on the managed PHP with `skernel php bin/bootstrap.php swoole:start`.
 
 ## Test the project
 

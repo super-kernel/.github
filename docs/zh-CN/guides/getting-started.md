@@ -12,7 +12,7 @@
 - 网络访问。没有预构建版本发布的托管 PHP 会在你的机器上构建，这需要构建工具：C 编译器、`perl`、`re2c`、`autoconf`、`automake`、`cmake`、`libtool` 和 `gettext`。SKERNEL 从不安装系统软件包；构建失败时，输出会指出缺少什么。
 - 不需要其他东西。SKERNEL 自带 Composer 2：你的机器上没有 Composer 时 `skernel new` 会使用它，修改依赖时 `skernel composer` 也使用它，因此你既不需要 Composer，也不需要 PHP。
 
-SKERNEL 用它自己的静态 PHP（托管 PHP）来构建、运行和打包项目，而不是使用系统上的 PHP。**在一台机器上，第一个需要托管 PHP 的命令会从 [super-kernel-tools/runtimes](https://github.com/super-kernel-tools/runtimes) 下载预构建的版本，本指南所创建项目的托管 PHP 就发布在那里。** 如果项目的 PHP 版本或扩展没有在那里发布，它的托管 PHP 就改为从源码构建，这需要一段时间，也需要上面的构建工具；`skernel.json` 中设置了 `"prebuilt": false` 的项目同样如此。SKERNEL 把托管 PHP 保存在 `~/.skernel` 或 `SKERNEL_HOME` 指定的目录中，之后凡是需要相同 PHP 版本和扩展的命令都会复用它。
+SKERNEL 用它自己的静态 PHP（托管 PHP）来构建、运行和打包项目，而不是使用系统上的 PHP。**在一台机器上，第一个需要托管 PHP 的命令会从 [super-kernel-tools/runtimes](https://github.com/super-kernel-tools/runtimes) 下载预构建的版本，本指南所创建项目的托管 PHP 就发布在那里。** 如果项目的 PHP 版本或扩展没有在那里发布，它的托管 PHP 就改为从源码构建，这需要一段时间，也需要上面的构建工具；`skernel.json` 中设置了 `"prebuilt": false` 的项目同样如此。这样的构建会把编译出的目标文件保留为零件；之后这台机器上 PHP 版本相同、扩展又都在其中的项目，会在几秒内用这些零件链接出托管 PHP，而不必再构建；零件何时可用，见 [SKERNEL 的 README](https://github.com/super-kernel-tools/skernel/blob/main/README.zh-CN.md#受管-php)。SKERNEL 把托管 PHP 保存在 `~/.skernel` 或 `SKERNEL_HOME` 指定的目录中，之后凡是需要相同 PHP 版本和扩展的命令都会复用它。
 
 ## 安装 SKERNEL
 
@@ -165,6 +165,17 @@ Build artifacts written to /path/to/my-app/vendor/.cache.
 在 `skernel composer install` 或 `skernel composer update`（或你自己的 Composer 的同样命令）之后、修改自动加载规则之后，以及添加或修改带注解的类之后，请重新运行 `skernel build`。没有构建、或者构建所对应的 `composer.lock` 已经不同时，应用启动会停止，并给出以 ``Run `skernel build` to generate the project metadata.`` 结尾的消息。带有引导入口的项目在构建之后用你自己的 PHP 启动，例如 `php bin/bootstrap.php swoole:start`；这个 PHP 必须满足项目的要求，包括 `ext-swoole`。
 
 [构建与元数据](building-and-metadata.md)说明了构建生成的内容以及它可能产生的每一条消息。
+
+## 用托管 PHP 运行脚本
+
+`skernel php` 在项目目录中运行项目的托管 PHP，带着项目构建时所用的扩展和 `ini` 设置，所以运行脚本不需要你的机器上有 PHP。第一个不是选项的参数就是脚本，例如 `skernel php bin/import.php users.csv`；PHP 的选项放在 `--` 之后：
+
+```bash
+skernel php -- -m
+skernel php -- -r 'echo PHP_VERSION, PHP_EOL;'
+```
+
+第一条列出托管 PHP 的扩展，第二条打印它的版本。`skernel php` 不会构建，所以需要构建产物的脚本要在 `skernel build` 之后运行。带有引导入口的项目可以用 `skernel php bin/bootstrap.php swoole:start` 在托管 PHP 上启动。
 
 ## 测试项目
 
