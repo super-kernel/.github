@@ -9,10 +9,10 @@
 ## 开始之前
 
 - 一台 Linux 或 macOS 机器。
-- 网络访问。没有预构建版本发布的托管 PHP 会在你的机器上构建，这需要构建工具：C 编译器、`perl`、`re2c`、`autoconf`、`automake`、`cmake`、`libtool` 和 `gettext`。SKERNEL 从不安装系统软件包；构建失败时，输出会指出缺少什么。
+- 网络访问。没有预构建零件可用的托管 PHP 会在你的机器上构建，这需要构建工具：C 编译器、`perl`、`re2c`、`autoconf`、`automake`、`cmake`、`libtool` 和 `gettext`。SKERNEL 从不安装系统软件包；构建失败时，输出会指出缺少什么。
 - 不需要其他东西。SKERNEL 自带 Composer 2：你的机器上没有 Composer 时 `skernel new` 会使用它，修改依赖时 `skernel composer` 也使用它，因此你既不需要 Composer，也不需要 PHP。
 
-SKERNEL 用它自己的静态 PHP（托管 PHP）来构建、运行和打包项目，而不是使用系统上的 PHP。**在一台机器上，第一个需要托管 PHP 的命令会从 [super-kernel-tools/runtimes](https://github.com/super-kernel-tools/runtimes) 下载预构建的版本，本指南所创建项目的托管 PHP 就发布在那里。** 如果项目的 PHP 版本或扩展没有在那里发布，它的托管 PHP 就改为从源码构建，这需要一段时间，也需要上面的构建工具；`skernel.json` 中设置了 `"prebuilt": false` 的项目同样如此。这样的构建会把编译出的目标文件保留为零件；之后这台机器上 PHP 版本相同、扩展又都在其中的项目，会在几秒内用这些零件链接出托管 PHP，而不必再构建；零件何时可用，见 [SKERNEL 的 README](https://github.com/super-kernel-tools/skernel/blob/main/README.zh-CN.md#受管-php)。SKERNEL 把托管 PHP 保存在 `~/.skernel` 或 `SKERNEL_HOME` 指定的目录中，之后凡是需要相同 PHP 版本和扩展的命令都会复用它。
+SKERNEL 用它自己的静态 PHP（托管 PHP）来构建、运行和打包项目，而不是使用系统上的 PHP。**在一台机器上，第一个需要托管 PHP 的命令会从零件仓库 [super-kernel-tools/parts](https://github.com/super-kernel-tools/parts) 下载预构建的零件，再用 [Zig](https://ziglang.org) 把它们链接成托管 PHP；Zig 由 SKERNEL 在这台机器上第一次链接时下载，只下载一次。** 如果零件仓库没有项目的 PHP 版本的零件，或者没有项目所需版本的某个扩展的零件，或者无法访问，托管 PHP 就改为从源码构建，这需要一段时间，也需要上面的构建工具；`skernel.json` 中设置了 `"prebuilt": false` 的项目从不访问零件仓库，它的托管 PHP 同样从源码构建。构建也会把编译出的目标文件保留为零件；之后这台机器上 PHP 版本相同、扩展又都在已有零件（无论是下载的还是构建留下的）中的托管 PHP，会在几秒内用这些零件链接出来，无需联网；零件何时可用，见 [SKERNEL 的 README](https://github.com/super-kernel-tools/skernel/blob/main/README.zh-CN.md#受管-php)。SKERNEL 把托管 PHP 保存在 `~/.skernel` 或 `SKERNEL_HOME` 指定的目录中，之后凡是需要相同 PHP 版本和扩展的命令都会复用它。
 
 ## 安装 SKERNEL
 
@@ -38,7 +38,7 @@ echo 'eval "$(skernel completion bash)"' >> ~/.bashrc
 skernel new my-app
 ```
 
-`new` 使用 Composer 的 `create-project` 命令，从与你的 SKERNEL 同一版本发布的 `super-kernel/skeleton` 模板在 `my-app` 中创建项目，并安装它的依赖。如果你的机器上没有 Composer 2，它会下载一个，并用托管 PHP 运行它，第一次时会下载托管 PHP。成功时它会打印：
+`new` 使用 Composer 的 `create-project` 命令，从与你的 SKERNEL 同一版本发布的 `super-kernel/skeleton` 模板在 `my-app` 中创建项目，并安装它的依赖。如果你的机器上没有 Composer 2，它会下载一个，并用托管 PHP 运行它，第一次时会用预构建的零件链接出托管 PHP。成功时它会打印：
 
 ```text
 Project created in /path/to/my-app.
@@ -75,7 +75,7 @@ cd my-app
 skernel start
 ```
 
-`start` 运行项目在 `skernel.json.dist` 中为它声明的步骤。它的步骤 `run swoole:start` 先构建项目，然后用托管 PHP 启动它，并把 `swoole:start` 传给应用，由应用启动 Swoole HTTP 服务器。在一台机器上第一次运行时，还会下载托管 PHP。日志会显示监听器：
+`start` 运行项目在 `skernel.json.dist` 中为它声明的步骤。它的步骤 `run swoole:start` 先构建项目，然后用托管 PHP 启动它，并把 `swoole:start` 传给应用，由应用启动 Swoole HTTP 服务器。在一台机器上第一次运行时，还会用预构建的零件链接出托管 PHP。日志会显示监听器：
 
 ```text
 [NOTICE] Swoole main server started in base mode.
