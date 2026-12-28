@@ -9,10 +9,10 @@ This guide takes you from installing SKERNEL to a running SuperKernel applicatio
 ## Before you start
 
 - A Linux or macOS machine.
-- Network access. A managed PHP that is not published prebuilt is built on your machine, which needs build tools: a C compiler, `perl`, `re2c`, `autoconf`, `automake`, `cmake`, `libtool`, and `gettext`. SKERNEL never installs system packages; when a build fails, the output names what is missing.
+- Network access. A managed PHP that is not offered as prebuilt parts is built on your machine, which needs build tools: a C compiler, `perl`, `re2c`, `autoconf`, `automake`, `cmake`, `libtool`, and `gettext`. SKERNEL never installs system packages; when a build fails, the output names what is missing.
 - Nothing more. SKERNEL brings its own Composer 2, which `skernel new` uses when your machine has none and `skernel composer` uses for changing dependencies, so you need neither Composer nor PHP.
 
-SKERNEL builds, runs, and packages a project with a static PHP of its own, the managed PHP, not with the PHP on your system. **The first command that needs a managed PHP on a machine downloads it prebuilt from [super-kernel-tools/runtimes](https://github.com/super-kernel-tools/runtimes), which publishes the managed PHP of the project this guide creates.** A project with a PHP version or extensions that are not published there gets its managed PHP built from source instead, which takes a while and needs the build tools above; so does every project whose `skernel.json` sets `"prebuilt": false`. Such a build keeps its compiled objects as parts, and a later project on the machine with the same PHP version whose extensions are all among them gets its managed PHP linked from those parts in seconds instead of built again; the [SKERNEL README](https://github.com/super-kernel-tools/skernel#managed-php) says when parts serve. SKERNEL keeps a managed PHP in `~/.skernel`, or in the directory that `SKERNEL_HOME` names, and reuses it for every later command that needs the same PHP version and extensions.
+SKERNEL builds, runs, and packages a project with a static PHP of its own, the managed PHP, not with the PHP on your system. **The first command that needs a managed PHP on a machine downloads its prebuilt parts from [super-kernel-tools/parts](https://github.com/super-kernel-tools/parts), the parts store, and links the managed PHP from them with [Zig](https://ziglang.org), which SKERNEL downloads once, at its first link on the machine.** When the store offers no parts of the project's PHP version, or of one of its extensions at the version that the project takes, or cannot be reached, the managed PHP is built from source instead, which takes a while and needs the build tools above; a project whose `skernel.json` sets `"prebuilt": false` never contacts the store and gets its managed PHP built the same way. A build keeps its compiled objects as parts too, and a later managed PHP on the machine with the same PHP version whose extensions are all among the parts already there, downloaded or built, is linked from them in seconds without the network; the [SKERNEL README](https://github.com/super-kernel-tools/skernel#managed-php) says when parts serve. SKERNEL keeps a managed PHP in `~/.skernel`, or in the directory that `SKERNEL_HOME` names, and reuses it for every later command that needs the same PHP version and extensions.
 
 ## Install SKERNEL
 
@@ -38,7 +38,7 @@ echo 'eval "$(skernel completion bash)"' >> ~/.bashrc
 skernel new my-app
 ```
 
-`new` creates the project in `my-app` from the `super-kernel/skeleton` template released with the same version as your SKERNEL, using Composer's `create-project` command, and installs its dependencies. Without a Composer 2 on your machine, it downloads one and runs it with a managed PHP, which it downloads the first time. On success it prints:
+`new` creates the project in `my-app` from the `super-kernel/skeleton` template released with the same version as your SKERNEL, using Composer's `create-project` command, and installs its dependencies. Without a Composer 2 on your machine, it downloads one and runs it with a managed PHP, which it links from prebuilt parts the first time. On success it prints:
 
 ```text
 Project created in /path/to/my-app.
@@ -75,7 +75,7 @@ cd my-app
 skernel start
 ```
 
-`start` runs the steps that the project declares for it in `skernel.json.dist`. Its step `run swoole:start` builds the project, then starts it with the managed PHP and passes `swoole:start` to the application, which starts the Swoole HTTP server. The first run on a machine also downloads the managed PHP. The log shows the listener:
+`start` runs the steps that the project declares for it in `skernel.json.dist`. Its step `run swoole:start` builds the project, then starts it with the managed PHP and passes `swoole:start` to the application, which starts the Swoole HTTP server. The first run on a machine also links the managed PHP from prebuilt parts. The log shows the listener:
 
 ```text
 [NOTICE] Swoole main server started in base mode.
