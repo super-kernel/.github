@@ -233,7 +233,7 @@ $ skernel run mysql:migration:repair --not-applied
 
 ### 打包后的二进制程序
 
-`skernel package` 会把项目连同其 `migrations/` 目录复制进二进制程序，命令从那里读取文件：`./target/app mysql:migration:run` 会执行构建时打包进去的迁移，无论程序在哪里运行。二进制程序必须能用其条目的设置连接到 MySQL。
+`skernel package` 会把项目连同其 `migrations/` 目录复制进二进制程序，命令从那里读取文件：`./target/app mysql:migration:run` 会执行构建时打包进去的迁移，无论程序在哪里运行。根目录 `.gitattributes` 中的 `export-ignore` 和 `composer.json` 中的 `archive.exclude` 排除的文件不会进入包中，所以不要让这两项排除迁移目录。二进制程序必须能用其条目的设置连接到 MySQL。
 
 命令在自己的协程调度器中运行，只挂钩 MySQL 需要的 TCP 和 Unix 套接字；Swoole 的文件钩子会让打包后的二进制程序从自身的 PHAR 中读到错误的字节。
 

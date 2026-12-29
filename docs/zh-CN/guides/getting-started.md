@@ -203,7 +203,7 @@ Package written to /path/to/my-app/target/my-app.
 ./target/my-app swoole:start
 ```
 
-打包结果不包含项目目录中的 `.env` 和 `.env.*`，也不包含 `skernel.json` 和 `skernel.json.dist`；打包后的应用从进程环境读取它的环境。`package` 的设置决定写出什么：`package.phar` 为 `true` 时写出 PHAR 而不是可执行文件，`package.dev` 为 `true` 时包含开发依赖，`package.output` 指定另一个相对于项目目录的路径，`package.runtime` 用你自己的 micro 运行时代替托管的运行时。例如，下面的配置让 `skernel package` 改为把 PHAR 写到 `dist/my-app.phar`。将它保存为 `skernel.json`，或者把其中的 `package` 加入你已有的 `skernel.json`：
+打包结果不包含项目目录中的 `.env` 和 `.env.*`，也不包含 `skernel.json` 和 `skernel.json.dist`；打包后的应用从进程环境读取它的环境。根目录 `.gitattributes` 中的 `export-ignore` 和 `composer.json` 中的 `archive.exclude` 不放进 Composer 归档的文件（例如你的测试），打包结果同样不包含，不过 `composer.json` 和 `composer.lock` 总会保留；新项目两项都没有设置，文件如何挑选见 [SKERNEL 的 README](https://github.com/super-kernel-tools/skernel/blob/main/README.zh-CN.md#package)。`package` 的设置决定写出什么：`package.phar` 为 `true` 时写出 PHAR 而不是可执行文件，`package.dev` 为 `true` 时包含开发依赖，`package.output` 指定另一个相对于项目目录的路径，`package.runtime` 用你自己的 micro 运行时代替托管的运行时。例如，下面的配置让 `skernel package` 改为把 PHAR 写到 `dist/my-app.phar`。将它保存为 `skernel.json`，或者把其中的 `package` 加入你已有的 `skernel.json`：
 
 ```json
 {
