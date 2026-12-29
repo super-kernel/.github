@@ -46,7 +46,7 @@ SuperKernel's tools live in the [super-kernel-tools](https://github.com/super-ke
 
 | Tool | Description |
 | --- | --- |
-| [skernel](https://github.com/super-kernel-tools/skernel) | Command-line project tool for SuperKernel applications: it creates, runs, builds, and packages a project. Published as a standalone binary through [GitHub Releases](https://github.com/super-kernel-tools/skernel/releases) for Linux and macOS; it needs no PHP. |
+| [skernel](https://github.com/super-kernel-tools/skernel) | Command-line project tool for SuperKernel applications: it creates, runs, builds, and packages a project. Published as a standalone binary through [GitHub Releases](https://github.com/super-kernel-tools/skernel/releases) for Linux and macOS, with `.deb` and `.rpm` packages for Linux, and through its Homebrew tap [super-kernel-tools/homebrew-tap](https://github.com/super-kernel-tools/homebrew-tap) for macOS and Linux: `brew install super-kernel-tools/tap/skernel`; it needs no PHP. |
 
 ## Repositories
 
