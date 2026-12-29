@@ -26,6 +26,14 @@ chmod +x skernel
 
 `--version` prints `SKERNEL` followed by its version. The rest of this guide calls the binary `skernel`, so put it in a directory on your `PATH`. `skernel self-update` later replaces it with the latest release.
 
+Instead of the binary, you can install the release's `.deb` or `.rpm` package with apt or dnf on Linux, or install SKERNEL from its Homebrew tap on macOS, and on Linux with Homebrew:
+
+```bash
+brew install super-kernel-tools/tap/skernel
+```
+
+That package manager then upgrades SKERNEL, and `self-update` says how instead of replacing it. The [SKERNEL README](https://github.com/super-kernel-tools/skernel#installation) gives the commands for apt and dnf, and shows how to verify a download with its build attestation.
+
 Then enable shell completion, so that Tab completes SKERNEL's commands and their options. In bash, add its line to `~/.bashrc` once and start a new shell; the [SKERNEL README](https://github.com/super-kernel-tools/skernel#shell-completion) gives the lines for zsh and fish:
 
 ```bash

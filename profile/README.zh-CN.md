@@ -46,7 +46,7 @@ SuperKernel 的工具位于 [super-kernel-tools](https://github.com/super-kernel
 
 | 工具 | 说明 |
 | --- | --- |
-| [skernel](https://github.com/super-kernel-tools/skernel) | SuperKernel 应用的命令行项目工具，用于创建、运行、构建和打包项目。以独立的二进制文件通过 [GitHub Releases](https://github.com/super-kernel-tools/skernel/releases) 发布，支持 Linux 和 macOS，不需要 PHP。 |
+| [skernel](https://github.com/super-kernel-tools/skernel) | SuperKernel 应用的命令行项目工具，用于创建、运行、构建和打包项目。以独立的二进制文件通过 [GitHub Releases](https://github.com/super-kernel-tools/skernel/releases) 发布，支持 Linux 和 macOS，并为 Linux 提供 `.deb` 和 `.rpm` 安装包；也可以通过 SKERNEL 的 Homebrew tap [super-kernel-tools/homebrew-tap](https://github.com/super-kernel-tools/homebrew-tap) 在 macOS 和 Linux 上安装：`brew install super-kernel-tools/tap/skernel`。不需要 PHP。 |
 
 ## 仓库说明
 

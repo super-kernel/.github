@@ -26,6 +26,14 @@ chmod +x skernel
 
 `--version` 会打印 `SKERNEL` 及其版本。本指南其余部分把该二进制文件称为 `skernel`，因此请把它放到 `PATH` 中的某个目录里。之后可以用 `skernel self-update` 把它替换为最新发布。
 
+除了二进制文件，在 Linux 上也可以用 apt 或 dnf 安装发布中的 `.deb` 或 `.rpm` 安装包；在 macOS 上，以及装有 Homebrew 的 Linux 上，还可以从 SKERNEL 的 Homebrew tap 安装：
+
+```bash
+brew install super-kernel-tools/tap/skernel
+```
+
+这样安装的 SKERNEL 由相应的包管理器升级，`self-update` 不会替换它，而是说明如何升级。apt 和 dnf 的命令，以及如何用构建证明校验下载，见 [SKERNEL 的 README](https://github.com/super-kernel-tools/skernel/blob/main/README.zh-CN.md#安装)。
+
 然后启用 shell 补全，这样按 Tab 就能补全 SKERNEL 的命令及其选项。bash 把这一行加入 `~/.bashrc`（只需一次），然后打开新的 shell；zsh 和 fish 的写法见 [SKERNEL 的 README](https://github.com/super-kernel-tools/skernel/blob/main/README.zh-CN.md#shell-补全)：
 
 ```bash
