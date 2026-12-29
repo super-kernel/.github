@@ -233,7 +233,7 @@ A statement that changes a table needs a metadata lock on it, which waits for ev
 
 ### Packaged binaries
 
-`skernel package` copies the project, its `migrations/` directory included, into the binary, and the commands read the files from there: `./target/app mysql:migration:run` applies the migrations that the binary was built with, wherever it runs. The binary must reach MySQL with the settings of its items.
+`skernel package` copies the project, its `migrations/` directory included, into the binary, and the commands read the files from there: `./target/app mysql:migration:run` applies the migrations that the binary was built with, wherever it runs. A package leaves out what `export-ignore` in the root `.gitattributes` and `archive.exclude` in `composer.json` exclude, so keep the migration directory out of both. The binary must reach MySQL with the settings of its items.
 
 The commands run in a coroutine scheduler of their own that hooks only the TCP and Unix sockets that MySQL needs; Swoole's file hooks would make a packaged binary read wrong bytes from its own PHAR.
 
