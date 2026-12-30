@@ -17,7 +17,7 @@ SuperKernel 应用启动时不会发现它的类。`skernel build` 一次性发�
 
 ## `skernel build` 生成什么
 
-`skernel build` 作用于当前目录或 `-d` 指定目录中的项目，该项目必须已安装依赖，包括 `super-kernel/metadata`、`super-kernel/context` 和 `super-kernel/di`。它先重新生成项目的 Composer 自动加载器，使上次构建之后添加的类能够被找到，然后在受管 PHP 的两个独立进程中运行：
+`skernel build` 作用于当前目录或 `-d` 指定目录中的项目，该项目必须已安装依赖，包括 `super-kernel/metadata`、`super-kernel/context` 和 `super-kernel/di`；否则它会以 `The project in <directory> has no installed dependencies; run skernel composer install first.` 停止。它先重新生成项目的 Composer 自动加载器，使上次构建之后添加的类能够被找到，然后在受管 PHP 的两个独立进程中运行：
 
 1. 第一个进程加载项目自己的自动加载器，检查已安装的 `super-kernel/metadata` 的构建协议，映射每个已安装包的类，收集声明了注解的类的注解，并通过项目自己的 `super-kernel/metadata` 和 `super-kernel/annotator` 发布这些记录。
 2. 第二个进程用这些记录创建容器，并发布 `SuperKernel\Event\ApplicationBuild`，使各组件写出它们在构建时准备的内容，例如 `super-kernel/aop` 的代理。它不会创建或运行应用。

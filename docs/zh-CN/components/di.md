@@ -597,7 +597,7 @@ bool(true)
 
 **不要用过期的构建启动应用。** 容器只能看到上一次 `skernel build` 收集到的内容。`composer.lock` 的变化会被检测到并抛出 `BuildRequiredException`，但新增或修改带注解的类不会被检测到：容器会悄悄地继续使用旧的映射。每次这样的修改之后都请运行 `skernel build`，或者用 `skernel run` 启动。
 
-**不要为同一个标识符声明两个提供者。** 同一个标识符上的两个 `#[Provider]` 或两个 `#[FactoryProvider]`，会使内置定义器在容器第一次查找任何标识符时失败，并指出两个类，例如最内层的前一个异常（previous）为 `Provider <id> is declared by both <class> and <class>.`；从那以后，所有尚未创建的条目的查找都会抛出 `ResolutionException`，`has()` 也会报告 `false`，与之无关的标识符同样如此。`skernel build` 不会报告这个问题。每个标识符只保留一个提供者；要替换实现，请修改这一个声明，或者在测试中向 `new Container()` 传入一个条目。
+**不要为同一个标识符声明两个提供者。** 同一个标识符上的两个 `#[Provider]` 或两个 `#[FactoryProvider]`，会使内置定义器在容器第一次查找任何标识符时失败，并指出两个类，例如最内层的前一个异常（previous）为 `Provider <id> is declared by both <class> and <class>.`；从那以后，所有尚未创建的条目的查找都会抛出 `ResolutionException`，`has()` 也会报告 `false`，与之无关的标识符同样如此。`skernel build` 会因此失败，并首先报告最内层的消息，它指出两个声明，例如 `Provider <id> is declared by both <class> and <class>.`；`super-kernel/config` 的两个 `#[Provision]` 也是如此。每个标识符只保留一个提供者；要替换实现，请修改这一个声明，或者在测试中向 `new Container()` 传入一个条目。
 
 **不要把接口或抽象类映射到自身。** 在无法实例化的类上使用 `#[Provider(Self::class)]` 会被拒绝，消息为 `Self-provided class <class> must be instantiable.` 请改为注解具体类：`#[Provider(TheInterface::class)]`。
 

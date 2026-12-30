@@ -17,7 +17,7 @@ The cost is that the metadata must match the code. `skernel run` and `skernel pa
 
 ## What `skernel build` generates
 
-`skernel build` works on the project in the current directory, or the one given with `-d`, which must have its dependencies installed, including `super-kernel/metadata`, `super-kernel/context`, and `super-kernel/di`. It first regenerates the project's Composer autoloader, so classes added since the last build are found, then runs in two separate processes of the managed PHP:
+`skernel build` works on the project in the current directory, or the one given with `-d`, which must have its dependencies installed, including `super-kernel/metadata`, `super-kernel/context`, and `super-kernel/di`; without them it stops with `The project in <directory> has no installed dependencies; run skernel composer install first.`. It first regenerates the project's Composer autoloader, so classes added since the last build are found, then runs in two separate processes of the managed PHP:
 
 1. The first loads the project's own autoloader, checks the build protocol of the installed `super-kernel/metadata`, maps the classes of every installed package, collects the Attributes of the classes that declare any, and publishes the records through the project's own `super-kernel/metadata` and `super-kernel/annotator`.
 2. The second creates the container from those records and publishes `SuperKernel\Event\ApplicationBuild`, so that components write what they prepare at build time, such as the proxies of `super-kernel/aop`. It does not create or run the application.
