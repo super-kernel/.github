@@ -104,7 +104,7 @@ var_dump($container->get(Clock::class) === $container->get(ZonedClock::class));
 
 ```bash
 skernel build
-APP_TIMEZONE=Asia/Shanghai php bin/clock.php
+APP_TIMEZONE=Asia/Shanghai skernel php bin/clock.php
 ```
 
 它会打印以下内容；最后一行表明每个标识符都有自己的产物：
@@ -157,7 +157,7 @@ require dirname(__DIR__) . '/vendor/autoload.php';
 echo ApplicationContext::getContainer()->get(Schedule::class)->clock->zone(), PHP_EOL;
 ```
 
-运行 `skernel build` 之后，`php bin/schedule.php` 会打印 `UTC`。
+运行 `skernel build` 之后，`skernel php bin/schedule.php` 会打印 `UTC`。
 
 注入顺序和延迟代理见 DI 页面：[属性注入](di.md#属性注入)。
 
@@ -258,7 +258,7 @@ require dirname(__DIR__) . '/vendor/autoload.php';
 echo ApplicationContext::getContainer()->get('mail.dsn'), PHP_EOL;
 ```
 
-运行 `skernel build` 之后，`php bin/mail.php` 会打印 `smtp://smtp.example.com`。
+运行 `skernel build` 之后，`skernel php bin/mail.php` 会打印 `smtp://smtp.example.com`。
 
 配置来源、配置项、默认项和工厂方法见 Config 页面：[SuperKernel Config](config.md)。
 
@@ -363,7 +363,7 @@ ApplicationContext::getContainer()
     ->dispatch(new UserRegistered('ada@example.com'));
 ```
 
-运行 `skernel build` 之后，`php bin/signup.php` 会打印：
+运行 `skernel build` 之后，`skernel php bin/signup.php` 会打印：
 
 ```text
 Audit: ada@example.com registered

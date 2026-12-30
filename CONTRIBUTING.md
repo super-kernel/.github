@@ -27,6 +27,8 @@ composer format:check
 
 The project template, `super-kernel/skeleton`, is a SuperKernel project, so [SKERNEL](https://github.com/super-kernel-tools/skernel) runs its tests and its format check instead: `skernel test` and `skernel format:check`, and `skernel format` applies the formatting.
 
+SKERNEL's own Composer autoloader is authoritative: it loads only the classes of its generated class map. After adding a class to SKERNEL, run `composer dump-autoload` in its checkout before you run it from source.
+
 ## Environment-gated tests
 
 Some test suites contain tests that need a specific environment, such as ZTS PHP with Swoole thread support or a disposable Redis server. Without it, PHPUnit skips those tests and the skip message names the prerequisite.

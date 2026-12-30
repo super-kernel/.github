@@ -72,7 +72,7 @@ Build the project and run the script:
 
 ```bash
 skernel build
-php bin/loader.php
+skernel php bin/loader.php
 ```
 
 It prints:
@@ -151,7 +151,7 @@ var_dump($loader->removeInterceptor($interceptorId));
 var_dump($loader->removeInterceptor($interceptorId));
 ```
 
-After `skernel build`, `php bin/intercept.php` prints:
+After `skernel build`, `skernel php bin/intercept.php` prints:
 
 ```text
 Loading Src\Billing\Receipt myself
@@ -193,10 +193,10 @@ try {
 var_dump($loader->isRegistered());
 ```
 
-After `skernel build`, `php bin/unregister.php` prints the first pending class of the project:
+After `skernel build`, `skernel php bin/unregister.php` names the first pending class of the project and counts the others; in a project created from the skeleton, the class map starts with `Src\Aspect\TestAspect`, which the script does not load:
 
 ```text
-Class "Src\Billing\Invoice" has not been loaded.
+Cannot unregister the class loader: mapped symbol "Src\Aspect\TestAspect" and <n> others are not loaded yet; load them first or keep the loader registered.
 bool(true)
 bool(true)
 ```
@@ -229,7 +229,7 @@ var_dump($loader->getClassMap());
 $loader->unregister();
 ```
 
-`php bin/standalone.php` prints:
+`skernel php bin/standalone.php` prints:
 
 ```text
 bool(false)
@@ -246,7 +246,7 @@ Every exception of the package implements `SuperKernel\Autoloader\Exception\Clas
 | --- | --- |
 | A class name in the map is not a non-empty string without null bytes (`InvalidClassMapException`) | `Classmap keys must be non-empty strings without null bytes; received <type>.` |
 | A path in the map is empty or has a null byte (`InvalidClassMapException`) | `The classmap path for "<class>" must be a non-empty string without null bytes.` |
-| `unregister()` while mapped classes are pending (`UnloadedClassMapException`) | `Class "<class>" has not been loaded.` |
+| `unregister()` while mapped classes are pending (`UnloadedClassMapException`) | `Cannot unregister the class loader: mapped symbol "<class>" is not loaded yet; load it first or keep the loader registered.`, or with several pending, `Cannot unregister the class loader: mapped symbol "<class>" and <n> others are not loaded yet; load them first or keep the loader registered.` |
 | PHP refuses to remove the loader (`ClassLoaderRegistrationException`) | `Unable to unregister the class loader from SPL.` |
 
 ## Relation to other packages
@@ -261,6 +261,6 @@ Every exception of the package implements `SuperKernel\Autoloader\Exception\Clas
 
 **Do not expect another loader to load what the class map misses.** After the takeover no other autoloader is registered: a class added after the last `skernel build`, or one whose file was removed, is simply not found. Run `skernel build` after changing classes, or start with `skernel run`.
 
-**Do not remove the loader while classes are pending.** `unregister()` refuses with `Class "<class>" has not been loaded.` and keeps the loader. Load every class the process will need first, or keep the loader registered.
+**Do not remove the loader while classes are pending.** `unregister()` refuses with `Cannot unregister the class loader: mapped symbol "<class>" is not loaded yet; load it first or keep the loader registered.` and keeps the loader. Load every class the process will need first, or keep the loader registered.
 
 **Do not share one loader between worker processes.** Resolve `AutoLoaderInterface` in each worker of a long-running runtime, so each process owns its loader and its pending class map.

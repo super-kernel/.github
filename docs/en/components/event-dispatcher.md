@@ -128,7 +128,7 @@ Build the project and run the script:
 
 ```bash
 skernel build
-php bin/register.php
+skernel php bin/register.php
 ```
 
 It prints:
@@ -179,11 +179,11 @@ final readonly class RecordEverything implements ListenerInterface
 }
 ```
 
-Build the project and run the script again:
+`listen()` may name only existing classes and interfaces, and `Src\Order\OrderPlaced` is the event of [Stop propagation](#stop-propagation) below, so save that class first. Then build the project and run the script again:
 
 ```bash
 skernel build
-php bin/register.php
+skernel php bin/register.php
 ```
 
 It prints:
@@ -333,7 +333,7 @@ Build the project and run the script:
 
 ```bash
 skernel build
-php bin/order.php
+skernel php bin/order.php
 ```
 
 It prints:
@@ -374,7 +374,7 @@ foreach ($provider->getListenersForEvent(new OrderPlaced(0)) as [$listener]) {
 Run the script:
 
 ```bash
-php bin/listeners.php
+skernel php bin/listeners.php
 ```
 
 It prints:
@@ -387,7 +387,7 @@ Src\Order\ShipOrder
 
 ## Errors
 
-The listener provider creates every listener the first time the container needs it, which is the first lookup of the dispatcher. An invalid listener raises `InvalidArgumentException` then, wrapped in a `SuperKernel\Di\Exception\ResolutionException` with the message `Unable to invoke factory "SuperKernel\EventDispatcher\Provider\ListenerProviderProvider" for container entry "Psr\EventDispatcher\ListenerProviderInterface".` The same happens in `skernel build`, which dispatches `ApplicationBuild`, so the build fails.
+The listener provider creates every listener the first time the container needs it, which is the first lookup of the dispatcher. An invalid listener raises `InvalidArgumentException` then, wrapped in a `SuperKernel\Di\Exception\ResolutionException` with the message `Unable to invoke factory "<factory>" for container entry "Psr\EventDispatcher\ListenerProviderInterface".` The same happens in `skernel build`, which dispatches `ApplicationBuild`, so the build fails.
 
 | Situation | Message |
 | --- | --- |

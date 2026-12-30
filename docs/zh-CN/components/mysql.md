@@ -62,7 +62,6 @@ final class MysqlConfigurations implements MultipleConfigInterface
             poolOption: new PoolOption(
                 factory: new MysqlConnectionFactory(),
                 capacity: new CoroutineCapacity(16),
-                maxConnections: 16,
                 waitTimeout: 0.5,
             ),
             host: '127.0.0.1',
@@ -81,7 +80,6 @@ final class MysqlConfigurations implements MultipleConfigInterface
             poolOption: new PoolOption(
                 factory: new MysqlConnectionFactory(),
                 capacity: new CoroutineCapacity(4),
-                maxConnections: 4,
             ),
             database: 'shop_archive',
             username: 'shop',
@@ -360,9 +358,10 @@ public function settings(): array
 | 时区不是 PHP 认识的偏移量或时区名 | `The MySQL time zone must be an offset such as +08:00 or a zone name such as UTC.` |
 | 连接超时小于一秒 | `The MySQL connect timeout must be at least one second.` |
 | 条目的语句超时不是有限值或小于一毫秒 | `The MySQL statement timeout must be finite and at least 0.001 seconds when it is given.` |
-| 无效的连接池上限 | `The MySQL pool must allow at least one connection.`、`The MySQL pool wait timeout must be finite and non-negative.` 或 `The MySQL pool capacity must match its connection limit.` |
+| 无效的连接池等待超时 | `The MySQL pool wait timeout must be finite and non-negative.` |
 | 其他类型的配置条目 | `The MySQL configuration item must be a MysqlConfig.` |
-| 未知名称 | `No MySQL configuration item is registered for this name.`（`ConfigurationNotFoundException`） |
+| 未知名称 | `No MySQL configuration item is named "<name>".`（`ConfigurationNotFoundException`） |
+| 没有任何 MySQL 配置时不带名称的访问 | `No default MySQL configuration item is declared.`（`ConfigurationNotFoundException`） |
 | 一个 `PoolOption` 用于两个条目 | `A pool option cannot be reused with another MySQL configuration item.`（`InvalidArgumentException`） |
 | 在协程之外借用 | `MySQL connection acquisition requires an active Swoole coroutine.`（`PoolException`） |
 | 协程缺少其主机所需的套接字钩子 | `A coroutine can use MySQL only with Swoole's socket hooks, or each query blocks its thread; enable them with the server setting hook_flags or Swoole\Runtime::enableCoroutine(), such as SWOOLE_HOOK_ALL.`（`MysqlConnectionException`） |

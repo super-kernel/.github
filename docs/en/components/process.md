@@ -18,9 +18,9 @@ Under `swoole:start`, the pool runs in its own child of the main process of `sup
 
 Mark a class with `#[SuperKernel\Process\Attribute\Process]` and implement `SuperKernel\Process\Contract\ProcessInterface`:
 
-- The Attribute takes `name` (default: the class name, even when the container returns another implementation), `workNums` (default `1`, from `0` to `1024`), and `enableCoroutine` (default `null`). With more than one worker, the names are `name:0`, `name:1`, and so on.
+- The Attribute takes `name` (default: the class name, even when the container returns another implementation), `workerNum` (default `1`, from `0` to `1024`), and `enableCoroutine` (default `null`). With more than one worker, the names are `name:0`, `name:1`, and so on.
 - The interface declares two readable properties, `enabled` and `enableCoroutine`, and `execute(Swoole\Process\Pool $pool, int $workerId): void`, which runs in the worker.
-- A class whose `enabled` is `false` adds no workers and uses no name. A class with `workNums: 0` is not created at all; any other class is created once from the container, in the parent, to read its properties.
+- A class whose `enabled` is `false` adds no workers and uses no name. A class with `workerNum: 0` is not created at all; any other class is created once from the container, in the parent, to read its properties.
 
 The class is created and its properties are read before the workers are forked. Keep its constructor and properties free of connections, event loops, and other resources, and open them in `execute()`.
 
@@ -96,7 +96,7 @@ echo 'Pool stopped', PHP_EOL;
 Run the script:
 
 ```bash
-php bin/maintenance.php
+skernel php bin/maintenance.php
 ```
 
 It prints:
@@ -165,7 +165,7 @@ echo 'Supervisor finished', PHP_EOL;
 In an application created from `super-kernel/skeleton`, run it after `skernel build`:
 
 ```bash
-php bin/supervise.php
+skernel php bin/supervise.php
 ```
 
 It prints:
@@ -179,9 +179,11 @@ The manager is created inside the child, so the pool belongs to that child. Fail
 
 ## Errors
 
+`ProcessException` and `ProcessNotFoundException` implement `SuperKernel\Process\Exception\ProcessExceptionInterface`.
+
 | Situation | Message |
 | --- | --- |
-| A `workNums` outside `0` to `1024` | `Process count must be between 0 and 1024.` (`InvalidArgumentException`) |
+| A `workerNum` outside `0` to `1024` | `Process count must be between 0 and 1024.` (`InvalidArgumentException`) |
 | A `#[Process]` class that does not implement the interface | `<class> must implement SuperKernel\Process\Contract\ProcessInterface.` (`InvalidArgumentException`) |
 | The container returns something else for a `#[Process]` class | `Invalid process container binding: <class>` (`InvalidArgumentException`) |
 | A batch outside `0` to `1024` | `Worker count must be between 0 and 1024.` (`InvalidArgumentException`) |

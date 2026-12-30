@@ -64,7 +64,7 @@ Build the project and run the script:
 
 ```bash
 skernel build
-php bin/import.php
+skernel php bin/import.php
 ```
 
 It prints a line such as:
@@ -84,7 +84,7 @@ The `DEBUG` record is below the threshold and is not written.
 2026-08-18T03:05:46.008+00:00 [INFO] Swoole listener "http" started on 127.0.0.1:9501 (http).
 ```
 
-The message is written as given. Placeholders such as `{workerId}` are not replaced from the context, so build the sentence you want to show before you log it. Structured output belongs on a logger of its own with another formatter, such as one created by `LoggerFactory` without a formatter.
+The message is written as given. Placeholders such as `{workerId}` are not replaced from the context, so build the sentence you want to show before you log it, or replace the logger with one that adds Monolog's `PsrLogMessageProcessor`, as described below. Structured output belongs on a logger of its own with another formatter, such as one created by `LoggerFactory` without a formatter.
 
 `new ConsoleFormatter()` writes plain text. `new ConsoleFormatter(decorated: true)` adds ANSI colors: the timestamp and the diagnostic fields are faint, error levels and above are red, `WARNING` is yellow, `NOTICE` is cyan, and `INFO` and `DEBUG` are green; messages are never colored. `isDecorated()` reports the choice. The standard output logger decorates only when the standard output is an interactive terminal, `NO_COLOR` is not set, and `TERM` is not `dumb`, so redirected output stays plain.
 
@@ -107,7 +107,8 @@ The fields follow the first line, so they stay above a stack trace. A value that
 
 - `channel` and `stream` are required; the stream is a path or a PHP stream such as `php://stderr`;
 - `minimumLevel` is a PSR-3 level, `LogLevel::INFO` by default; an unknown level raises `Psr\Log\InvalidArgumentException`;
-- `formatter` is an optional Monolog formatter; without one, Monolog's default line format is used.
+- `formatter` is an optional Monolog formatter; without one, Monolog's default line format is used;
+- `processors` is an optional list of `Monolog\Processor\ProcessorInterface`, which run in order after the diagnostic processor; anything else raises `Psr\Log\InvalidArgumentException`, such as `The logger processor at index 0 must implement Monolog\Processor\ProcessorInterface; received stdClass.`
 
 Every call creates a new logger; keeping one is the container's job. Monolog opens the stream when the first record is written, so a stream that cannot be opened or written fails then, with Monolog's exception. The factory does not read environment files, redact sensitive context, rotate files, buffer records, send records to remote services, or deliver them asynchronously or coroutine-safely; the service that uses the factory decides those policies.
 
@@ -164,7 +165,7 @@ Build the project and run the script:
 
 ```bash
 skernel build
-php bin/audit.php
+skernel php bin/audit.php
 ```
 
 It prints nothing; `audit.log` in the project directory then holds one line such as:
@@ -223,10 +224,12 @@ Build the project and run the import script again:
 
 ```bash
 skernel build
-php bin/import.php
+skernel php bin/import.php
 ```
 
 It prints nothing: the `INFO` record is below the replacement's threshold. A `WARNING` record would appear on the standard error. To keep the default threshold and destination, use `LogLevel::INFO` and `php://stdout`.
+
+To replace placeholders from the context, pass Monolog's `PsrLogMessageProcessor` as a processor of the replacement, `processors: [new PsrLogMessageProcessor()]`, with `use Monolog\Processor\PsrLogMessageProcessor;`. `$logger->info('User {id} signed in', ['id' => 42])` then writes `User 42 signed in`.
 
 ### Keep machine-readable output clean
 
@@ -242,8 +245,8 @@ The default logger writes to the standard output, so its lines can appear before
 
 ## What not to do
 
-**Do not replace the standard output logger with a `#[FactoryProvider]`.** The package already declares one for `StdoutLoggerInterface`, so a second one makes every container lookup that needs a new definition fail with `Factory provider for SuperKernel\Contract\StdoutLoggerInterface is declared by both <class> and SuperKernel\Logger\Provider\StdoutLoggerProvider.` Use `#[Provider(StdoutLoggerInterface::class)]` on the replacement class.
+**Do not replace the standard output logger with a `#[FactoryProvider]`.** The package already declares one for `StdoutLoggerInterface`, so a second one makes every container lookup that needs a new definition fail with `Factory provider for SuperKernel\Contract\StdoutLoggerInterface is declared by both <class> and <class>.` Use `#[Provider(StdoutLoggerInterface::class)]` on the replacement class.
 
 **Do not put secrets or personal data into diagnostic fields.** Unlike PSR-3 context, the fields appear in every record of the work that set them. Name the work, such as a job or a tenant, and leave its data out.
 
-**Do not rely on placeholders in the console format.** `$logger->warning('Worker {workerId} stopped.', ['workerId' => 7])` prints `Worker {workerId} stopped.` literally, and the context is not shown. Put the values into the message, or use a logger with a formatter or processor that renders them.
+**Do not rely on placeholders in the console format.** `$logger->warning('Worker {workerId} stopped.', ['workerId' => 7])` prints `Worker {workerId} stopped.` literally, and the context is not shown. Put the values into the message, or replace the logger with one that adds `PsrLogMessageProcessor`.

@@ -65,7 +65,7 @@ Build the project and run the script:
 
 ```bash
 skernel build
-php bin/reflect.php
+skernel php bin/reflect.php
 ```
 
 It prints:
@@ -144,7 +144,7 @@ var_dump($reflector->reflectReference($values, 'shared') !== null);
 var_dump($reflector->reflectReference(['plain' => 1], 'plain'));
 ```
 
-After `skernel build`, `php bin/kinds.php` prints:
+After `skernel build`, `skernel php bin/kinds.php` prints:
 
 ```text
 ReflectionEnumBackedCase
@@ -213,7 +213,7 @@ echo $method->class, '::', $method->getName(), PHP_EOL;
 var_dump($method === ReflectorFacade::reflectMethod(Invoice::class, 'total'));
 ```
 
-After `skernel build`, `php bin/inspect.php` prints:
+After `skernel build`, `skernel php bin/inspect.php` prints:
 
 ```text
 Src\Billing\Invoice::total
@@ -254,7 +254,7 @@ $reflector = new ReflectorProvider()();
 var_dump(ReflectorFacade::reflectClass(Invoice::class) === $reflector->reflectClass(Invoice::class));
 ```
 
-After `skernel build`, `php bin/facade.php` prints:
+After `skernel build`, `skernel php bin/facade.php` prints:
 
 ```text
 ReflectorFacade requires initialization through ReflectorProvider.

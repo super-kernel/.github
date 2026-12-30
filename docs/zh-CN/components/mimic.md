@@ -35,7 +35,7 @@ final class Edition
 }
 ```
 
-填充占位符的转换，保存为 `src/Mimic/FillEdition.php`：
+这个示例需要一个没有安装 `super-kernel/aop` 的项目，而用 skeleton 创建的项目会安装它：aop 已经提供了 `MutatorInterface`，再声明一个提供者会破坏容器，它的第一次查找会以 `Provider SuperKernel\Mimic\Contract\MutatorInterface is declared by both <class> and <class>.` 失败。填充占位符的转换，保存为 `src/Mimic/FillEdition.php`：
 
 ```php
 <?php
@@ -93,8 +93,8 @@ echo Edition::NAME, PHP_EOL;
 
 ```bash
 skernel build
-php bin/edition.php
-php bin/edition.php
+skernel php bin/edition.php
+skernel php bin/edition.php
 ```
 
 它会打印：
@@ -150,7 +150,7 @@ echo require $address, PHP_EOL;
 运行脚本：
 
 ```bash
-php bin/snapshot.php
+skernel php bin/snapshot.php
 ```
 
 它会打印：

@@ -92,7 +92,7 @@ Build the project and run the script:
 
 ```bash
 skernel build
-php bin/config.php
+skernel php bin/config.php
 ```
 
 It prints:
@@ -190,7 +190,7 @@ echo $config->get(DatabaseConfig::class, 'reporting')->host, PHP_EOL;
 var_dump($config->get(DatabaseConfig::class, 'archive'));
 ```
 
-After `skernel build`, `php bin/database.php` prints the following; each item method runs once, when its item is first read:
+After `skernel build`, `skernel php bin/database.php` prints the following; each item method runs once, when its item is first read:
 
 ```text
 bool(true)
@@ -293,7 +293,7 @@ require dirname(__DIR__) . '/vendor/autoload.php';
 echo ApplicationContext::getContainer()->get(Mailer::class)->describe(), PHP_EOL;
 ```
 
-After `skernel build`, `php bin/mailer.php` prints `Sending through smtp.example.com:587`.
+After `skernel build`, `skernel php bin/mailer.php` prints `Sending through smtp.example.com:587`.
 
 ### Create services with factory methods
 
@@ -304,7 +304,7 @@ A method marked `#[Provision]` becomes the factory of a container service. Its c
 - A provision cannot provide its own class.
 - The class must be instantiable, and the method public, non-static, and neither a constructor nor a destructor.
 - `#[Provider]` and `#[FactoryProvider]` take precedence over a provision for the same identifier; a provision takes precedence over plain construction of a class.
-- The container keeps each product, including `null` for an identifier that is not a class. Parameters are filled by the rules of `super-kernel/di`. PSR-11 exceptions pass through; other failures are wrapped in `ConfigurationLoadingException`, and the next lookup tries again. Dependency cycles between provisions are not detected.
+- The container keeps each product, including `null` for an identifier that is not a class. Parameters are filled by the rules of `super-kernel/di`. PSR-11 exceptions pass through; other failures are wrapped in `ConfigurationLoadingException`, and the next lookup tries again. A cycle between provisions raises DI's `ResolutionException` with the chain, `Circular dependency: <id> -> <id> -> <id>.`
 
 A class with factory methods, saved as `src/Clock/ClockServices.php`:
 
@@ -366,7 +366,7 @@ var_dump($container->get('clock.now') === $container->get('clock.started'));
 echo $container->get('mail.dsn'), PHP_EOL;
 ```
 
-After `skernel build`, `php bin/provisions.php` prints:
+After `skernel build`, `skernel php bin/provisions.php` prints:
 
 ```text
 Europe/Berlin
@@ -411,7 +411,7 @@ Invalid provisions are reported by the container's definer: the container raises
 
 - [`super-kernel/attribute`](attribute.md) declares `#[Configuration]` and `#[Provision]`; [`super-kernel/contract`](contract.md) declares `ConfigInterface`, `SingleConfigInterface`, and `MultipleConfigInterface`.
 - [`super-kernel/di`](di.md) creates sources and provision classes, fills their parameters, and keeps provision products; this package registers a definer and a resolver in it.
-- [`super-kernel/annotator`](annotator.md) supplies the collected declarations; [`super-kernel/reflector`](reflector.md) the shared reflector; [`super-kernel/support`](support.md)'s `make()` creates `ConfigInterface`.
+- [`super-kernel/annotator`](annotator.md) supplies the collected declarations; [`super-kernel/reflector`](reflector.md) the shared reflector; the provider of `ConfigInterface` builds the registry on the container that resolves it.
 - [`super-kernel/environment`](environment.md) reads raw properties, such as `.env` values, that sources may use.
 - Components such as [`super-kernel/server`](server.md) and [`super-kernel/redis`](redis.md) publish configuration contracts and check their values.
 
@@ -419,7 +419,7 @@ Invalid provisions are reported by the container's definer: the container raises
 
 **Do not declare two sources for one contract.** Creating `ConfigInterface` fails with `Configuration contract <contract> is declared by both <source> and <source>.`, and nothing that needs configuration can start. Keep one source per contract; offer alternatives as named items of one source.
 
-**Do not declare two provisions for one identifier.** The container's definer fails, and from then on every lookup of an entry not yet created fails with `Unable to obtain a definition for container entry "<id>".`, also for unrelated services. Give each provision its own name.
+**Do not declare two provisions for one identifier.** The container's definer fails at the first lookup of any identifier, with `Provision for <id> is declared by both <class>::<method> and <class>::<method>.` as the innermost previous exception, and from then on every lookup of an entry not yet created fails with `Unable to obtain a definition for container entry "<id>".`, also for unrelated services. Give each provision its own name.
 
 **Do not rely on method order for a default.** With several items and no `default: true`, `get($contract)` raises `Configuration contract <contract> has multiple items but no default item is declared.` Mark exactly one default, or always read by name.
 
@@ -427,6 +427,6 @@ Invalid provisions are reported by the container's definer: the container raises
 
 **Do not snapshot or mutate items.** Config returns the objects your sources build and keeps them; a copy taken by a consumer goes stale, and an item whose getters change at run time gives different components different answers. Keep items immutable and read them through `ConfigInterface` or injection.
 
-**Do not let sources depend on each other in a circle.** A source whose constructor reads a configuration that needs the first one fails with `Circular configuration dependency detected: <path>.` Move the shared value into a third source. Cycles between provisions are not detected at all and end the process.
+**Do not let sources depend on each other in a circle.** A source whose constructor reads a configuration that needs the first one fails with `Circular configuration dependency detected: <path>.` Move the shared value into a third source. A cycle between provisions fails with `Circular dependency: <id> -> <id> -> <id>.`
 
 **Do not read raw environment values inside components.** Components read typed configuration; the application's source turns raw values, for example from `super-kernel/environment`, into the configuration object.

@@ -101,13 +101,12 @@ final class CounterConnectionFactory implements ConnectionFactoryInterface
 | Argument | Default | Meaning |
 | --- | --- | --- |
 | `factory` | required | The `ConnectionFactoryInterface` that creates connections. |
-| `capacity` | required | The capacity that limits connections: `CoroutineCapacity`, `ProcessCapacity`, `ThreadCapacity`, or a custom one. |
-| `maxConnections` | required | The fixed limit; it must equal the capacity's limit. |
+| `capacity` | required | The capacity that limits connections, whose limit is the pool's size: `CoroutineCapacity`, `ProcessCapacity`, or `ThreadCapacity`. |
 | `waitTimeout` | `1.0` | Seconds that `acquire()` waits for capacity; `0` means no wait. |
 | `healthChecks` | `HealthCheckMode::OnBorrowAndReturn` | When connections are checked. |
 | `frequency` | `new ConstantFrequency()` | The demand policy that maintenance follows. |
 
-The option keeps fixed values and references; the factory, the capacity, and the frequency policy keep their own state. The pool checks that the limit is positive and matches the capacity and that the timeout is finite and not negative, before any I/O. Creating an option or a pool starts no coroutine, timer, worker, or connection. Use `PoolOption` itself: there is no option interface to implement. It is not a configuration source of `super-kernel/config`; a driver or an application provider builds it from its own settings and exposes the resulting pool as a typed service.
+The option keeps fixed values and references; the factory, the capacity, and the frequency policy keep their own state. The pool checks that the capacity's limit is positive and that the timeout is finite and not negative, before any I/O. Creating an option or a pool starts no coroutine, timer, worker, or connection. Use `PoolOption` itself: there is no option interface to implement. It is not a configuration source of `super-kernel/config`; a driver or an application provider builds it from its own settings and exposes the resulting pool as a typed service.
 
 ### Borrow and return connections
 
@@ -143,7 +142,6 @@ run(static function (): void {
     $pool = new Pool(new PoolOption(
         factory: new CounterConnectionFactory(),
         capacity: new CoroutineCapacity(2),
-        maxConnections: 2,
         waitTimeout: 0.1,
     ));
 
@@ -200,7 +198,7 @@ Build the project and run the script:
 
 ```bash
 skernel build
-php bin/contention.php
+skernel php bin/contention.php
 ```
 
 It prints:
@@ -217,7 +215,7 @@ SuperKernel\Pool\Exception\PoolClosedException: The connection pool is closed.
 
 ### Count connections against the limit
 
-`maxConnections()` is a fixed upper bound, not the number of idle connections. Every connection counts against it while it is idle, borrowed, being created, checked, or closed, including one whose close failed and waits for a retry. With `M` the limit and `B` the borrowed connections, the remaining capacity at rest is `P = M - B`. The ready idle connections `I` may be fewer than `P`: missing ones are created by maintenance.
+The capacity's limit, `$option->capacity()->capacity()`, is a fixed upper bound, not the number of idle connections. Every connection counts against it while it is idle, borrowed, being created, checked, or closed, including one whose close failed and waits for a retry. With `M` the limit and `B` the borrowed connections, the remaining capacity at rest is `P = M - B`. The ready idle connections `I` may be fewer than `P`: missing ones are created by maintenance.
 
 | Completed transition | Remaining capacity `P` | Ready idle connections `I` |
 | --- | --- | --- |
@@ -264,7 +262,6 @@ foreach ([1, 2, 3] as $number) {
         $pool = new Pool(new PoolOption(
             factory: new CounterConnectionFactory(),
             capacity: $capacity,
-            maxConnections: 2,
             waitTimeout: 0.1,
         ));
 
@@ -291,7 +288,7 @@ Build the project and run the script:
 
 ```bash
 skernel build
-php bin/processes.php
+skernel php bin/processes.php
 ```
 
 Two processes print `Process <n> holds a connection` and one prints `Process <n>: No connection capacity became available before the timeout.`, in an order that can vary; the last line is `Connections still reserved: 0`.
@@ -357,7 +354,6 @@ run(static function (): void {
     $pool = new Pool(new PoolOption(
         factory: $factory,
         capacity: new CoroutineCapacity(3),
-        maxConnections: 3,
         frequency: new SmartLowFrequency(lowFrequencyThreshold: 1.0, windowSeconds: 60.0),
     ));
 
@@ -386,7 +382,7 @@ Build the project and run the script:
 
 ```bash
 skernel build
-php bin/maintenance.php
+skernel php bin/maintenance.php
 ```
 
 It prints:
@@ -406,15 +402,16 @@ The policy is still in its first window, so demand is not low and the pass fills
 
 `SuperKernel\Pool\Channel\SwooleChannel($capacity)` is a bounded first-in, first-out channel for coroutines that keeps every value as it is, `null` and `false` included. `push()` on a full channel fails at once, `pop($timeout)` with `0` never waits, and `close()` wakes waiting readers. The native channel is created at first use, and every push or pop needs a coroutine. `CoroutineCapacity` uses it; other code may use it through `SuperKernel\Pool\Contract\ChannelInterface`.
 
-### Write a custom capacity or pool
+### Write a custom pool
 
-A custom capacity implements `SuperKernel\Pool\Contract\CapacityInterface`; its central methods are `reserve(float $timeout, string $owner): string`, which returns a reservation token, and `release(string $reservation, string $owner)`. A custom pool implements `SuperKernel\Pool\Contract\PoolInterface`, including `maintain()`, which `SwooleTimerScheduler` calls.
+`SuperKernel\Pool\Contract\CapacityInterface` is implemented only by the three capacities above; it is not an extension point. A custom pool implements `SuperKernel\Pool\Contract\PoolInterface`, including `maintain()`, which `SwooleTimerScheduler` calls.
 
 ## Errors
 
 | Situation | Message |
 | --- | --- |
-| A limit that is not positive or differs from the capacity, or an invalid timeout | `Positive matching capacity and a finite timeout are required.` (`InvalidPoolConfigurationException`) |
+| A capacity whose limit is not positive | `The pool capacity must be positive; <capacity> reports <limit>.` (`InvalidPoolConfigurationException`) |
+| A wait timeout that is negative or not finite | `The pool wait timeout must be finite and non-negative; <value> given.` (`InvalidPoolConfigurationException`) |
 | A capacity limit that is not positive | `Backend capacity must be positive.` (`InvalidArgumentException`) |
 | A negative or non-finite timeout for `acquire()` | `The connection wait timeout must be finite and non-negative.` (`InvalidArgumentException`) |
 | No capacity in time, coroutine capacity | `Timed out waiting for a connection.` (`PoolTimeoutException`) |

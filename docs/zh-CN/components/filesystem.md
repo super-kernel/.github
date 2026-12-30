@@ -44,7 +44,7 @@ foreach ($file->read() as $chunk) {
 运行脚本：
 
 ```bash
-php bin/read-file.php
+skernel php bin/read-file.php
 ```
 
 它会打印：
@@ -90,7 +90,7 @@ foreach ($entries as $name => $type) {
 运行脚本：
 
 ```bash
-php bin/read-directory.php
+skernel php bin/read-directory.php
 ```
 
 它会打印：
@@ -125,7 +125,7 @@ foreach ($stream->read() as $chunk) {
 运行脚本：
 
 ```bash
-php bin/read-stream.php
+skernel php bin/read-stream.php
 ```
 
 它会打印：
@@ -169,7 +169,7 @@ foreach ([1, 2] as $cycle) {
 运行脚本：
 
 ```bash
-php bin/read-report.php
+skernel php bin/read-report.php
 ```
 
 它会打印：
@@ -204,7 +204,7 @@ foreach ($signature->read() as $chunk) {
 运行脚本：
 
 ```bash
-php bin/read-memory.php
+skernel php bin/read-memory.php
 ```
 
 它会打印：

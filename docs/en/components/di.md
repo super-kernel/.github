@@ -115,7 +115,7 @@ Build the project and run the script:
 
 ```bash
 skernel build
-APP_TIMEZONE=Asia/Shanghai php bin/clock.php
+APP_TIMEZONE=Asia/Shanghai skernel php bin/clock.php
 ```
 
 It prints:
@@ -187,7 +187,7 @@ require dirname(__DIR__) . '/vendor/autoload.php';
 echo new ContainerProvider()()->get(Report::class)->generatedAt(), PHP_EOL;
 ```
 
-After `skernel build`, `php bin/report.php` prints the current time in UTC, such as `2026-11-10T10:30:00+00:00`.
+After `skernel build`, `skernel php bin/report.php` prints the current time in UTC, such as `2026-11-10T10:30:00+00:00`.
 
 ### Custom property Attributes
 
@@ -286,7 +286,7 @@ require dirname(__DIR__) . '/vendor/autoload.php';
 echo new ContainerProvider()()->get(MailSettings::class)->host, PHP_EOL;
 ```
 
-After `skernel build`, `php bin/mail.php` prints `localhost`, and `MAIL_HOST=smtp.example.com php bin/mail.php` prints `smtp.example.com`.
+After `skernel build`, `skernel php bin/mail.php` prints `localhost`, and `MAIL_HOST=smtp.example.com skernel php bin/mail.php` prints `smtp.example.com`.
 
 ### Definers and resolvers
 
@@ -409,7 +409,7 @@ var_dump($container->has('env.APP_ENV'));
 var_dump($container->get('env.APP_ENV'));
 ```
 
-After `skernel build`, `APP_ENV=production php bin/env.php` prints:
+After `skernel build`, `APP_ENV=production skernel php bin/env.php` prints:
 
 ```text
 bool(true)
@@ -491,7 +491,7 @@ echo $container->get('app.name'), PHP_EOL;
 var_dump($container->get(Clock::class) === $root->get(Clock::class));
 ```
 
-After `skernel build`, `php bin/entries.php` prints the following; the last line shows that the two containers share nothing:
+After `skernel build`, `skernel php bin/entries.php` prints the following; the last line shows that the two containers share nothing:
 
 ```text
 Hi, SuperKernel.
@@ -554,7 +554,7 @@ var_dump($first === $second);
 var_dump($first->clock === $container->get(Clock::class));
 ```
 
-After `skernel build`, `php bin/invoice.php` prints:
+After `skernel build`, `skernel php bin/invoice.php` prints:
 
 ```text
 bool(false)
@@ -574,6 +574,7 @@ bool(true)
 | No class or interface in a parameter's type has an entry, and there is no default | `Unable to resolve method parameter <class>::<method>($<parameter>) of type <type>.`; when the container's `get()` for one of those types fails other than as not found, for example because the class fails to load, that failure is the previous exception |
 | More than one class or interface in a parameter's type has an entry | `Method parameter <class>::<method>($<parameter>) is ambiguous: <id>, <id> are available.` |
 | A by-reference parameter | `Method parameter <class>::<method>($<parameter>) cannot be resolved because references are unsupported.` |
+| An entry that needs itself through a chain of entries | `Circular dependency: <id> -> <id> -> <id>.` |
 | A constructor throws | `Unable to construct container entry "<class>".` |
 | A factory throws | `Unable to invoke factory "<factory>" for container entry "<id>".` |
 | A class or interface identifier resolves to another type | `Container entry "<id>" resolved to <type> instead of an instance of <id>.` |
@@ -596,13 +597,13 @@ bool(true)
 
 **Do not start an application from a stale build.** The container sees only what the last `skernel build` collected. A changed `composer.lock` is detected and raises `BuildRequiredException`, but a new or changed annotated class is not: the container silently keeps the old mappings. Run `skernel build` after every such change, or start with `skernel run`.
 
-**Do not declare two providers for one identifier.** Two `#[Provider]`s, or two `#[FactoryProvider]`s, for the same identifier make the built-in definer fail when the container first needs it, and from then on every lookup of an entry not yet created raises `ResolutionException` and `has()` reports `false`, also for unrelated identifiers. `skernel build` does not report it. Keep exactly one provider per identifier and replace an implementation by changing that one declaration, or by supplying an entry to `new Container()` in a test.
+**Do not declare two providers for one identifier.** Two `#[Provider]`s, or two `#[FactoryProvider]`s, for the same identifier make the built-in definer fail when the container first looks up any identifier, naming both classes, such as `Provider <id> is declared by both <class> and <class>.` as the innermost previous exception, and from then on every lookup of an entry not yet created raises `ResolutionException` and `has()` reports `false`, also for unrelated identifiers. `skernel build` does not report it. Keep exactly one provider per identifier and replace an implementation by changing that one declaration, or by supplying an entry to `new Container()` in a test.
 
 **Do not map an interface or abstract class to itself.** `#[Provider(Self::class)]` on a class that cannot be instantiated is rejected with `Self-provided class <class> must be instantiable.` Annotate the concrete class instead: `#[Provider(TheInterface::class)]`.
 
 **Do not use `FactoryProvider` where a constructor is enough.** A factory that only calls `new` hides the class's dependencies from the container and from readers. Use `#[Provider]` and let the container inject the constructor; keep `FactoryProvider` for construction that needs code. A factory must declare `__invoke()` itself; one inherited from a parent class is rejected.
 
-**Do not build a circular dependency.** The container does not detect cycles: a class that needs itself through its constructor, directly or through other classes, recurses until PHP ends the process with a fatal error, such as exhausted memory, which no `catch` can handle. Move the part both classes need into a third class.
+**Do not build a circular dependency.** A class that needs itself through its constructor, directly or through other classes, raises `ResolutionException` with the chain, such as `Circular dependency: Src\A -> Src\B -> Src\A.`, and the entry is not created. The chain is kept per Swoole coroutine and per fiber, so two coroutines that create one entry at once are not a cycle. Move the part both classes need into a third class.
 
 **Do not use an injected property in the constructor.** Properties are set after the constructor returns, so reading one in the constructor raises `Typed property <class>::$<property> must not be accessed before initialization`, wrapped in `Unable to construct container entry "<class>".` Take the dependency as a constructor parameter instead.
 

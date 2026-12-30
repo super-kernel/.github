@@ -18,9 +18,9 @@
 
 用 `#[SuperKernel\Process\Attribute\Process]` 标记一个类，并实现 `SuperKernel\Process\Contract\ProcessInterface`：
 
-- 该注解接收 `name`（默认为类名，即使容器返回的是另一个实现）、`workNums`（默认为 `1`，范围为 `0` 到 `1024`）和 `enableCoroutine`（默认为 `null`）。有多个工作进程时，名称为 `name:0`、`name:1`，依此类推。
+- 该注解接收 `name`（默认为类名，即使容器返回的是另一个实现）、`workerNum`（默认为 `1`，范围为 `0` 到 `1024`）和 `enableCoroutine`（默认为 `null`）。有多个工作进程时，名称为 `name:0`、`name:1`，依此类推。
 - 该接口声明两个可读属性 `enabled` 和 `enableCoroutine`，以及在工作进程中运行的 `execute(Swoole\Process\Pool $pool, int $workerId): void`。
-- `enabled` 为 `false` 的类不会添加工作进程，也不占用名称。`workNums: 0` 的类根本不会被创建；其他类会在父进程中从容器创建一次，以读取它的属性。
+- `enabled` 为 `false` 的类不会添加工作进程，也不占用名称。`workerNum: 0` 的类根本不会被创建；其他类会在父进程中从容器创建一次，以读取它的属性。
 
 该类的创建及其属性的读取发生在派生（fork）工作进程之前。请让它的构造函数和属性不涉及连接、事件循环和其他资源，并在 `execute()` 中打开它们。
 
@@ -96,7 +96,7 @@ echo 'Pool stopped', PHP_EOL;
 运行脚本：
 
 ```bash
-php bin/maintenance.php
+skernel php bin/maintenance.php
 ```
 
 它会打印：
@@ -165,7 +165,7 @@ echo 'Supervisor finished', PHP_EOL;
 在由 `super-kernel/skeleton` 创建的应用中，运行 `skernel build` 之后运行它：
 
 ```bash
-php bin/supervise.php
+skernel php bin/supervise.php
 ```
 
 它会打印：
@@ -179,9 +179,11 @@ Supervisor finished
 
 ## 错误
 
+`ProcessException` 和 `ProcessNotFoundException` 实现 `SuperKernel\Process\Exception\ProcessExceptionInterface`。
+
 | 情形 | 消息 |
 | --- | --- |
-| `workNums` 不在 `0` 到 `1024` 之间 | `Process count must be between 0 and 1024.`（`InvalidArgumentException`） |
+| `workerNum` 不在 `0` 到 `1024` 之间 | `Process count must be between 0 and 1024.`（`InvalidArgumentException`） |
 | 没有实现该接口的 `#[Process]` 类 | `<class> must implement SuperKernel\Process\Contract\ProcessInterface.`（`InvalidArgumentException`） |
 | 容器为 `#[Process]` 类返回了其他内容 | `Invalid process container binding: <class>`（`InvalidArgumentException`） |
 | 批量数量不在 `0` 到 `1024` 之间 | `Worker count must be between 0 and 1024.`（`InvalidArgumentException`） |

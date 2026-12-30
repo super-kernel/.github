@@ -18,7 +18,7 @@ PSR-7 对象和当前请求服务属于 `super-kernel/http-message`。创建服�
 
 用 `#[SuperKernel\HttpServer\Attribute\Controller]` 标记一个类，并用一个或多个 `#[SuperKernel\HttpServer\Attribute\RequestMapping]` 标记每个公开动作：
 
-- `Controller` 首先接收路由前缀，然后接收监听器名称 `server`，默认为 `http`。该名称必须与服务器配置中某个监听器的 `name` 完全一致，包括大小写。每个监听器都有自己的路由表，因此同一个方法和路径可以存在于两个监听器上，而且控制器对其他监听器不可见。
+- `Controller` 首先接收路由前缀，然后接收监听器名称 `listener`，默认为 `http`。该名称必须与服务器配置中某个监听器的 `name` 完全一致，包括大小写。每个监听器都有自己的路由表，因此同一个方法和路径可以存在于两个监听器上，而且控制器对其他监听器不可见。
 - `RequestMapping` 接收路径和一个 `SuperKernel\HttpServer\Constants\HttpMethod` 枚举值，默认为 `HttpMethod::Get`；需要更多方法时重复使用它。不接受方法字符串。只有控制器类自己声明的公开非静态方法才会被路由；继承来的或静态的带有 `RequestMapping` 的方法会被忽略。
 - 完整路径是前缀后接路由路径，二者都以 `/` 开头；前缀结尾的斜杠会被去掉。路由路径 `''` 在前缀本身上应答，路由路径 `/` 在前缀后接一个斜杠的路径上应答：对于 `#[Controller('/user')]`，`''` 应答 `/user`，`/` 应答 `/user/`，二者可以同时存在。没有前缀时，二者都应答 `/`。
 - 路径使用 FastRoute 语法：`{name}` 匹配一个路径段，`{name:\d+}` 匹配一个正则表达式。某个监听器路由表中的冲突（例如同一个方法和路径出现两次）会在启动时以 `Unable to build the HTTP route table.` 终止服务器。
@@ -133,7 +133,7 @@ curl -i -X PATCH http://127.0.0.1:9600/widgets/spring
 
 中间件实现 `Psr\Http\Server\MiddlewareInterface`：
 
-- 不带名称的 `#[SuperKernel\HttpServer\Attribute\Middleware]` 把它应用到每个 HTTP 监听器，`#[Middleware(name: 'admin')]` 只应用到名为 `admin` 的监听器。二者也会为 `404` 和 `405` 响应运行。
+- 不带监听器名称的 `#[SuperKernel\HttpServer\Attribute\Middleware]` 把它应用到每个 HTTP 监听器，`#[Middleware(listener: 'admin')]` 只应用到名为 `admin` 的监听器。二者也会为 `404` 和 `405` 响应运行。
 - 控制器上的 `#[SuperKernel\HttpServer\Attribute\Middlewares([...])]` 为该控制器的路由列出中间件类，无论由哪个监听器服务。
 
 中间件按以下顺序运行：所有全局中间件，然后是监听器的中间件，然后是控制器的中间件，每一层按构建发现它们的顺序或列表声明的顺序。没有数字优先级。中间件通过调用 `$handler->handle($request)` 继续，并且可以在调用之前处理请求、在调用之后处理响应。不调用处理器而直接返回响应会跳过其余的中间件和控制器。控制器抛出的异常不会经过中间件回溯：它直接进入异常处理器，因此中间件看不到那个响应。
@@ -281,7 +281,7 @@ data: 100
 
 异常处理器实现 `SuperKernel\HttpServer\Contract\HttpExceptionHandlerInterface`，并用 `#[SuperKernel\HttpServer\Attribute\HttpExceptionHandler]` 标记，该注解接收：
 
-- `name`：它服务的监听器，默认为 `http`，必须完全匹配；
+- `listener`：它服务的监听器的名称，默认为 `http`，必须完全匹配；
 - `priority`：默认为 `0`；优先级高的先运行，优先级相同的保持构建发现它们的顺序；
 - `exception`：它处理的异常类，默认为 `Throwable::class`；子类也会匹配。
 
@@ -289,7 +289,7 @@ data: 100
 
 当没有处理器停止处理链时（包括根本没有处理器时），请求以安全的响应结束：`HttpException` 保留它的状态、消息和头，其他任何异常变为不含细节的纯文本 `500 Internal Server Error`。该异常会被报告给 `super-kernel/exception-dispatcher` 的通用异常分发器，由它记录，除非它是状态低于 `500` 的 `HttpException`：客户端错误描述的是请求，而不是服务器的故障，因此像路由产生的 `404` 或 `405` 一样，只应答而不写日志。处理器对响应所做的修改会被丢弃。这个边界会捕获请求的每个异常，因此失败的请求永远不会结束工作进程，也不会影响其他请求；它无法捕获内存耗尽之类的致命错误。
 
-抛出 `SuperKernel\HttpServer\Exception\HttpException` 以某个状态应答：`new HttpException(403, 'Forbidden')`、`HttpException::notFound()`，或者 `HttpException::methodNotAllowed(['GET', 'POST'])`，其头以列表形式携带这些方法。
+抛出 `SuperKernel\HttpServer\Exception\HttpException` 以某个状态应答：`new HttpException(403, 'Forbidden')`、`HttpException::notFound()`，或者 `HttpException::methodNotAllowed(['GET', 'POST'])`，其头以列表形式携带这些方法。最后一个参数 `previous` 保留原因，例如 `new HttpException(404, 'Order not found', previous: $exception)`。
 
 处理 `http` 监听器上领域错误的处理器，保存为 `src/ExceptionHandler/DomainExceptionHandler.php`：
 
@@ -378,7 +378,7 @@ foreach (['/greetings/Ada', '/missing'] as $path) {
 在带有上面 `GreetingController` 的骨架中，运行 `skernel build` 之后运行它：
 
 ```bash
-php bin/handle.php
+skernel php bin/handle.php
 ```
 
 它会打印以下内容，骨架处理器为第二个请求写出的警告出现在日志中：
@@ -387,8 +387,6 @@ php bin/handle.php
 200 {"greeting":"Hello, Ada!"}
 404 {"error":"Not Found"}
 ```
-
-`SuperKernel\HttpServer\Provider\MiddlewareProvider` 是流水线的中间件；自行组装流水线的代码用容器、`SuperKernel\HttpServer\Response\ResponseConverter` 和 `HttpExceptionDispatcherFactory` 创建它。
 
 ### 请求如何到达流水线
 
@@ -411,10 +409,10 @@ URI 由各个部分通过 PSR-7 的 `with*()` 方法构建，从不通过解析�
 | 情形 | 消息 |
 | --- | --- |
 | HTTP 监听器的 `request` 回调已经被设置或无法设置 | `Unable to claim the HTTP request callback for the configured Swoole service "<name>".`（`RequestCallbackRegistrationException`） |
-| `Controller` 中的监听器名称为空 | `HTTP controller server name must be non-empty.` |
-| `Middleware` 中的名称为空 | `HTTP middleware server name must be non-empty when provided.` |
+| `Controller` 中的监听器名称为空 | `HTTP controller listener name must be non-empty.` |
+| `Middleware` 中的监听器名称为空 | `HTTP middleware listener name must be non-empty when provided.` |
 | `Middlewares` 中的列表无效 | `Middlewares must be a list of non-empty class names without NUL bytes.` |
-| `HttpExceptionHandler` 中的名称为空 | `HTTP exception-handler service name must be non-empty.` |
+| `HttpExceptionHandler` 中的监听器名称为空 | `HTTP exception-handler listener name must be non-empty.` |
 | 无法实例化的控制器 | `HTTP controller <class> must be instantiable.` |
 | 没有实现该接口的中间件 | `HTTP middleware <class> declared by <class> must implement Psr\Http\Server\MiddlewareInterface.` |
 | 没有实现该接口的处理器 | `HTTP exception handler <class> must implement SuperKernel\HttpServer\Contract\HttpExceptionHandlerInterface; <type> provided.` |
@@ -424,7 +422,7 @@ URI 由各个部分通过 PSR-7 的 `with*()` 方法构建，从不通过解析�
 | 无法转换的路由值 | 状态为 `400`、消息为 `Bad Request` 的 `HttpException` |
 | 无法填充的动作参数 | `Unable to resolve parameter $<name> of <class>::<method>().` |
 | 动作返回不支持的值 | `HTTP results must be a PSR-7 response, JSON-compatible data, a scalar, Stringable, or null; <type> provided.` |
-| 没有监听器属性的请求 | `SuperKernel\HttpServer\Provider\RequestHandlerProvider requires the super-kernel.server.listener request attribute to be an array with a non-empty string name; <type> provided.` |
+| 没有监听器属性的请求 | `<provider> requires the super-kernel.server.listener request attribute to be an array with a non-empty string name; <type> provided.` |
 
 声明错误是 `SuperKernel\HttpServer\Exception\InvalidHttpDeclarationException`；注解错误是构建或容器构造注解时抛出的 `InvalidArgumentException`。在请求期间，每个错误都会到达监听器的异常处理器，没有停止处理链的处理器时以安全的 `500` 结束；`HttpException`（例如路由值引起的 `400`）例外，它保留自己的状态。
 
@@ -439,7 +437,7 @@ URI 由各个部分通过 PSR-7 的 `with*()` 方法构建，从不通过解析�
 
 ## 不要这样做
 
-**不要为 `Psr\Http\Server\RequestHandlerInterface` 声明另一个提供者。** 本包的 `RequestHandlerProvider` 就是该标识符的提供者；第二个提供者会破坏容器的查找。请改用中间件添加行为。
+**不要为 `Psr\Http\Server\RequestHandlerInterface` 声明另一个提供者。** 本包已经提供了该标识符；第二个提供者会破坏容器的查找。请改用中间件添加行为。
 
 **不要自己设置 HTTP 监听器的 `request` 回调。** 如果在本包占用它之前设置，服务器不会启动，并报告 `Unable to claim the HTTP request callback for the configured Swoole service "<name>".`；如果在之后设置，它会悄无声息地替换路由、中间件和异常处理。请为自己的协议使用 `Raw` 监听器。
 

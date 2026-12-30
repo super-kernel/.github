@@ -66,7 +66,7 @@ Build the project and run the script:
 
 ```bash
 skernel build
-php bin/packages.php
+skernel php bin/packages.php
 ```
 
 It prints:
@@ -101,7 +101,7 @@ Each package is a `SuperKernel\Contract\PackageMetadataInterface`:
 - `name()` is the lowercase platform package name, `constraint()` the constraint exactly as declared, and `requiredBy()` the declaring package.
 - `isDevRequirement()` is `true` only for a requirement in the root's `require-dev`; the `require-dev` of installed packages is never recorded.
 
-`super-kernel/environment` checks these requirements against the running PHP.
+The requirements are data for tools that read the metadata. No package checks them against the running PHP at run time, so a missing extension shows where the code first uses it.
 
 A script that prints the requirements of one package, saved as `bin/requirements.php`:
 
@@ -126,7 +126,7 @@ foreach ($packages->environmentRequirements() as $requirement) {
 }
 ```
 
-After `skernel build`, `php bin/requirements.php` prints `php >=8.4.27 <8.5`.
+After `skernel build`, `skernel php bin/requirements.php` prints `php >=8.4.27 <8.5`.
 
 ### Use the metadata in a service
 
@@ -183,7 +183,7 @@ echo $report->describe('Super-Kernel/Metadata'), PHP_EOL;
 echo $report->describe('acme/missing'), PHP_EOL;
 ```
 
-After `skernel build`, `php bin/report.php` prints:
+After `skernel build`, `skernel php bin/report.php` prints:
 
 ```text
 super-kernel/metadata is installed in vendor
@@ -257,7 +257,7 @@ $publisher->commit('dev');
 echo count(new PackageManagerProvider()($vendorDir, $basePath)->all()), ' packages republished', PHP_EOL;
 ```
 
-After `skernel build`, `php bin/republish.php` prints the number of packages including the root, such as `33 packages republished`.
+After `skernel build`, `skernel php bin/republish.php` prints the number of packages including the root, such as `33 packages republished`.
 
 ## Errors
 
@@ -282,7 +282,7 @@ After `skernel build`, `php bin/republish.php` prints the number of packages inc
 - [`super-kernel/attribute`](attribute.md) declares the `#[FactoryProvider]` Attribute on the providers.
 - [`super-kernel/di`](di.md) calls the providers when it creates the root container and keeps the three services; it reports missing metadata as this package's `BuildRequiredException`.
 - [`super-kernel/annotator`](annotator.md) checks its Attribute records against the package manager and writes them next to the metadata.
-- [`super-kernel/environment`](environment.md) checks the environment requirements; [`super-kernel/autoloader`](autoloader.md) uses the class maps.
+- [`super-kernel/autoloader`](autoloader.md) uses the class maps.
 - `skernel build` collects and publishes the metadata; `skernel package` ships it with `composer.lock`.
 
 ## What not to do

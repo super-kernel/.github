@@ -101,13 +101,12 @@ final class CounterConnectionFactory implements ConnectionFactoryInterface
 | 参数 | 默认值 | 含义 |
 | --- | --- | --- |
 | `factory` | 必需 | 创建连接的 `ConnectionFactoryInterface`。 |
-| `capacity` | 必需 | 限制连接的容量：`CoroutineCapacity`、`ProcessCapacity`、`ThreadCapacity` 或自定义容量。 |
-| `maxConnections` | 必需 | 固定的上限；它必须等于容量的上限。 |
+| `capacity` | 必需 | 限制连接的容量，其上限就是连接池的大小：`CoroutineCapacity`、`ProcessCapacity` 或 `ThreadCapacity`。 |
 | `waitTimeout` | `1.0` | `acquire()` 等待容量的秒数；`0` 表示不等待。 |
 | `healthChecks` | `HealthCheckMode::OnBorrowAndReturn` | 何时检查连接。 |
 | `frequency` | `new ConstantFrequency()` | 维护所遵循的需求策略。 |
 
-选项保存固定的值和引用；工厂、容量和频率策略保留它们自己的状态。连接池在任何 I/O 之前检查上限为正数且与容量一致，以及超时是有限且非负的值。创建选项或连接池不会启动任何协程、定时器、工作进程或连接。请直接使用 `PoolOption`：没有需要实现的选项接口。它不是 `super-kernel/config` 的配置源；由驱动或应用的提供者根据自己的设置构建它，并把得到的连接池作为类型化服务提供出去。
+选项保存固定的值和引用；工厂、容量和频率策略保留它们自己的状态。连接池在任何 I/O 之前检查容量的上限为正数，以及超时是有限且非负的值。创建选项或连接池不会启动任何协程、定时器、工作进程或连接。请直接使用 `PoolOption`：没有需要实现的选项接口。它不是 `super-kernel/config` 的配置源；由驱动或应用的提供者根据自己的设置构建它，并把得到的连接池作为类型化服务提供出去。
 
 ### 借用和归还连接
 
@@ -143,7 +142,6 @@ run(static function (): void {
     $pool = new Pool(new PoolOption(
         factory: new CounterConnectionFactory(),
         capacity: new CoroutineCapacity(2),
-        maxConnections: 2,
         waitTimeout: 0.1,
     ));
 
@@ -200,7 +198,7 @@ run(static function (): void {
 
 ```bash
 skernel build
-php bin/contention.php
+skernel php bin/contention.php
 ```
 
 它会打印：
@@ -217,7 +215,7 @@ SuperKernel\Pool\Exception\PoolClosedException: The connection pool is closed.
 
 ### 按上限统计连接
 
-`maxConnections()` 是固定的上限，而不是空闲连接的数量。每个连接在空闲、借出、正在创建、正在检查或正在关闭时都计入上限，包括关闭失败、等待重试的连接。设 `M` 为上限、`B` 为已借出的连接数，则静止时的剩余容量为 `P = M - B`。就绪的空闲连接数 `I` 可能小于 `P`：缺少的连接由维护创建。
+容量的上限 `$option->capacity()->capacity()` 是固定的上限，而不是空闲连接的数量。每个连接在空闲、借出、正在创建、正在检查或正在关闭时都计入上限，包括关闭失败、等待重试的连接。设 `M` 为上限、`B` 为已借出的连接数，则静止时的剩余容量为 `P = M - B`。就绪的空闲连接数 `I` 可能小于 `P`：缺少的连接由维护创建。
 
 | 完成的转换 | 剩余容量 `P` | 就绪的空闲连接 `I` |
 | --- | --- | --- |
@@ -264,7 +262,6 @@ foreach ([1, 2, 3] as $number) {
         $pool = new Pool(new PoolOption(
             factory: new CounterConnectionFactory(),
             capacity: $capacity,
-            maxConnections: 2,
             waitTimeout: 0.1,
         ));
 
@@ -291,7 +288,7 @@ echo 'Connections still reserved: ', $capacity->capacity() - $capacity->availabl
 
 ```bash
 skernel build
-php bin/processes.php
+skernel php bin/processes.php
 ```
 
 两个进程打印 `Process <n> holds a connection`，一个进程打印 `Process <n>: No connection capacity became available before the timeout.`，顺序可能不同；最后一行是 `Connections still reserved: 0`。
@@ -357,7 +354,6 @@ run(static function (): void {
     $pool = new Pool(new PoolOption(
         factory: $factory,
         capacity: new CoroutineCapacity(3),
-        maxConnections: 3,
         frequency: new SmartLowFrequency(lowFrequencyThreshold: 1.0, windowSeconds: 60.0),
     ));
 
@@ -386,7 +382,7 @@ run(static function (): void {
 
 ```bash
 skernel build
-php bin/maintenance.php
+skernel php bin/maintenance.php
 ```
 
 它会打印：
@@ -406,15 +402,16 @@ After maintenance: 3 connections
 
 `SuperKernel\Pool\Channel\SwooleChannel($capacity)` 是供协程使用的有界先进先出通道，原样保存每个值，包括 `null` 和 `false`。对已满通道的 `push()` 会立即失败，`pop($timeout)` 传入 `0` 时从不等待，`close()` 会唤醒等待的读取方。原生通道在首次使用时创建，每次推入或弹出都需要协程。`CoroutineCapacity` 使用它；其他代码可以通过 `SuperKernel\Pool\Contract\ChannelInterface` 使用它。
 
-### 编写自定义容量或连接池
+### 编写自定义连接池
 
-自定义容量实现 `SuperKernel\Pool\Contract\CapacityInterface`；其核心方法是返回预留令牌的 `reserve(float $timeout, string $owner): string` 和 `release(string $reservation, string $owner)`。自定义连接池实现 `SuperKernel\Pool\Contract\PoolInterface`，包括 `SwooleTimerScheduler` 调用的 `maintain()`。
+`SuperKernel\Pool\Contract\CapacityInterface` 只由上面三种容量实现，不是扩展点。自定义连接池实现 `SuperKernel\Pool\Contract\PoolInterface`，包括 `SwooleTimerScheduler` 调用的 `maintain()`。
 
 ## 错误
 
 | 情形 | 消息 |
 | --- | --- |
-| 上限不是正数或与容量不一致，或者超时无效 | `Positive matching capacity and a finite timeout are required.`（`InvalidPoolConfigurationException`） |
+| 容量的上限不是正数 | `The pool capacity must be positive; <capacity> reports <limit>.`（`InvalidPoolConfigurationException`） |
+| 等待超时为负数或不是有限值 | `The pool wait timeout must be finite and non-negative; <value> given.`（`InvalidPoolConfigurationException`） |
 | 容量上限不是正数 | `Backend capacity must be positive.`（`InvalidArgumentException`） |
 | `acquire()` 的超时为负数或非有限值 | `The connection wait timeout must be finite and non-negative.`（`InvalidArgumentException`） |
 | 协程容量在时限内没有容量 | `Timed out waiting for a connection.`（`PoolTimeoutException`） |

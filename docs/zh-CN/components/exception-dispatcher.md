@@ -63,7 +63,7 @@ $exceptions->dispatch(new RuntimeException('The invoice feed is unavailable.'));
 
 ```bash
 skernel build
-php bin/report.php
+skernel php bin/report.php
 ```
 
 它会打印：
@@ -103,7 +103,7 @@ final readonly class NotifyOperator implements ExceptionHandlerInterface
 
 ```bash
 skernel build
-php bin/report.php
+skernel php bin/report.php
 ```
 
 它会打印：
@@ -260,7 +260,7 @@ $worker->fail('send-invoice', new LogicException('The invoice has no recipient.'
 
 ```bash
 skernel build
-php bin/worker.php
+skernel php bin/worker.php
 ```
 
 它会打印：
@@ -281,11 +281,11 @@ Operator notified about LogicException
 | 派生注解可重复，或者允许用于类以外的目标 | `<attribute> on <class> must be a non-repeatable class-only Attribute.` |
 | `exception` 不是 `Throwable` 类 | `<attribute> on <class> must declare a Throwable class; <class> provided.` |
 
-容器无法创建的处理器会在同一时刻抛出容器自己的异常。缺少 `StdoutLoggerInterface` 的提供者时，分发器本身无法创建，同样会使 `skernel build` 和应用启动失败，消息为 `Unable to resolve method parameter SuperKernel\ExceptionDispatcher\Provider\ExceptionDispatcherProvider::__invoke($logger) of type SuperKernel\Contract\StdoutLoggerInterface.` 请安装 `super-kernel/logger`，或提供你自己的日志记录器。没有声明 PHP 自己的 `#[Attribute]` 的派生注解根本无法读取：`skernel build` 会跳过使用它的每个类，并用 PHP 的消息 `Attempting to use non-attribute class "<attribute>" as attribute` 报告，该处理器永远不会被注册。
+容器无法创建的处理器会在同一时刻抛出容器自己的异常。没有声明 PHP 自己的 `#[Attribute]` 的派生注解根本无法读取：`skernel build` 会跳过使用它的每个类，并用 PHP 的消息 `Attempting to use non-attribute class "<attribute>" as attribute` 报告，该处理器永远不会被注册。
 
 ## 与其他包的关系
 
-- [`super-kernel/contract`](contract.md) 声明 `ExceptionDispatcherInterface` 和 `StdoutLoggerInterface`；[`super-kernel/logger`](logger.md) 提供接收兜底记录的标准输出日志记录器；本包建议（suggest）但并不依赖它。
+- [`super-kernel/contract`](contract.md) 声明 `ExceptionDispatcherInterface` 和 `StdoutLoggerInterface`；[`super-kernel/logger`](logger.md) 提供接收兜底记录的标准输出日志记录器；本包依赖它，应用可以用自己的 `#[Provider]` 替换这个日志记录器。
 - [`super-kernel/framework`](framework.md) 分发控制台异常和未被捕获的异常；[`super-kernel/http-server`](http-server.md) 维护自己从 `ExceptionHandler` 派生的处理器家族。
 - [`super-kernel/di`](di.md) 创建处理器；[`super-kernel/annotator`](annotator.md) 提供记录下来的声明，包括派生注解。
 - `skernel build` 收集处理器；`skernel run` 在启动应用之前先构建。

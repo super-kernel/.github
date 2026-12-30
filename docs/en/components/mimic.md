@@ -35,7 +35,7 @@ final class Edition
 }
 ```
 
-A transformation that fills the placeholder, saved as `src/Mimic/FillEdition.php`:
+The example needs a project without `super-kernel/aop`, which a project created from the skeleton installs: aop already provides `MutatorInterface`, and a second provider breaks the container, whose first lookup fails with `Provider SuperKernel\Mimic\Contract\MutatorInterface is declared by both <class> and <class>.` A transformation that fills the placeholder, saved as `src/Mimic/FillEdition.php`:
 
 ```php
 <?php
@@ -93,8 +93,8 @@ Build the project and run the script twice:
 
 ```bash
 skernel build
-php bin/edition.php
-php bin/edition.php
+skernel php bin/edition.php
+skernel php bin/edition.php
 ```
 
 It prints:
@@ -150,7 +150,7 @@ echo require $address, PHP_EOL;
 Run the script:
 
 ```bash
-php bin/snapshot.php
+skernel php bin/snapshot.php
 ```
 
 It prints:

@@ -59,11 +59,10 @@ final class VersionTest extends TestCase
 }
 ```
 
-构建项目并运行测试：
+运行测试；`skernel test` 会先构建项目，再在受管 PHP 上运行 PHPUnit：
 
 ```bash
-skernel build
-vendor/bin/phpunit tests/VersionTest.php
+skernel test -- tests/VersionTest.php
 ```
 
 最后会打印：
@@ -203,7 +202,7 @@ throw new RuntimeException('The invoice archive is locked.');
 运行脚本并打印其状态：
 
 ```bash
-php bin/late-failure.php; echo "status $?"
+skernel php bin/late-failure.php; echo "status $?"
 ```
 
 它会打印：
@@ -215,7 +214,7 @@ status 1
 
 ### 监听 Symfony Console 事件
 
-容器通过 `SuperKernel\Framework\EventDispatcher\SymfonyEventDispatcher` 提供 `Symfony\Contracts\EventDispatcher\EventDispatcherInterface`，它把每个事件对象原样交给 `Psr\EventDispatcher\EventDispatcherInterface` 并返回其结果。应用使用它，因此 Symfony Console 事件（例如 `ConsoleCommandEvent`、`ConsoleErrorEvent` 和 `ConsoleTerminateEvent`）会到达带有 `#[Listener]` 的类。
+容器用一个适配器提供 `Symfony\Contracts\EventDispatcher\EventDispatcherInterface`，它把每个事件对象原样交给 `Psr\EventDispatcher\EventDispatcherInterface` 并返回其结果。应用使用它，因此 Symfony Console 事件（例如 `ConsoleCommandEvent`、`ConsoleErrorEvent` 和 `ConsoleTerminateEvent`）会到达带有 `#[Listener]` 的类。
 
 Symfony 的可选字符串事件名称会被忽略：监听器按事件对象的类或接口选择，不支持按事件名称订阅。
 

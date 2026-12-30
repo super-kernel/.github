@@ -65,7 +65,7 @@ var_dump($method === new Reflector()->reflectMethod(Invoice::class, 'total'));
 
 ```bash
 skernel build
-php bin/reflect.php
+skernel php bin/reflect.php
 ```
 
 它会打印：
@@ -144,7 +144,7 @@ var_dump($reflector->reflectReference($values, 'shared') !== null);
 var_dump($reflector->reflectReference(['plain' => 1], 'plain'));
 ```
 
-运行 `skernel build` 之后，`php bin/kinds.php` 会打印：
+运行 `skernel build` 之后，`skernel php bin/kinds.php` 会打印：
 
 ```text
 ReflectionEnumBackedCase
@@ -213,7 +213,7 @@ echo $method->class, '::', $method->getName(), PHP_EOL;
 var_dump($method === ReflectorFacade::reflectMethod(Invoice::class, 'total'));
 ```
 
-运行 `skernel build` 之后，`php bin/inspect.php` 会打印：
+运行 `skernel build` 之后，`skernel php bin/inspect.php` 会打印：
 
 ```text
 Src\Billing\Invoice::total
@@ -254,7 +254,7 @@ $reflector = new ReflectorProvider()();
 var_dump(ReflectorFacade::reflectClass(Invoice::class) === $reflector->reflectClass(Invoice::class));
 ```
 
-运行 `skernel build` 之后，`php bin/facade.php` 会打印：
+运行 `skernel build` 之后，`skernel php bin/facade.php` 会打印：
 
 ```text
 ReflectorFacade requires initialization through ReflectorProvider.

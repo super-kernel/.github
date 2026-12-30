@@ -173,14 +173,14 @@ Build the project, start it, and run the client from another terminal:
 
 ```bash
 skernel run swoole:start
-php bin/echo-client.php
+skernel php bin/echo-client.php
 ```
 
 The client prints `echo: hello`.
 
 ### React to server callbacks
 
-Server registers all 14 main callbacks of the native server and publishes each as an event through `Psr\EventDispatcher\EventDispatcherInterface`. The events are in `SuperKernel\Server\Event\Callbacks` and carry Swoole's arguments as public properties:
+Server registers all 14 main callbacks of the native server and publishes each as an event through `Psr\EventDispatcher\EventDispatcherInterface`. The events are in `SuperKernel\Server\Event\Callbacks`, implement `SuperKernel\Contract\EventInterface`, and carry Swoole's arguments as public properties:
 
 | Event | Swoole callback | Properties |
 | --- | --- | --- |
@@ -216,8 +216,8 @@ The callbacks and the records are registered only when the container creates `Sw
 
 A user process is a worker that the Swoole server starts next to its own workers, with `Swoole\Server::addProcess()`, and restarts when it ends. Mark a class with `#[SuperKernel\Server\Attribute\UserProcess]` and implement `SuperKernel\Server\Contract\UserProcessInterface`:
 
-- The Attribute takes `name` (default: the class name), `workNums` (default `1`, from `0` to `1024`), and `enableCoroutine` (default `false`). With more than one worker, the names are `name:0`, `name:1`, and so on.
-- The interface declares four readable properties: `enabled`, which excludes the class when `false`; `redirectStdinStdout`; `pipeType`, one of `Swoole\Process::PIPE_TYPE_NONE`, `PIPE_TYPE_STREAM`, or `PIPE_TYPE_DGRAM`; and `enableCoroutine`, which the Attribute's `enableCoroutine` overrides without changing the object.
+- The Attribute takes `name` (default: the class name), `workerNum` (default `1`, from `0` to `1024`), and `enableCoroutine` (default `null`, which keeps the class's own `enableCoroutine`). With more than one worker, the names are `name:0`, `name:1`, and so on.
+- The interface declares four readable properties: `enabled`, which excludes the class when `false`; `redirectStdinStdout`; `pipeType`, one of `Swoole\Process::PIPE_TYPE_NONE`, `PIPE_TYPE_STREAM`, or `PIPE_TYPE_DGRAM`; and `enableCoroutine`, which the Attribute's `enableCoroutine` overrides when it is set, without changing the object.
 - `execute(Swoole\Process $process, Swoole\Server $server)` runs in the worker. Returning from it ends the worker, and the Swoole server may start it again.
 
 The class is created in the server's parent process before the workers exist. Keep its constructor and properties free of connections and other resources, and open them in `execute()`.
@@ -259,7 +259,7 @@ final class Heartbeat implements UserProcessInterface
 
 `skernel run swoole:start` prints a `Heartbeat from worker …` line every second until the server stops.
 
-The container provides `SuperKernel\Server\Contract\UserProcessManagerInterface` with every `#[UserProcess]` class registered, in the order the build found them. A class with `workNums` of `0` is not created; a disabled class is created once but adds no workers. Code that runs before the server starts, such as an `AfterMainServerCreated` listener, can register more:
+The container provides `SuperKernel\Server\Contract\UserProcessManagerInterface` with every `#[UserProcess]` class registered, in the order the build found them. A class with `workerNum` of `0` is not created; a disabled class is created once but adds no workers. Code that runs before the server starts, such as an `AfterMainServerCreated` listener, can register more:
 
 - `add($process, $enableCoroutine = null, $name = null)` registers one worker; `addBatch($workerNum, $process, $enableCoroutine = null, $name = null)` registers from `0` to `1024` workers at once, or none if any of them is rejected. Both return the manager.
 - `$process` is a `UserProcessInterface` or a `callable(Swoole\Process, Swoole\Server): void`. A callable runs without coroutines, without redirection, and with a datagram pipe; wrap it in `SuperKernel\Server\Definition\UserProcessDefinition` to choose other options. A `null` `$enableCoroutine` keeps the process's own choice.
@@ -288,14 +288,14 @@ ApplicationContext::getContainer()->get(ServerInterface::class)->start();
 Run it after `skernel build`:
 
 ```bash
-php bin/serve.php
+skernel php bin/serve.php
 ```
 
 It starts the server in the foreground, whatever `enable()` returns, and blocks until the server stops; press Ctrl+C to stop it. A `ServerInterface` accepts one start: a second call raises `The configured Swoole service may only be started once.`, also after a failed start. In base, process, and thread mode, `start()` sets `daemonize` to `false` just before the server starts, overriding the settings and anything an event listener set; run in the background with daemon mode of `super-kernel/swoole` instead. In coroutine mode, `start()` starts a coroutine scheduler when it is not already inside a coroutine and blocks until the server stops. `getServer()` returns the same native server every time, for code that needs Swoole's own API.
 
 ## Errors
 
-Every exception of this package implements `SuperKernel\Server\Exception\SwooleServerExceptionInterface`.
+Every exception of this package implements `SuperKernel\Server\Exception\ServerExceptionInterface`.
 
 | Situation | Message |
 | --- | --- |
@@ -319,7 +319,7 @@ Every exception of this package implements `SuperKernel\Server\Exception\SwooleS
 | An invalid pipe type | `Invalid user process pipe type: <type>` |
 | `get()` with an unknown name | `User process not found: "<name>".` |
 
-Configuration errors are `SuperKernel\Server\Exception\InvalidServerConfigurationException`, creation errors `ServerCreationException`, start errors `ServerStartException`, and mode errors `UnsupportedServerModeException`, all in `SuperKernel\Server\Exception`; the user-process errors are `InvalidArgumentException` and `LogicException`. When the container creates the configuration or the server, it wraps these as the previous exception of a `SuperKernel\Di\Exception\ResolutionException`.
+Configuration errors are `SuperKernel\Server\Exception\InvalidServerConfigurationException`, an `InvalidArgumentException`, creation errors `ServerCreationException`, start errors `ServerStartException`, and mode errors `UnsupportedServerModeException`, all in `SuperKernel\Server\Exception`; the user-process errors are `InvalidArgumentException` and `LogicException`. The configuration error also implements `Psr\Container\ContainerExceptionInterface`, so the container passes it through unchanged; the container wraps the other errors as the previous exception of a `SuperKernel\Di\Exception\ResolutionException` when it creates the server.
 
 ## Relation to other packages
 

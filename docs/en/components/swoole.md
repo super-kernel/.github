@@ -184,8 +184,9 @@ The main process logs only failures, at the error level of the `StdoutLoggerInte
 | Situation | Message |
 | --- | --- |
 | No configuration source declared | `No configuration source is registered for SuperKernel\Swoole\Config\SwooleConfigInterface.` (`SuperKernel\Config\Exception\ConfigurationNotFoundException`) |
-| A relative PID path, or daemon mode without one | `Use an absolute PID file path; daemon mode requires one.` (`InvalidArgumentException`) |
-| A socket buffer size outside `1` to `4294967295` | `Use a socket buffer size between 1 and 4294967295 bytes.` (`InvalidArgumentException`) |
+| Daemon mode without a PID path | `Daemon mode requires an absolute PID file path; SwooleConfigInterface::pidFile() returned null.` (`InvalidSwooleConfigurationException`) |
+| A relative PID path | `The PID file path must be absolute; SwooleConfigInterface::pidFile() returned "<path>".` (`InvalidSwooleConfigurationException`) |
+| A socket buffer size outside `1` to `4294967295` | `The socket buffer size must be between 1 and 4294967295 bytes; SwooleConfigInterface::socketBufferSize() returned <size>.` (`InvalidSwooleConfigurationException`) |
 | Mounting after startup began, or from a forked copy | `Main process tasks must be added by their owner before startup.` (`LogicException`) |
 | Starting twice, from a callback, or from a forked copy | `The main process may only be started once by its owner.` (`LogicException`) |
 | Starting inside a coroutine or after asynchronous work | `Start MainProcess in a clean CLI before reactors or asynchronous work.` |
@@ -194,7 +195,7 @@ The main process logs only failures, at the error level of the `StdoutLoggerInte
 | A child failed | `A mounted process failed with exit code <code> and signal <signal>.` |
 | A Swoole INI option was rejected | `Unable to apply Swoole INI setting: <directive>.` |
 
-Messages without a class are `SuperKernel\Swoole\Exception\SupervisorException`. The configuration errors are raised when the container creates `SwooleConfigInterface`; the invalid-value errors reach the caller as the previous exception of a `SuperKernel\Di\Exception\ResolutionException`.
+Messages without a class are `SuperKernel\Swoole\Exception\SupervisorException`. Both of the package's exceptions implement `SuperKernel\Swoole\Exception\SwooleExceptionInterface`. The configuration errors are raised when the container creates `SwooleConfigInterface`; `SuperKernel\Swoole\Exception\InvalidSwooleConfigurationException`, an `InvalidArgumentException`, also implements `Psr\Container\ContainerExceptionInterface`, so it reaches the caller unchanged.
 
 ## Relation to other packages
 

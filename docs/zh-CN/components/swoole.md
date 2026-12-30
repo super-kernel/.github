@@ -184,8 +184,9 @@ PID 文件遵守以下规则：
 | 情形 | 消息 |
 | --- | --- |
 | 没有声明配置源 | `No configuration source is registered for SuperKernel\Swoole\Config\SwooleConfigInterface.`（`SuperKernel\Config\Exception\ConfigurationNotFoundException`） |
-| 相对的 PID 路径，或者没有 PID 路径的守护进程模式 | `Use an absolute PID file path; daemon mode requires one.`（`InvalidArgumentException`） |
-| 不在 `1` 到 `4294967295` 之间的套接字缓冲区大小 | `Use a socket buffer size between 1 and 4294967295 bytes.`（`InvalidArgumentException`） |
+| 没有 PID 路径的守护进程模式 | `Daemon mode requires an absolute PID file path; SwooleConfigInterface::pidFile() returned null.`（`InvalidSwooleConfigurationException`） |
+| 相对的 PID 路径 | `The PID file path must be absolute; SwooleConfigInterface::pidFile() returned "<path>".`（`InvalidSwooleConfigurationException`） |
+| 不在 `1` 到 `4294967295` 之间的套接字缓冲区大小 | `The socket buffer size must be between 1 and 4294967295 bytes; SwooleConfigInterface::socketBufferSize() returned <size>.`（`InvalidSwooleConfigurationException`） |
 | 启动开始之后挂载，或者从派生出的副本中挂载 | `Main process tasks must be added by their owner before startup.`（`LogicException`） |
 | 第二次启动、从回调中启动或从派生出的副本中启动 | `The main process may only be started once by its owner.`（`LogicException`） |
 | 在协程中或异步工作之后启动 | `Start MainProcess in a clean CLI before reactors or asynchronous work.` |
@@ -194,7 +195,7 @@ PID 文件遵守以下规则：
 | 子进程失败 | `A mounted process failed with exit code <code> and signal <signal>.` |
 | Swoole INI 选项被拒绝 | `Unable to apply Swoole INI setting: <directive>.` |
 
-没有标注类的消息属于 `SuperKernel\Swoole\Exception\SupervisorException`。配置错误在容器创建 `SwooleConfigInterface` 时抛出；无效值错误作为 `SuperKernel\Di\Exception\ResolutionException` 的前一个异常（previous）到达调用方。
+没有标注类的消息属于 `SuperKernel\Swoole\Exception\SupervisorException`。本包的两个异常都实现 `SuperKernel\Swoole\Exception\SwooleExceptionInterface`。配置错误在容器创建 `SwooleConfigInterface` 时抛出；`SuperKernel\Swoole\Exception\InvalidSwooleConfigurationException` 是一个 `InvalidArgumentException`，还实现了 `Psr\Container\ContainerExceptionInterface`，因此会原样到达调用方。
 
 ## 与其他包的关系
 

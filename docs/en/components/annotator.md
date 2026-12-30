@@ -101,7 +101,7 @@ Build the project and run the script:
 
 ```bash
 skernel build
-php bin/routes.php
+skernel php bin/routes.php
 ```
 
 It prints:
@@ -231,7 +231,7 @@ echo count($collector->getClassesWithAttribute(Daily::class)), ' daily job', PHP
 echo count($collector->getClassesWithAttribute(Schedule::class)), ' exact Schedule matches', PHP_EOL;
 ```
 
-After `skernel build`, `php bin/jobs.php` prints:
+After `skernel build`, `skernel php bin/jobs.php` prints:
 
 ```text
 Src\Jobs\RefreshRates runs hourly
@@ -272,7 +272,7 @@ foreach ($collector->getMethodAttributes(PageController::class, 'about') as $met
 echo implode(', ', $collector->getClassAttributes(SendReports::class)[0]->types()), PHP_EOL;
 ```
 
-After `skernel build`, `php bin/inspect.php` prints:
+After `skernel build`, `skernel php bin/inspect.php` prints:
 
 ```text
 Src\Routing\Route /about
@@ -318,7 +318,7 @@ if ($collector instanceof ScanDiagnosticsInterface) {
 }
 ```
 
-The rows depend on the installed packages, and they include the classes of dependencies, which `skernel build` does not print. In a project whose `symfony/console` and `symfony/dotenv` contain classes that need packages it does not install, `php bin/skipped.php` prints:
+The rows depend on the installed packages, and they include the classes of dependencies, which `skernel build` does not print. In a project whose `symfony/console` and `symfony/dotenv` contain classes that need packages it does not install, `skernel php bin/skipped.php` prints:
 
 ```text
 1 symfony/console Symfony\Component\Console\ConsoleBundle: Error
@@ -356,7 +356,7 @@ $collector = new AnnotationCache($vendorDir)->read($packages);
 echo count($collector->getMethodsWithAttribute(Route::class)), ' class with routes', PHP_EOL;
 ```
 
-After `skernel build`, `php bin/restore.php` prints `1 class with routes`.
+After `skernel build`, `skernel php bin/restore.php` prints `1 class with routes`.
 
 In a test, `new SuperKernel\Annotator\AnnotationCollector($packages)` creates a collector from any list of `PackageAnnotationsInterface` records, including your own implementations. It keeps the records and entries it receives as they are. Only `PackageAnnotations` records can be published.
 
@@ -421,7 +421,7 @@ $collector = new AnnotationCache($vendorDir)->read($packages);
 echo implode(', ', array_keys($collector->getClassesWithAttributeAssignableTo(Schedule::class))), PHP_EOL;
 ```
 
-After `skernel build`, `php bin/publish.php` prints `Src\Jobs\PurgeCache, Src\Jobs\RefreshRates, Src\Jobs\SendReports`. The next `skernel build` replaces the records again.
+After `skernel build`, `skernel php bin/publish.php` prints `Src\Jobs\PurgeCache, Src\Jobs\RefreshRates, Src\Jobs\SendReports`. The next `skernel build` replaces the records again.
 
 ### Ship the generated files
 
@@ -436,7 +436,7 @@ The records live below the vendor directory that `VendorDirInterface` names, als
     └── vendor/package.ser
 ```
 
-- `annotations/<package>.ser` holds the record of one package with its diagnostics. `packages.ser` maps every package name to its Composer reference and is written last. `SuperKernel\Annotator\Constants\CacheLayout` names both: `IndexPath` is `packages.ser`, `PackageDirectory` is `annotations`, relative to `<vendor>/.cache/`.
+- `annotations/<package>.ser` holds the record of one package with its diagnostics. `packages.ser` maps every package name to its Composer reference and is written last. Both paths are relative to `<vendor>/.cache/`.
 - Restoration loads the classes of the Attributes, including enums they use, but the records never contain the annotated classes.
 - The files are trusted local data: restoration deserializes them. Never let an untrusted writer place them.
 - Each file is replaced atomically, but a publication is not a transaction across packages and takes no lock. A failed publication removes `packages.ser` and `annotations/` only; the files of `super-kernel/metadata` next to them stay.

@@ -66,7 +66,7 @@ var_dump($packages->root()->locatedPath() === (string) $basePath);
 
 ```bash
 skernel build
-php bin/packages.php
+skernel php bin/packages.php
 ```
 
 它会打印：
@@ -101,7 +101,7 @@ bool(true)
 - `name()` 是小写的平台包名称，`constraint()` 是原样声明的约束，`requiredBy()` 是声明它的包。
 - 只有根包 `require-dev` 中的要求，`isDevRequirement()` 才为 `true`；已安装的包的 `require-dev` 从不被记录。
 
-`super-kernel/environment` 用正在运行的 PHP 检查这些要求。
+这些要求是供读取元数据的工具使用的数据。运行时没有哪个包用正在运行的 PHP 检查它们，因此缺少的扩展会在代码第一次用到它的地方显现出来。
 
 打印某个包的要求的脚本，保存为 `bin/requirements.php`：
 
@@ -126,7 +126,7 @@ foreach ($packages->environmentRequirements() as $requirement) {
 }
 ```
 
-运行 `skernel build` 之后，`php bin/requirements.php` 会打印 `php >=8.4.27 <8.5`。
+运行 `skernel build` 之后，`skernel php bin/requirements.php` 会打印 `php >=8.4.27 <8.5`。
 
 ### 在服务中使用元数据
 
@@ -183,7 +183,7 @@ echo $report->describe('Super-Kernel/Metadata'), PHP_EOL;
 echo $report->describe('acme/missing'), PHP_EOL;
 ```
 
-运行 `skernel build` 之后，`php bin/report.php` 会打印：
+运行 `skernel build` 之后，`skernel php bin/report.php` 会打印：
 
 ```text
 super-kernel/metadata is installed in vendor
@@ -257,7 +257,7 @@ $publisher->commit('dev');
 echo count(new PackageManagerProvider()($vendorDir, $basePath)->all()), ' packages republished', PHP_EOL;
 ```
 
-运行 `skernel build` 之后，`php bin/republish.php` 会打印包括根包在内的包数量，例如 `33 packages republished`。
+运行 `skernel build` 之后，`skernel php bin/republish.php` 会打印包括根包在内的包数量，例如 `33 packages republished`。
 
 ## 错误
 
@@ -282,7 +282,7 @@ echo count(new PackageManagerProvider()($vendorDir, $basePath)->all()), ' packag
 - [`super-kernel/attribute`](attribute.md) 声明了提供者上的 `#[FactoryProvider]` 注解。
 - [`super-kernel/di`](di.md) 在创建根容器时调用这些提供者并保留这三个服务；它把缺失的元数据报告为本包的 `BuildRequiredException`。
 - [`super-kernel/annotator`](annotator.md) 用包管理器核对它的注解记录，并把它们写在元数据旁边。
-- [`super-kernel/environment`](environment.md) 检查环境要求；[`super-kernel/autoloader`](autoloader.md) 使用类映射。
+- [`super-kernel/autoloader`](autoloader.md) 使用类映射。
 - `skernel build` 收集并发布元数据；`skernel package` 把它与 `composer.lock` 一起分发。
 
 ## 不要这样做

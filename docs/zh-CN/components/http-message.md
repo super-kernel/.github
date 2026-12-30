@@ -16,7 +16,7 @@
 
 ### 创建消息
 
-`Request`、`ServerRequest` 和 `Response` 通过构造函数参数接收数据：请求接收方法、字符串形式或 `UriInterface` 形式的 URI、头、消息体和协议版本；服务器请求另外接收服务器、Cookie、查询、上传文件、解析后的消息体和属性数据；响应接收状态码、头、消息体、协议版本和原因短语。消息体可以是 `StreamInterface`、字符串，或者表示空消息体的 `null`。
+`Request`、`ServerRequest` 和 `Response` 通过构造函数参数接收数据：请求接收方法、字符串形式或 `UriInterface` 形式的 URI、头、消息体和协议版本；服务器请求按同样的顺序接收同样的参数，然后接收服务器、Cookie、查询、上传文件、解析后的消息体和属性数据；响应接收状态码、头、消息体、协议版本和原因短语。消息体可以是 `StreamInterface`、字符串，或者表示空消息体的 `null`。
 
 这些对象遵守的规则：
 
@@ -87,7 +87,7 @@ echo $readOnly, PHP_EOL;
 运行脚本：
 
 ```bash
-php bin/streams.php
+skernel php bin/streams.php
 ```
 
 它会打印：
@@ -145,7 +145,7 @@ unlink($target);
 运行脚本：
 
 ```bash
-php bin/upload.php
+skernel php bin/upload.php
 ```
 
 它会打印：
@@ -226,7 +226,7 @@ try {
 
 ```bash
 skernel build
-php bin/scope.php
+skernel php bin/scope.php
 ```
 
 它会打印：

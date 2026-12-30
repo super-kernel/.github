@@ -62,7 +62,6 @@ final class MysqlConfigurations implements MultipleConfigInterface
             poolOption: new PoolOption(
                 factory: new MysqlConnectionFactory(),
                 capacity: new CoroutineCapacity(16),
-                maxConnections: 16,
                 waitTimeout: 0.5,
             ),
             host: '127.0.0.1',
@@ -81,7 +80,6 @@ final class MysqlConfigurations implements MultipleConfigInterface
             poolOption: new PoolOption(
                 factory: new MysqlConnectionFactory(),
                 capacity: new CoroutineCapacity(4),
-                maxConnections: 4,
             ),
             database: 'shop_archive',
             username: 'shop',
@@ -360,9 +358,10 @@ A pool belongs to the process and the thread that created it; using it from anot
 | A time zone that is no offset or zone name that PHP knows | `The MySQL time zone must be an offset such as +08:00 or a zone name such as UTC.` |
 | A connect timeout below one second | `The MySQL connect timeout must be at least one second.` |
 | A statement timeout of an item that is not finite or below a millisecond | `The MySQL statement timeout must be finite and at least 0.001 seconds when it is given.` |
-| Invalid pool limits | `The MySQL pool must allow at least one connection.`, `The MySQL pool wait timeout must be finite and non-negative.`, or `The MySQL pool capacity must match its connection limit.` |
+| An invalid pool wait timeout | `The MySQL pool wait timeout must be finite and non-negative.` |
 | A configuration item of another type | `The MySQL configuration item must be a MysqlConfig.` |
-| An unknown name | `No MySQL configuration item is registered for this name.` (`ConfigurationNotFoundException`) |
+| An unknown name | `No MySQL configuration item is named "<name>".` (`ConfigurationNotFoundException`) |
+| Unnamed access without any MySQL configuration | `No default MySQL configuration item is declared.` (`ConfigurationNotFoundException`) |
 | One `PoolOption` in two items | `A pool option cannot be reused with another MySQL configuration item.` (`InvalidArgumentException`) |
 | A borrow outside a coroutine | `MySQL connection acquisition requires an active Swoole coroutine.` (`PoolException`) |
 | A coroutine without the socket hook of its host | `A coroutine can use MySQL only with Swoole's socket hooks, or each query blocks its thread; enable them with the server setting hook_flags or Swoole\Runtime::enableCoroutine(), such as SWOOLE_HOOK_ALL.` (`MysqlConnectionException`) |

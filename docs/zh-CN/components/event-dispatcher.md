@@ -128,7 +128,7 @@ $events->dispatch(new UserRegistered('ada@example.com'));
 
 ```bash
 skernel build
-php bin/register.php
+skernel php bin/register.php
 ```
 
 它会打印：
@@ -179,11 +179,11 @@ final readonly class RecordEverything implements ListenerInterface
 }
 ```
 
-构建项目并再次运行脚本：
+`listen()` 只能列出已存在的类和接口，而 `Src\Order\OrderPlaced` 是下文[停止传播](#停止传播)中的事件，所以请先保存那个类。然后构建项目并再次运行脚本：
 
 ```bash
 skernel build
-php bin/register.php
+skernel php bin/register.php
 ```
 
 它会打印：
@@ -333,7 +333,7 @@ foreach ([250, 4800] as $total) {
 
 ```bash
 skernel build
-php bin/order.php
+skernel php bin/order.php
 ```
 
 它会打印：
@@ -374,7 +374,7 @@ foreach ($provider->getListenersForEvent(new OrderPlaced(0)) as [$listener]) {
 运行脚本：
 
 ```bash
-php bin/listeners.php
+skernel php bin/listeners.php
 ```
 
 它会打印：
@@ -387,7 +387,7 @@ Src\Order\ShipOrder
 
 ## 错误
 
-监听器提供者在容器第一次需要它时（也就是第一次查找分发器时）创建所有监听器。无效的监听器会在那时抛出 `InvalidArgumentException`，并被包装在一个 `SuperKernel\Di\Exception\ResolutionException` 中，其消息为 `Unable to invoke factory "SuperKernel\EventDispatcher\Provider\ListenerProviderProvider" for container entry "Psr\EventDispatcher\ListenerProviderInterface".` 分发 `ApplicationBuild` 的 `skernel build` 中也会发生同样的情况，因此构建失败。
+监听器提供者在容器第一次需要它时（也就是第一次查找分发器时）创建所有监听器。无效的监听器会在那时抛出 `InvalidArgumentException`，并被包装在一个 `SuperKernel\Di\Exception\ResolutionException` 中，其消息为 `Unable to invoke factory "<factory>" for container entry "Psr\EventDispatcher\ListenerProviderInterface".` 分发 `ApplicationBuild` 的 `skernel build` 中也会发生同样的情况，因此构建失败。
 
 | 情形 | 消息 |
 | --- | --- |
