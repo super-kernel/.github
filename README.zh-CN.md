@@ -97,7 +97,7 @@
 ## 项目模板与工具
 
 - [skeleton](https://github.com/super-kernel/skeleton)：`skernel new` 用来创建应用的项目模板；[快速入门](docs/zh-CN/guides/getting-started.md)会逐步介绍它。
-- [SKERNEL](https://github.com/super-kernel-tools/skernel)：各篇指南使用的命令行工具；它的 README 说明如何安装、每一条命令、配置文件以及托管的 PHP。
+- [SKERNEL](https://github.com/super-kernel-tools/skernel)：各篇指南使用的命令行工具；它的 README 说明如何安装、每一条命令、配置文件以及受管 PHP。
 
 ## 许可证
 

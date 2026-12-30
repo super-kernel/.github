@@ -101,7 +101,7 @@ foreach ($collector->getMethodsWithAttribute(Route::class) as $class => $methods
 
 ```bash
 skernel build
-php bin/routes.php
+skernel php bin/routes.php
 ```
 
 它会打印：
@@ -231,7 +231,7 @@ echo count($collector->getClassesWithAttribute(Daily::class)), ' daily job', PHP
 echo count($collector->getClassesWithAttribute(Schedule::class)), ' exact Schedule matches', PHP_EOL;
 ```
 
-运行 `skernel build` 之后，`php bin/jobs.php` 会打印：
+运行 `skernel build` 之后，`skernel php bin/jobs.php` 会打印：
 
 ```text
 Src\Jobs\RefreshRates runs hourly
@@ -272,7 +272,7 @@ foreach ($collector->getMethodAttributes(PageController::class, 'about') as $met
 echo implode(', ', $collector->getClassAttributes(SendReports::class)[0]->types()), PHP_EOL;
 ```
 
-运行 `skernel build` 之后，`php bin/inspect.php` 会打印：
+运行 `skernel build` 之后，`skernel php bin/inspect.php` 会打印：
 
 ```text
 Src\Routing\Route /about
@@ -318,7 +318,7 @@ if ($collector instanceof ScanDiagnosticsInterface) {
 }
 ```
 
-这些行取决于已安装的包，并且包含依赖中的类，而 `skernel build` 不打印这些类。在一个 `symfony/console` 和 `symfony/dotenv` 中的某些类依赖于未安装的包的项目里，`php bin/skipped.php` 会打印：
+这些行取决于已安装的包，并且包含依赖中的类，而 `skernel build` 不打印这些类。在一个 `symfony/console` 和 `symfony/dotenv` 中的某些类依赖于未安装的包的项目里，`skernel php bin/skipped.php` 会打印：
 
 ```text
 1 symfony/console Symfony\Component\Console\ConsoleBundle: Error
@@ -356,7 +356,7 @@ $collector = new AnnotationCache($vendorDir)->read($packages);
 echo count($collector->getMethodsWithAttribute(Route::class)), ' class with routes', PHP_EOL;
 ```
 
-运行 `skernel build` 之后，`php bin/restore.php` 会打印 `1 class with routes`。
+运行 `skernel build` 之后，`skernel php bin/restore.php` 会打印 `1 class with routes`。
 
 在测试中，`new SuperKernel\Annotator\AnnotationCollector($packages)` 用任意 `PackageAnnotationsInterface` 记录的列表创建一个收集器，包括你自己的实现。它原样保留收到的记录和条目。只有 `PackageAnnotations` 记录可以被发布。
 
@@ -421,7 +421,7 @@ $collector = new AnnotationCache($vendorDir)->read($packages);
 echo implode(', ', array_keys($collector->getClassesWithAttributeAssignableTo(Schedule::class))), PHP_EOL;
 ```
 
-运行 `skernel build` 之后，`php bin/publish.php` 会打印 `Src\Jobs\PurgeCache, Src\Jobs\RefreshRates, Src\Jobs\SendReports`。下一次 `skernel build` 会再次替换这些记录。
+运行 `skernel build` 之后，`skernel php bin/publish.php` 会打印 `Src\Jobs\PurgeCache, Src\Jobs\RefreshRates, Src\Jobs\SendReports`。下一次 `skernel build` 会再次替换这些记录。
 
 ### 随应用分发生成的文件
 
@@ -436,7 +436,7 @@ echo implode(', ', array_keys($collector->getClassesWithAttributeAssignableTo(Sc
     └── vendor/package.ser
 ```
 
-- `annotations/<package>.ser` 保存一个包的记录及其诊断。`packages.ser` 把每个包名映射到它的 Composer 引用，并且最后写出。`SuperKernel\Annotator\Constants\CacheLayout` 为两者命名：`IndexPath` 是 `packages.ser`，`PackageDirectory` 是 `annotations`，都相对于 `<vendor>/.cache/`。
+- `annotations/<package>.ser` 保存一个包的记录及其诊断。`packages.ser` 把每个包名映射到它的 Composer 引用，并且最后写出。两者都相对于 `<vendor>/.cache/`。
 - 恢复时会加载注解的类，包括它们使用的枚举，但记录中从不包含被注解的类。
 - 这些文件是受信任的本地数据：恢复时会反序列化它们。永远不要让不受信任的写入者放置它们。
 - 每个文件都以原子方式替换，但一次发布不是跨包的事务，也不加锁。发布失败只删除 `packages.ser` 和 `annotations/`；旁边属于 `super-kernel/metadata` 的文件保持不变。

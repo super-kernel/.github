@@ -64,7 +64,7 @@ ApplicationContext::getContainer()->get(InvoiceImporter::class)->import('INV-100
 
 ```bash
 skernel build
-php bin/import.php
+skernel php bin/import.php
 ```
 
 它会打印类似这样的一行：
@@ -84,7 +84,7 @@ php bin/import.php
 2026-08-18T03:05:46.008+00:00 [INFO] Swoole listener "http" started on 127.0.0.1:9501 (http).
 ```
 
-消息按原样写出。`{workerId}` 之类的占位符不会用上下文替换，因此请在记录之前构造好你想显示的句子。结构化输出应当使用另一个带其他格式化器的日志记录器，例如由 `LoggerFactory` 创建且不指定格式化器的日志记录器。
+消息按原样写出。`{workerId}` 之类的占位符不会用上下文替换，因此请在记录之前构造好你想显示的句子，或者如下文所述，换成一个加上了 Monolog 的 `PsrLogMessageProcessor` 的日志记录器。结构化输出应当使用另一个带其他格式化器的日志记录器，例如由 `LoggerFactory` 创建且不指定格式化器的日志记录器。
 
 `new ConsoleFormatter()` 写出纯文本。`new ConsoleFormatter(decorated: true)` 添加 ANSI 颜色：时间戳和诊断字段为暗色，错误及以上级别为红色，`WARNING` 为黄色，`NOTICE` 为青色，`INFO` 和 `DEBUG` 为绿色；消息从不着色。`isDecorated()` 报告所做的选择。只有当标准输出是交互式终端、`NO_COLOR` 未设置并且 `TERM` 不是 `dumb` 时，标准输出日志记录器才会着色，因此重定向的输出保持纯文本。
 
@@ -107,7 +107,8 @@ Stack trace:
 
 - `channel` 和 `stream` 是必填的；流是一个路径或 `php://stderr` 之类的 PHP 流；
 - `minimumLevel` 是一个 PSR-3 级别，默认为 `LogLevel::INFO`；未知级别会抛出 `Psr\Log\InvalidArgumentException`；
-- `formatter` 是可选的 Monolog 格式化器；没有它时使用 Monolog 默认的行格式。
+- `formatter` 是可选的 Monolog 格式化器；没有它时使用 Monolog 默认的行格式；
+- `processors` 是可选的 `Monolog\Processor\ProcessorInterface` 列表，它们在诊断处理器之后依次运行；其他任何值都会抛出 `Psr\Log\InvalidArgumentException`，例如 `The logger processor at index 0 must implement Monolog\Processor\ProcessorInterface; received stdClass.`
 
 每次调用都会创建一个新的日志记录器；保留它是容器的职责。Monolog 在写入第一条记录时才打开流，因此无法打开或写入的流在那时以 Monolog 的异常失败。该工厂不会读取环境文件、对敏感上下文脱敏、轮转文件、缓冲记录、把记录发送到远程服务，也不会异步或以协程安全的方式投递记录；这些策略由使用该工厂的服务决定。
 
@@ -164,7 +165,7 @@ $audit->warning('Invoice INV-1001 deleted.', ['user' => 'ada']);
 
 ```bash
 skernel build
-php bin/audit.php
+skernel php bin/audit.php
 ```
 
 它什么都不打印；随后项目目录中的 `audit.log` 包含类似这样的一行：
@@ -223,10 +224,12 @@ final readonly class AppLogger implements StdoutLoggerInterface
 
 ```bash
 skernel build
-php bin/import.php
+skernel php bin/import.php
 ```
 
 它什么都不打印：`INFO` 记录低于替换实现的阈值。`WARNING` 记录会出现在标准错误上。要保留默认的阈值和目标，请使用 `LogLevel::INFO` 和 `php://stdout`。
+
+要用上下文替换占位符，请把 Monolog 的 `PsrLogMessageProcessor` 作为替换实现的处理器传入，即 `processors: [new PsrLogMessageProcessor()]`，并加上 `use Monolog\Processor\PsrLogMessageProcessor;`。之后 `$logger->info('User {id} signed in', ['id' => 42])` 会写出 `User 42 signed in`。
 
 ### 保持机器可读的输出干净
 
@@ -242,8 +245,8 @@ php bin/import.php
 
 ## 不要这样做
 
-**不要用 `#[FactoryProvider]` 替换标准输出日志记录器。** 本包已经为 `StdoutLoggerInterface` 声明了一个，因此再声明一个会使每个需要新定义的容器查找都失败，并报告 `Factory provider for SuperKernel\Contract\StdoutLoggerInterface is declared by both <class> and SuperKernel\Logger\Provider\StdoutLoggerProvider.` 请在替换类上使用 `#[Provider(StdoutLoggerInterface::class)]`。
+**不要用 `#[FactoryProvider]` 替换标准输出日志记录器。** 本包已经为 `StdoutLoggerInterface` 声明了一个，因此再声明一个会使每个需要新定义的容器查找都失败，并报告 `Factory provider for SuperKernel\Contract\StdoutLoggerInterface is declared by both <class> and <class>.` 请在替换类上使用 `#[Provider(StdoutLoggerInterface::class)]`。
 
 **不要把密钥或个人数据放入诊断字段。** 与 PSR-3 上下文不同，这些字段会出现在设置它们的工作的每条记录中。请标明工作本身，例如任务或租户，而不放入它的数据。
 
-**不要在控制台格式中依赖占位符。** `$logger->warning('Worker {workerId} stopped.', ['workerId' => 7])` 会原样打印 `Worker {workerId} stopped.`，上下文也不会显示。请把值放进消息中，或者使用带有能渲染它们的格式化器或处理器的日志记录器。
+**不要在控制台格式中依赖占位符。** `$logger->warning('Worker {workerId} stopped.', ['workerId' => 7])` 会原样打印 `Worker {workerId} stopped.`，上下文也不会显示。请把值放进消息中，或者换成一个加上了 `PsrLogMessageProcessor` 的日志记录器。

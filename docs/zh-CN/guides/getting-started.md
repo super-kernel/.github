@@ -9,10 +9,10 @@
 ## 开始之前
 
 - 一台 Linux 或 macOS 机器。
-- 网络访问。没有预构建零件可用的托管 PHP 会在你的机器上构建，这需要构建工具：C 编译器、`perl`、`re2c`、`autoconf`、`automake`、`cmake`、`libtool` 和 `gettext`。SKERNEL 从不安装系统软件包；构建失败时，输出会指出缺少什么。
+- 网络访问。没有预构建零件可用的受管 PHP 会在你的机器上构建，这需要构建工具：C 编译器、`perl`、`re2c`、`autoconf`、`automake`、`cmake`、`libtool` 和 `gettext`。SKERNEL 从不安装系统软件包；构建失败时，输出会指出缺少什么。
 - 不需要其他东西。SKERNEL 自带 Composer 2：你的机器上没有 Composer 时 `skernel new` 会使用它，修改依赖时 `skernel composer` 也使用它，因此你既不需要 Composer，也不需要 PHP。
 
-SKERNEL 用它自己的静态 PHP（托管 PHP）来构建、运行和打包项目，而不是使用系统上的 PHP。**在一台机器上，第一个需要托管 PHP 的命令会从零件仓库 [super-kernel-tools/parts](https://github.com/super-kernel-tools/parts) 下载预构建的零件，再用 [Zig](https://ziglang.org) 把它们链接成托管 PHP；Zig 由 SKERNEL 在这台机器上第一次链接时下载，只下载一次。** 如果零件仓库没有项目的 PHP 版本的零件，或者没有项目所需版本的某个扩展的零件，或者无法访问，托管 PHP 就改为从源码构建，这需要一段时间，也需要上面的构建工具；`skernel.json` 中设置了 `"prebuilt": false` 的项目从不访问零件仓库，它的托管 PHP 同样从源码构建。构建也会把编译出的目标文件保留为零件；之后这台机器上 PHP 版本相同、扩展又都在已有零件（无论是下载的还是构建留下的）中的托管 PHP，会在几秒内用这些零件链接出来，无需联网；零件何时可用，见 [SKERNEL 的 README](https://github.com/super-kernel-tools/skernel/blob/main/README.zh-CN.md#受管-php)。SKERNEL 把托管 PHP 保存在 `~/.skernel` 或 `SKERNEL_HOME` 指定的目录中，之后凡是需要相同 PHP 版本和扩展的命令都会复用它。
+SKERNEL 用它自己的静态 PHP（受管 PHP）来构建、运行和打包项目，而不是使用系统上的 PHP。**在一台机器上，第一个需要受管 PHP 的命令会从零件仓库 [super-kernel-tools/parts](https://github.com/super-kernel-tools/parts) 下载预构建的零件，再用 [Zig](https://ziglang.org) 把它们链接成受管 PHP；Zig 由 SKERNEL 在这台机器上第一次链接时下载，只下载一次。** 如果零件仓库没有项目的 PHP 版本的零件，或者没有项目所需版本的某个扩展的零件，或者无法访问，受管 PHP 就改为从源码构建，这需要一段时间，也需要上面的构建工具；`skernel.json` 中设置了 `"prebuilt": false` 的项目从不访问零件仓库，它的受管 PHP 同样从源码构建。构建也会把编译出的目标文件保留为零件；之后这台机器上 PHP 版本相同、扩展又都在已有零件（无论是下载的还是构建留下的）中的受管 PHP，会在几秒内用这些零件链接出来，无需联网；零件何时可用，见 [SKERNEL 的 README](https://github.com/super-kernel-tools/skernel/blob/main/README.zh-CN.md#受管-php)。SKERNEL 把受管 PHP 保存在 `~/.skernel` 或 `SKERNEL_HOME` 指定的目录中（相对路径从 SKERNEL 启动时所在的目录算起），之后凡是需要相同 PHP 版本和扩展的命令都会复用它。
 
 ## 安装 SKERNEL
 
@@ -46,7 +46,7 @@ echo 'eval "$(skernel completion bash)"' >> ~/.bashrc
 skernel new my-app
 ```
 
-`new` 使用 Composer 的 `create-project` 命令，从与你的 SKERNEL 同一版本发布的 `super-kernel/skeleton` 模板在 `my-app` 中创建项目，并安装它的依赖。如果你的机器上没有 Composer 2，它会下载一个，并用托管 PHP 运行它，第一次时会用预构建的零件链接出托管 PHP。成功时它会打印：
+`new` 使用 Composer 的 `create-project` 命令，从与你的 SKERNEL 同一版本发布的 `super-kernel/skeleton` 模板在 `my-app` 中创建项目，并安装它的依赖。如果你的机器上没有 Composer 2，它会下载一个，并用受管 PHP 运行它，第一次时会用预构建的零件链接出受管 PHP。成功时它会打印：
 
 ```text
 Project created in /path/to/my-app.
@@ -72,7 +72,7 @@ Project created in /path/to/my-app.
 | `composer.json` | SuperKernel 各包，以及 `src/` 下的 `Src\` 命名空间。 |
 | `skernel.json.dist` | SKERNEL 为项目运行的命令：`start`、`test`、`format` 和 `format:check`。 |
 
-项目要求 PHP `>=8.4.27 <8.5` 和 `ext-swoole >=6.2.3 <6.3`；SKERNEL 的托管 PHP 包含项目要求的所有扩展。
+项目要求 PHP `>=8.4.27 <8.5` 和 `ext-swoole >=6.2.3 <6.3`；SKERNEL 的受管 PHP 包含项目要求的所有扩展。
 
 继续之前，请把 `composer.json` 中的 `name` 改为你自己的包名，例如 `acme/my-app`：应用的控制台名称取自它，`skernel package` 也按它命名输出文件。在你修改之前，名称是 `super-kernel/skeleton`。
 
@@ -83,7 +83,7 @@ cd my-app
 skernel start
 ```
 
-`start` 运行项目在 `skernel.json.dist` 中为它声明的步骤。它的步骤 `run swoole:start` 先构建项目，然后用托管 PHP 启动它，并把 `swoole:start` 传给应用，由应用启动 Swoole HTTP 服务器。在一台机器上第一次运行时，还会用预构建的零件链接出托管 PHP。日志会显示监听器：
+`start` 运行项目在 `skernel.json.dist` 中为它声明的步骤。它的步骤 `run swoole:start` 先构建项目，然后用受管 PHP 启动它，并把 `swoole:start` 传给应用，由应用启动 Swoole HTTP 服务器。在一台机器上第一次运行时，还会用预构建的零件链接出受管 PHP。日志会显示监听器：
 
 ```text
 [NOTICE] Swoole main server started in base mode.
@@ -174,16 +174,16 @@ Build artifacts written to /path/to/my-app/vendor/.cache.
 
 [构建与元数据](building-and-metadata.md)说明了构建生成的内容以及它可能产生的每一条消息。
 
-## 用托管 PHP 运行脚本
+## 用受管 PHP 运行脚本
 
-`skernel php` 在项目目录中运行项目的托管 PHP，带着项目构建时所用的扩展和 `ini` 设置，所以运行脚本不需要你的机器上有 PHP。第一个不是选项的参数就是脚本，例如 `skernel php bin/import.php users.csv`；PHP 的选项放在 `--` 之后：
+`skernel php` 在项目目录中运行项目的受管 PHP，带着项目构建时所用的扩展和 `ini` 设置，所以运行脚本不需要你的机器上有 PHP。第一个不是选项的参数就是脚本，例如 `skernel php bin/import.php users.csv`；PHP 的选项放在 `--` 之后：
 
 ```bash
 skernel php -- -m
 skernel php -- -r 'echo PHP_VERSION, PHP_EOL;'
 ```
 
-第一条列出托管 PHP 的扩展，第二条打印它的版本。`skernel php` 不会构建，所以需要构建产物的脚本要在 `skernel build` 之后运行。带有引导入口的项目可以用 `skernel php bin/bootstrap.php swoole:start` 在托管 PHP 上启动。
+第一条列出受管 PHP 的扩展，第二条打印它的版本。`skernel php` 不会构建，所以需要构建产物的脚本要在 `skernel build` 之后运行。带有引导入口的项目可以用 `skernel php bin/bootstrap.php swoole:start` 在受管 PHP 上启动。
 
 ## 测试项目
 
@@ -191,7 +191,7 @@ skernel php -- -r 'echo PHP_VERSION, PHP_EOL;'
 skernel test
 ```
 
-`test` 运行项目为它声明的步骤：先 `build`，再 `exec phpunit`，后者在托管 PHP 上运行项目依赖中的 PHPUnit，因此测试具备项目要求的扩展。`--` 之后的参数交给 PHPUnit，例如 `skernel test -- --filter=TestService`。`skernel format:check` 用 PHP-CS-Fixer 检查代码格式，`skernel format` 则修正格式。
+`test` 运行项目为它声明的步骤：先 `build`，再 `exec phpunit`，后者在受管 PHP 上运行项目依赖中的 PHPUnit，因此测试具备项目要求的扩展。`--` 之后的参数交给 PHPUnit，例如 `skernel test -- --filter=TestService`。`skernel format:check` 用 PHP-CS-Fixer 检查代码格式，`skernel format` 则修正格式。
 
 ## 打包应用
 
@@ -199,7 +199,7 @@ skernel test
 skernel package
 ```
 
-`package` 把项目变成一个独立的可执行文件，目标机器上不需要 PHP。它在一个临时副本上工作，因此项目本身不会被改动：它按 `composer.lock` 为副本安装依赖（不含开发依赖），构建该副本，再用托管 PHP 的 micro 运行时把它归档。成功时它会打印：
+`package` 把项目变成一个独立的可执行文件，目标机器上不需要 PHP。它在一个临时副本上工作，因此项目本身不会被改动：它按 `composer.lock` 为副本安装依赖（不含开发依赖），构建该副本，再用受管 PHP 的 micro 运行时把它归档。成功时它会打印：
 
 ```text
 Package written to /path/to/my-app/target/my-app.
@@ -211,7 +211,7 @@ Package written to /path/to/my-app/target/my-app.
 ./target/my-app swoole:start
 ```
 
-打包结果不包含项目目录中的 `.env` 和 `.env.*`，也不包含 `skernel.json` 和 `skernel.json.dist`；打包后的应用从进程环境读取它的环境。根目录 `.gitattributes` 中的 `export-ignore` 和 `composer.json` 中的 `archive.exclude` 不放进 Composer 归档的文件（例如你的测试），打包结果同样不包含，不过 `composer.json` 和 `composer.lock` 总会保留；新项目两项都没有设置，文件如何挑选见 [SKERNEL 的 README](https://github.com/super-kernel-tools/skernel/blob/main/README.zh-CN.md#package)。`package` 的设置决定写出什么：`package.phar` 为 `true` 时写出 PHAR 而不是可执行文件，`package.dev` 为 `true` 时包含开发依赖，`package.output` 指定另一个相对于项目目录的路径，`package.runtime` 用你自己的 micro 运行时代替托管的运行时。例如，下面的配置让 `skernel package` 改为把 PHAR 写到 `dist/my-app.phar`。将它保存为 `skernel.json`，或者把其中的 `package` 加入你已有的 `skernel.json`：
+打包结果不包含项目目录中的 `.env` 和 `.env.*`，也不包含 `skernel.json` 和 `skernel.json.dist`；打包后的应用从进程环境读取它的环境。根目录 `.gitattributes` 中的 `export-ignore` 和 `composer.json` 中的 `archive.exclude` 不放进 Composer 归档的文件（例如你的测试），打包结果同样不包含，不过 `composer.json` 和 `composer.lock` 总会保留；新项目两项都没有设置，文件如何挑选见 [SKERNEL 的 README](https://github.com/super-kernel-tools/skernel/blob/main/README.zh-CN.md#package)。`package` 的设置决定写出什么：`package.phar` 为 `true` 时写出 PHAR 而不是可执行文件，`package.dev` 为 `true` 时包含开发依赖，`package.output` 指定另一个相对于项目目录的路径，`package.runtime` 用你自己的 micro 运行时代替受管的运行时。例如，下面的配置让 `skernel package` 改为把 PHAR 写到 `dist/my-app.phar`。将它保存为 `skernel.json`，或者把其中的 `package` 加入你已有的 `skernel.json`：
 
 ```json
 {
@@ -222,7 +222,7 @@ Package written to /path/to/my-app/target/my-app.
 }
 ```
 
-`skernel clean` 会删除 `target/` 和 `vendor/.cache` 中的构建产物；通过 `package.output` 写到其他位置的包会保留。
+`skernel clean` 会删除 `target/` 和 `vendor/.cache` 中的构建产物；通过 `package.output` 写到其他位置的包会保留，代替这两个目录之一的链接也会保留。
 
 ## 下一步
 

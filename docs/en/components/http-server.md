@@ -18,7 +18,7 @@ The PSR-7 objects and the current-request services belong to `super-kernel/http-
 
 Mark a class with `#[SuperKernel\HttpServer\Attribute\Controller]` and each public action with one or more `#[SuperKernel\HttpServer\Attribute\RequestMapping]`:
 
-- `Controller` takes the route prefix first and the listener name `server`, `http` by default. The name must match a listener's `name` in the server configuration exactly, including case. Each listener has its own route table, so the same method and path may exist on two listeners, and a controller is invisible to the other listeners.
+- `Controller` takes the route prefix first and the listener name `listener`, `http` by default. The name must match a listener's `name` in the server configuration exactly, including case. Each listener has its own route table, so the same method and path may exist on two listeners, and a controller is invisible to the other listeners.
 - `RequestMapping` takes the path and a `SuperKernel\HttpServer\Constants\HttpMethod` case, `HttpMethod::Get` by default; repeat it for more methods. A method string is not accepted. Only public, non-static methods that the controller class declares itself are routed; an inherited or static method with `RequestMapping` is ignored.
 - The full path is the prefix followed by the route path, each starting with `/`; a trailing slash of the prefix is dropped. A route path `''` answers at the prefix itself and a route path `/` at the prefix followed by a slash: with `#[Controller('/user')]`, `''` answers `/user` and `/` answers `/user/`, and both may exist side by side. Without a prefix, both answer `/`.
 - Paths use the FastRoute syntax: `{name}` matches one segment and `{name:\d+}` a regular expression. A conflict in a listener's route table, such as the same method and path twice, stops the server at startup with `Unable to build the HTTP route table.`
@@ -133,7 +133,7 @@ Any other value raises `HTTP results must be a PSR-7 response, JSON-compatible d
 
 Middleware implements `Psr\Http\Server\MiddlewareInterface`:
 
-- `#[SuperKernel\HttpServer\Attribute\Middleware]` without a name applies it to every HTTP listener, and `#[Middleware(name: 'admin')]` to the listener named `admin` only. Both also run for `404` and `405` responses.
+- `#[SuperKernel\HttpServer\Attribute\Middleware]` without a listener name applies it to every HTTP listener, and `#[Middleware(listener: 'admin')]` to the listener named `admin` only. Both also run for `404` and `405` responses.
 - `#[SuperKernel\HttpServer\Attribute\Middlewares([...])]` on a controller lists middleware classes for that controller's routes, whichever listener serves them.
 
 Middleware runs in this order: every global middleware, then the middleware of the listener, then the controller's middleware, each layer in the order the build found it or the list declares it. There is no numeric priority. A middleware continues by calling `$handler->handle($request)`, and can work on the request before and on the response after that call. Returning a response without calling the handler skips the remaining middleware and the controller. An exception from the controller does not unwind through the middleware: it goes to the exception handlers directly, so middleware does not see that response.
@@ -281,7 +281,7 @@ data: 100
 
 An exception handler implements `SuperKernel\HttpServer\Contract\HttpExceptionHandlerInterface` and is marked with `#[SuperKernel\HttpServer\Attribute\HttpExceptionHandler]`, which takes:
 
-- `name`, the listener it serves, `http` by default, matched exactly;
+- `listener`, the name of the listener it serves, `http` by default, matched exactly;
 - `priority`, `0` by default; higher priorities run first, and equal priorities keep the order the build found them in;
 - `exception`, the exception class it handles, `Throwable::class` by default; subclasses match too.
 
@@ -289,7 +289,7 @@ A listener may have several handlers. For an exception, the matching handlers of
 
 When no handler stops the chain, including when there are none, the request ends with a safe response: an `HttpException` keeps its status, message, and headers, and any other exception becomes `500 Internal Server Error` as plain text without details. The exception is reported to the generic exception dispatcher of `super-kernel/exception-dispatcher`, which logs it, unless it is an `HttpException` with a status below `500`: a client error describes the request, not a failure of the server, so it is answered without a log record, as a routing `404` or `405` is. Changes that handlers made to the response are discarded. This boundary catches every exception of a request, so a failing request never ends the worker or affects other requests; it cannot catch a fatal error such as exhausted memory.
 
-Throw `SuperKernel\HttpServer\Exception\HttpException` to answer with a status: `new HttpException(403, 'Forbidden')`, `HttpException::notFound()`, or `HttpException::methodNotAllowed(['GET', 'POST'])`, whose headers carry the methods as a list.
+Throw `SuperKernel\HttpServer\Exception\HttpException` to answer with a status: `new HttpException(403, 'Forbidden')`, `HttpException::notFound()`, or `HttpException::methodNotAllowed(['GET', 'POST'])`, whose headers carry the methods as a list. The last argument, `previous`, keeps the cause, as in `new HttpException(404, 'Order not found', previous: $exception)`.
 
 A handler for domain errors on the `http` listener, saved as `src/ExceptionHandler/DomainExceptionHandler.php`:
 
@@ -378,7 +378,7 @@ foreach (['/greetings/Ada', '/missing'] as $path) {
 In the skeleton with the `GreetingController` above, run it after `skernel build`:
 
 ```bash
-php bin/handle.php
+skernel php bin/handle.php
 ```
 
 It prints the following, with the skeleton handler's warning for the second request in the log:
@@ -387,8 +387,6 @@ It prints the following, with the skeleton handler's warning for the second requ
 200 {"greeting":"Hello, Ada!"}
 404 {"error":"Not Found"}
 ```
-
-`SuperKernel\HttpServer\Provider\MiddlewareProvider` is the middleware of the pipeline; code that assembles a pipeline itself creates it with the container, a `SuperKernel\HttpServer\Response\ResponseConverter`, and the `HttpExceptionDispatcherFactory`.
 
 ### How requests reach the pipeline
 
@@ -411,10 +409,10 @@ Every exception of this package, including `HttpException`, implements `SuperKer
 | Situation | Message |
 | --- | --- |
 | The `request` callback of an HTTP listener is already set or cannot be set | `Unable to claim the HTTP request callback for the configured Swoole service "<name>".` (`RequestCallbackRegistrationException`) |
-| An empty listener name in `Controller` | `HTTP controller server name must be non-empty.` |
-| An empty name in `Middleware` | `HTTP middleware server name must be non-empty when provided.` |
+| An empty listener name in `Controller` | `HTTP controller listener name must be non-empty.` |
+| An empty listener name in `Middleware` | `HTTP middleware listener name must be non-empty when provided.` |
 | An invalid list in `Middlewares` | `Middlewares must be a list of non-empty class names without NUL bytes.` |
-| An empty name in `HttpExceptionHandler` | `HTTP exception-handler service name must be non-empty.` |
+| An empty listener name in `HttpExceptionHandler` | `HTTP exception-handler listener name must be non-empty.` |
 | A controller that cannot be instantiated | `HTTP controller <class> must be instantiable.` |
 | Middleware that does not implement the interface | `HTTP middleware <class> declared by <class> must implement Psr\Http\Server\MiddlewareInterface.` |
 | A handler that does not implement the interface | `HTTP exception handler <class> must implement SuperKernel\HttpServer\Contract\HttpExceptionHandlerInterface; <type> provided.` |
@@ -424,7 +422,7 @@ Every exception of this package, including `HttpException`, implements `SuperKer
 | A route value that cannot be converted | `HttpException` with status `400` and the message `Bad Request` |
 | An action parameter that cannot be filled | `Unable to resolve parameter $<name> of <class>::<method>().` |
 | An action returns an unsupported value | `HTTP results must be a PSR-7 response, JSON-compatible data, a scalar, Stringable, or null; <type> provided.` |
-| A request without the listener attribute | `SuperKernel\HttpServer\Provider\RequestHandlerProvider requires the super-kernel.server.listener request attribute to be an array with a non-empty string name; <type> provided.` |
+| A request without the listener attribute | `<provider> requires the super-kernel.server.listener request attribute to be an array with a non-empty string name; <type> provided.` |
 
 Declaration errors are `SuperKernel\HttpServer\Exception\InvalidHttpDeclarationException`; the Attribute errors are `InvalidArgumentException` raised when the build or the container constructs the Attribute. During a request, every error reaches the listener's exception handlers and, without a stopping handler, ends as the safe `500`, except an `HttpException`, such as the `400` for a route value, which keeps its status.
 
@@ -439,7 +437,7 @@ Declaration errors are `SuperKernel\HttpServer\Exception\InvalidHttpDeclarationE
 
 ## What not to do
 
-**Do not declare another provider for `Psr\Http\Server\RequestHandlerInterface`.** The package's `RequestHandlerProvider` is that identifier's provider; a second one breaks the container's lookups. Add behavior with middleware instead.
+**Do not declare another provider for `Psr\Http\Server\RequestHandlerInterface`.** The package already provides that identifier; a second provider breaks the container's lookups. Add behavior with middleware instead.
 
 **Do not set the `request` callback of an HTTP listener yourself.** If it is set before this package claims it, the server does not start, with `Unable to claim the HTTP request callback for the configured Swoole service "<name>".`; if it is set afterwards, it silently replaces routing, middleware, and exception handling. Give your own protocol a `Raw` listener instead.
 

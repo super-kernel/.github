@@ -44,7 +44,7 @@ foreach ($file->read() as $chunk) {
 Run the script:
 
 ```bash
-php bin/read-file.php
+skernel php bin/read-file.php
 ```
 
 It prints:
@@ -90,7 +90,7 @@ foreach ($entries as $name => $type) {
 Run the script:
 
 ```bash
-php bin/read-directory.php
+skernel php bin/read-directory.php
 ```
 
 It prints:
@@ -125,7 +125,7 @@ foreach ($stream->read() as $chunk) {
 Run the script:
 
 ```bash
-php bin/read-stream.php
+skernel php bin/read-stream.php
 ```
 
 It prints:
@@ -169,7 +169,7 @@ foreach ([1, 2] as $cycle) {
 Run the script:
 
 ```bash
-php bin/read-report.php
+skernel php bin/read-report.php
 ```
 
 It prints:
@@ -204,7 +204,7 @@ foreach ($signature->read() as $chunk) {
 Run the script:
 
 ```bash
-php bin/read-memory.php
+skernel php bin/read-memory.php
 ```
 
 It prints:

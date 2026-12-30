@@ -63,7 +63,6 @@ final class RedisConfigurations implements MultipleConfigInterface
             poolOption: new PoolOption(
                 factory: new RedisConnectionFactory(),
                 capacity: new CoroutineCapacity(8),
-                maxConnections: 8,
                 waitTimeout: 0.25,
                 healthChecks: HealthCheckMode::OnBorrowAndReturn,
                 frequency: new SmartLowFrequency(),
@@ -83,7 +82,6 @@ final class RedisConfigurations implements MultipleConfigInterface
             poolOption: new PoolOption(
                 factory: new RedisConnectionFactory(),
                 capacity: new CoroutineCapacity(4),
-                maxConnections: 4,
             ),
             database: 1,
         );
@@ -154,7 +152,7 @@ run(static function (): void {
 
 ```bash
 skernel build
-php bin/visits.php
+skernel php bin/visits.php
 ```
 
 它会打印 `Visits: 2`。
@@ -219,7 +217,7 @@ run(static function (): void {
 运行 `skernel build` 之后运行它：
 
 ```bash
-php bin/sessions.php
+skernel php bin/sessions.php
 ```
 
 它会打印：
@@ -283,7 +281,7 @@ run(static function (): void {
 运行 `skernel build` 之后运行它：
 
 ```bash
-php bin/proxy.php
+skernel php bin/proxy.php
 ```
 
 它会打印：
@@ -318,11 +316,10 @@ LogicException: The Redis pool is closed.
 | 负数的数据库 | `The Redis database index must be non-negative.` |
 | 没有密码的用户名，或者空用户名 | `A Redis ACL username requires a password and cannot be empty.` |
 | 小于一微秒或非有限值的超时 | `Redis connectTimeout must be finite and at least one microsecond.` 或 `Redis readTimeout must be finite and at least one microsecond.` |
-| 连接池上限小于一 | `The Redis pool must allow at least one connection.` |
 | 无效的连接池等待超时 | `The Redis pool wait timeout must be finite and non-negative.` |
-| 容量与连接池上限不一致 | `The Redis pool capacity must match its connection limit.` |
 | 其他类型的配置条目 | `The Redis configuration item must be a RedisConfig.` |
-| 未知名称 | `No Redis configuration item is registered for this name.`（`ConfigurationNotFoundException`） |
+| 未知名称 | `No Redis configuration item is named "<name>".`（`ConfigurationNotFoundException`） |
+| 没有任何 Redis 配置时不带名称的访问 | `No default Redis configuration item is declared.`（`ConfigurationNotFoundException`） |
 | 多个条目、没有默认条目、不带名称的访问 | `Configuration contract SuperKernel\Redis\Config\RedisConfig has multiple items but no default item is declared.`（`ConfigurationNotFoundException`） |
 | 负数的数据库覆盖 | `The Redis database index must not be negative.`（`InvalidArgumentException`） |
 | 一个 `PoolOption` 用于两个条目 | `A pool option cannot be reused with another Redis configuration.`（`InvalidArgumentException`） |

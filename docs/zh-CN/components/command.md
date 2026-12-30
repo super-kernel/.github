@@ -146,7 +146,7 @@ Symfony 的应用自己提供 `help`、`list`、`completion` 和 `_complete`，�
 
 容器提供带有已注册命令的 `Symfony\Component\Console\CommandLoader\CommandLoaderInterface`。当 `super-kernel/framework` 发布 `SuperKernel\Event\BeforeApplicationStart` 时，本包的一个监听器会在事件中的应用是 `Symfony\Component\Console\Application` 时把该加载器安装进去；其他类型的应用保持不变。安装加载器不会创建任何命令。
 
-加载器与该监听器一起创建，因此无效的声明会在创建监听器的任何地方失败：`skernel build` 在其 `ApplicationBuild` 步骤失败，应用也无法启动。指出问题的 `InvalidArgumentException` 是一个 `SuperKernel\Di\Exception\ResolutionException` 的前一个异常（previous），后者的消息是 `Unable to invoke factory "SuperKernel\Command\Provider\CommandLoaderProvider" for container entry "Symfony\Component\Console\CommandLoader\CommandLoaderInterface".` 由 PHP 自己报告的声明错误（例如参数类型错误）遵循构建时注解收集的规则。
+加载器与该监听器一起创建，因此无效的声明会在创建监听器的任何地方失败：`skernel build` 在其 `ApplicationBuild` 步骤失败，应用也无法启动。指出问题的 `InvalidArgumentException` 是一个 `SuperKernel\Di\Exception\ResolutionException` 的前一个异常（previous），后者的消息是 `Unable to invoke factory "<factory>" for container entry "Symfony\Component\Console\CommandLoader\CommandLoaderInterface".` 由 PHP 自己报告的声明错误（例如参数类型错误）遵循构建时注解收集的规则。
 
 ## 错误
 

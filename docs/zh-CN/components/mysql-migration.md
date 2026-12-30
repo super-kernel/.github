@@ -51,7 +51,6 @@ final class MysqlConfigurations implements MultipleConfigInterface
             poolOption: new PoolOption(
                 factory: new MysqlConnectionFactory(),
                 capacity: new CoroutineCapacity(1),
-                maxConnections: 1,
             ),
             host: '127.0.0.1',
             port: 3306,

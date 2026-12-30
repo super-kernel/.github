@@ -220,7 +220,7 @@ ApplicationContext::getContainer()->get(PaymentService::class)->pay('INV-1001');
 
 ```bash
 skernel build
-php bin/pay.php
+skernel php bin/pay.php
 ```
 
 它会打印 `Receipt sent for invoice INV-1001`。

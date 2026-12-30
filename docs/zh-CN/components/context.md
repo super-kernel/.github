@@ -58,7 +58,7 @@ var_dump(Context::has('request-id'));
 运行脚本：
 
 ```bash
-php bin/context.php
+skernel php bin/context.php
 ```
 
 它会打印：
@@ -104,7 +104,7 @@ run(static function (): void {
 echo 'Process sees ', Context::get('request-id'), PHP_EOL;
 ```
 
-加载了 Swoole 扩展时，`php bin/coroutines.php` 会打印：
+加载了 Swoole 扩展时，`skernel php bin/coroutines.php` 会打印：
 
 ```text
 Coroutine sees req-A
@@ -112,7 +112,7 @@ Coroutine sees req-B
 Process sees process
 ```
 
-`SuperKernel\Context\Context\CoroutineContext`、`ThreadContext` 和 `ProcessContext` 就是这三个作用域，它们有相同的静态方法，以及一个报告该作用域是否可用的 `support()` 方法。请使用会替你做出选择的 `Context`；在作用域不可用的地方直接调用它会抛出 `LogicException`，例如 `The Swoole coroutine context requires an active coroutine.`。
+`Context` 在每次调用时选择作用域：有当前协程时用协程的，否则有当前 Swoole 线程时用线程的，否则用进程的。这三个作用域背后的类是本包内部的；请使用 `Context`。
 
 ### 为诊断标明当前工作
 
@@ -147,7 +147,7 @@ DiagnosticContext::clear();
 $logger->info('Idle.');
 ```
 
-安装了 `super-kernel/logger` 时，`php bin/diagnostics.php` 输出类似下面的行：
+安装了 `super-kernel/logger` 时，`skernel php bin/diagnostics.php` 输出类似下面的行：
 
 ```text
 2026-12-08T10:00:00.000+00:00 [INFO] Import started. job.name=import tenant.id=acme
@@ -202,7 +202,7 @@ var_dump($container->get(Invoice::class) === $container->get(Invoice::class));
 
 ```bash
 skernel build
-php bin/container.php
+skernel php bin/container.php
 ```
 
 它会打印：
@@ -247,7 +247,7 @@ var_dump(ApplicationContext::setContainer($container) === $container);
 echo ApplicationContext::getContainer()->get('app.name'), PHP_EOL;
 ```
 
-`php bin/own-container.php` 会打印：
+`skernel php bin/own-container.php` 会打印：
 
 ```text
 bool(true)
@@ -258,11 +258,8 @@ Billing
 
 | 情形 | 消息 |
 | --- | --- |
-| 没有设置容器且没有安装 `super-kernel/di`（`ContainerNotSetException`） | `The application context has no container.` |
+| 没有设置容器且没有安装 `super-kernel/di`（`ContainerNotSetException`） | `The application context has no container. Call ApplicationContext::setContainer() or install super-kernel/di.` |
 | 创建默认容器失败（`ContainerInitializationException`，失败原因作为前一个异常） | `Unable to initialize the application container through SuperKernel\Di\Provider\ContainerProvider.` |
-| 在协程之外使用 `CoroutineContext`（`LogicException`） | `The Swoole coroutine context requires an active coroutine.` |
-| 在没有 Swoole 时使用 `CoroutineContext`（`LogicException`） | `The Swoole coroutine context requires the Swoole extension.` |
-| 在 Swoole 线程之外使用 `ThreadContext`（`LogicException`） | `The Swoole thread context requires an active Swoole thread.` |
 | 诊断字段名称不是以点分隔的小写单词（`InvalidArgumentException`） | `Diagnostic field name "<name>" must be lowercase words separated by dots, such as "tenant.id".` |
 
 ## 与其他包的关系

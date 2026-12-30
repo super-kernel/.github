@@ -58,7 +58,7 @@ var_dump(Context::has('request-id'));
 Run the script:
 
 ```bash
-php bin/context.php
+skernel php bin/context.php
 ```
 
 It prints:
@@ -104,7 +104,7 @@ run(static function (): void {
 echo 'Process sees ', Context::get('request-id'), PHP_EOL;
 ```
 
-With the Swoole extension loaded, `php bin/coroutines.php` prints:
+With the Swoole extension loaded, `skernel php bin/coroutines.php` prints:
 
 ```text
 Coroutine sees req-A
@@ -112,7 +112,7 @@ Coroutine sees req-B
 Process sees process
 ```
 
-`SuperKernel\Context\Context\CoroutineContext`, `ThreadContext`, and `ProcessContext` are the three scopes, with the same static methods and a `support()` method that reports whether the scope is available. Use `Context`, which chooses for you; calling a scope directly where it is not available raises `LogicException`, such as `The Swoole coroutine context requires an active coroutine.`
+`Context` chooses the scope at each call: the current coroutine's, else the current Swoole thread's, else the process's. The classes behind the three scopes are internal to the package; use `Context`.
 
 ### Name the current work for diagnostics
 
@@ -147,7 +147,7 @@ DiagnosticContext::clear();
 $logger->info('Idle.');
 ```
 
-With `super-kernel/logger` installed, `php bin/diagnostics.php` prints lines such as:
+With `super-kernel/logger` installed, `skernel php bin/diagnostics.php` prints lines such as:
 
 ```text
 2026-12-08T10:00:00.000+00:00 [INFO] Import started. job.name=import tenant.id=acme
@@ -202,7 +202,7 @@ Build the project and run the script:
 
 ```bash
 skernel build
-php bin/container.php
+skernel php bin/container.php
 ```
 
 It prints:
@@ -247,7 +247,7 @@ var_dump(ApplicationContext::setContainer($container) === $container);
 echo ApplicationContext::getContainer()->get('app.name'), PHP_EOL;
 ```
 
-`php bin/own-container.php` prints:
+`skernel php bin/own-container.php` prints:
 
 ```text
 bool(true)
@@ -258,11 +258,8 @@ Billing
 
 | Situation | Message |
 | --- | --- |
-| No container was set and `super-kernel/di` is not installed (`ContainerNotSetException`) | `The application context has no container.` |
+| No container was set and `super-kernel/di` is not installed (`ContainerNotSetException`) | `The application context has no container. Call ApplicationContext::setContainer() or install super-kernel/di.` |
 | Creating the default container failed (`ContainerInitializationException`, cause as previous) | `Unable to initialize the application container through SuperKernel\Di\Provider\ContainerProvider.` |
-| `CoroutineContext` used outside a coroutine (`LogicException`) | `The Swoole coroutine context requires an active coroutine.` |
-| `CoroutineContext` used without Swoole (`LogicException`) | `The Swoole coroutine context requires the Swoole extension.` |
-| `ThreadContext` used outside a Swoole thread (`LogicException`) | `The Swoole thread context requires an active Swoole thread.` |
 | A diagnostic field name that is not lowercase words separated by dots (`InvalidArgumentException`) | `Diagnostic field name "<name>" must be lowercase words separated by dots, such as "tenant.id".` |
 
 ## Relation to other packages

@@ -55,7 +55,7 @@ var_dump($environment->getString('app.name'));
 Run it with a process variable:
 
 ```bash
-APP_DEBUG=yes php bin/environment.php
+APP_DEBUG=yes skernel php bin/environment.php
 ```
 
 It prints:
@@ -99,11 +99,11 @@ try {
 var_dump($environment->has('cache.ttl'), $environment->getInt('cache.ttl'));
 ```
 
-`php bin/invalid.php` prints:
+`skernel php bin/invalid.php` prints:
 
 ```text
 Environment property db.password must be an integer; string provided.
-Property names must use non-empty lowercase dotted or kebab notation.
+Property name "DB_PASSWORD" must use non-empty lowercase dotted or kebab notation, such as "app.workers".
 bool(true)
 NULL
 ```
@@ -156,7 +156,7 @@ var_dump(getenv('MAIL_HOST'));
 var_dump(new DotenvPropertySource(dirname(__DIR__) . '/.env.local')->has('mail.host'));
 ```
 
-`php bin/dotenv.php` prints the following; the last line reads a file that does not exist:
+`skernel php bin/dotenv.php` prints the following; the last line reads a file that does not exist:
 
 ```text
 smtp.example.com:2525
@@ -170,31 +170,32 @@ bool(false)
 
 The application reads the environment in its configuration sources: each typed value with its default, so that a missing property uses the default and an invalid one fails. Components then receive typed configuration, never raw properties.
 
-An environment with a `.env` file, saved as `src/Env/AppEnvironment.php`:
+A project created from `super-kernel/skeleton` already has this provider, `src/Environment/ApplicationEnvironment.php`, which reads the project's `.env` file below the process environment. Keep it as the only one: a second `#[Provider(EnvironmentInterface::class)]` breaks the container, and its first lookup fails with `Provider SuperKernel\Environment\Contract\EnvironmentInterface is declared by both <class> and <class>.` In a project without it, save the same class under that path:
 
 ```php
 <?php
 
 declare(strict_types=1);
 
-namespace Src\Env;
+namespace Src\Environment;
 
 use SuperKernel\Attribute\Provider;
-use SuperKernel\Contract\BasePathInterface;
 use SuperKernel\Environment\Contract\EnvironmentInterface;
 use SuperKernel\Environment\Environment;
 use SuperKernel\Environment\PropertySource\DotenvPropertySource;
 use SuperKernel\Environment\PropertySource\ProcessEnvironmentPropertySource;
 
+use function dirname;
+
 #[Provider(EnvironmentInterface::class)]
-final readonly class AppEnvironment implements EnvironmentInterface
+final readonly class ApplicationEnvironment implements EnvironmentInterface
 {
     private Environment $environment;
 
-    public function __construct(BasePathInterface $basePath)
+    public function __construct()
     {
         $this->environment = new Environment([
-            new DotenvPropertySource($basePath . '/.env'),
+            new DotenvPropertySource(dirname(__DIR__, 2) . '/.env'),
             new ProcessEnvironmentPropertySource(),
         ]);
     }
@@ -309,8 +310,8 @@ Build the project and run the script with and without a process variable:
 
 ```bash
 skernel build
-php bin/mail.php
-MAIL_PORT=465 php bin/mail.php
+skernel php bin/mail.php
+MAIL_PORT=465 skernel php bin/mail.php
 ```
 
 With the `.env` file above, it prints `smtp.example.com:2525`, then `smtp.example.com:465`; without the file, `localhost:25`.
@@ -325,7 +326,7 @@ Every exception of the package implements `SuperKernel\Environment\Exception\Env
 
 | Situation | Message |
 | --- | --- |
-| A name that is not lowercase dotted or kebab notation (`InvalidPropertyNameException`) | `Property names must use non-empty lowercase dotted or kebab notation.` |
+| A name that is not lowercase dotted or kebab notation (`InvalidPropertyNameException`) | `Property name "<name>" must use non-empty lowercase dotted or kebab notation, such as "app.workers".` |
 | A value that is not an integer (`InvalidEnvironmentValueException`) | `Environment property <name> must be an integer; <type> provided.` |
 | A value that is not a finite number (`InvalidEnvironmentValueException`) | `Environment property <name> must be a finite number; <type> provided.` |
 | A value that is not a recognized boolean (`InvalidEnvironmentValueException`) | `Environment property <name> must be a boolean; <type> provided.` |
@@ -346,7 +347,7 @@ Every exception of the package implements `SuperKernel\Environment\Exception\Env
 
 ## What not to do
 
-**Do not use environment-variable names.** `getInt('MAIL_PORT')` raises `Property names must use non-empty lowercase dotted or kebab notation.` Use the property name, `mail.port`, which the process and `.env` sources map to `MAIL_PORT`.
+**Do not use environment-variable names.** `getInt('MAIL_PORT')` raises `Property name "MAIL_PORT" must use non-empty lowercase dotted or kebab notation, such as "app.workers".` Use the property name, `mail.port`, which the process and `.env` sources map to `MAIL_PORT`.
 
 **Do not catch conversion errors to apply a default.** An explicit value of the wrong kind is a mistake in the deployment, reported as `Environment property <name> must be an integer; string provided.` Apply a default only to `null`, with `?? $default`, and let invalid values fail.
 

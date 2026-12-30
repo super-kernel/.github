@@ -115,7 +115,7 @@ var_dump($container->get(Clock::class) === $container->get(SystemClock::class));
 
 ```bash
 skernel build
-APP_TIMEZONE=Asia/Shanghai php bin/clock.php
+APP_TIMEZONE=Asia/Shanghai skernel php bin/clock.php
 ```
 
 它会打印：
@@ -187,7 +187,7 @@ require dirname(__DIR__) . '/vendor/autoload.php';
 echo new ContainerProvider()()->get(Report::class)->generatedAt(), PHP_EOL;
 ```
 
-运行 `skernel build` 之后，`php bin/report.php` 会打印 UTC 当前时间，例如 `2026-11-10T10:30:00+00:00`。
+运行 `skernel build` 之后，`skernel php bin/report.php` 会打印 UTC 当前时间，例如 `2026-11-10T10:30:00+00:00`。
 
 ### 自定义属性注解
 
@@ -286,7 +286,7 @@ require dirname(__DIR__) . '/vendor/autoload.php';
 echo new ContainerProvider()()->get(MailSettings::class)->host, PHP_EOL;
 ```
 
-运行 `skernel build` 之后，`php bin/mail.php` 会打印 `localhost`，而 `MAIL_HOST=smtp.example.com php bin/mail.php` 会打印 `smtp.example.com`。
+运行 `skernel build` 之后，`skernel php bin/mail.php` 会打印 `localhost`，而 `MAIL_HOST=smtp.example.com skernel php bin/mail.php` 会打印 `smtp.example.com`。
 
 ### 定义器与解析器
 
@@ -409,7 +409,7 @@ var_dump($container->has('env.APP_ENV'));
 var_dump($container->get('env.APP_ENV'));
 ```
 
-运行 `skernel build` 之后，`APP_ENV=production php bin/env.php` 会打印：
+运行 `skernel build` 之后，`APP_ENV=production skernel php bin/env.php` 会打印：
 
 ```text
 bool(true)
@@ -491,7 +491,7 @@ echo $container->get('app.name'), PHP_EOL;
 var_dump($container->get(Clock::class) === $root->get(Clock::class));
 ```
 
-运行 `skernel build` 之后，`php bin/entries.php` 会打印以下内容；最后一行表明两个容器不共享任何东西：
+运行 `skernel build` 之后，`skernel php bin/entries.php` 会打印以下内容；最后一行表明两个容器不共享任何东西：
 
 ```text
 Hi, SuperKernel.
@@ -554,7 +554,7 @@ var_dump($first === $second);
 var_dump($first->clock === $container->get(Clock::class));
 ```
 
-运行 `skernel build` 之后，`php bin/invoice.php` 会打印：
+运行 `skernel build` 之后，`skernel php bin/invoice.php` 会打印：
 
 ```text
 bool(false)
@@ -574,6 +574,7 @@ bool(true)
 | 参数类型中没有任何类或接口存在条目，且没有默认值 | `Unable to resolve method parameter <class>::<method>($<parameter>) of type <type>.`；若容器对其中某个类型的 `get()` 以“未找到”以外的方式失败，例如该类加载失败，该失败就是前一个异常 |
 | 参数类型中有多个类或接口存在条目 | `Method parameter <class>::<method>($<parameter>) is ambiguous: <id>, <id> are available.` |
 | 引用传递的参数 | `Method parameter <class>::<method>($<parameter>) cannot be resolved because references are unsupported.` |
+| 一个条目经由一条依赖链需要它自身 | `Circular dependency: <id> -> <id> -> <id>.` |
 | 构造函数抛出异常 | `Unable to construct container entry "<class>".` |
 | 工厂抛出异常 | `Unable to invoke factory "<factory>" for container entry "<id>".` |
 | 类或接口标识符解析为其他类型 | `Container entry "<id>" resolved to <type> instead of an instance of <id>.` |
@@ -596,13 +597,13 @@ bool(true)
 
 **不要用过期的构建启动应用。** 容器只能看到上一次 `skernel build` 收集到的内容。`composer.lock` 的变化会被检测到并抛出 `BuildRequiredException`，但新增或修改带注解的类不会被检测到：容器会悄悄地继续使用旧的映射。每次这样的修改之后都请运行 `skernel build`，或者用 `skernel run` 启动。
 
-**不要为同一个标识符声明两个提供者。** 同一个标识符上的两个 `#[Provider]` 或两个 `#[FactoryProvider]`，会使内置定义器在容器第一次需要它时失败；从那以后，所有尚未创建的条目的查找都会抛出 `ResolutionException`，`has()` 也会报告 `false`，与之无关的标识符同样如此。`skernel build` 不会报告这个问题。每个标识符只保留一个提供者；要替换实现，请修改这一个声明，或者在测试中向 `new Container()` 传入一个条目。
+**不要为同一个标识符声明两个提供者。** 同一个标识符上的两个 `#[Provider]` 或两个 `#[FactoryProvider]`，会使内置定义器在容器第一次查找任何标识符时失败，并指出两个类，例如最内层的前一个异常（previous）为 `Provider <id> is declared by both <class> and <class>.`；从那以后，所有尚未创建的条目的查找都会抛出 `ResolutionException`，`has()` 也会报告 `false`，与之无关的标识符同样如此。`skernel build` 会因此失败，并首先报告最内层的消息，它指出两个声明，例如 `Provider <id> is declared by both <class> and <class>.`；`super-kernel/config` 的两个 `#[Provision]` 也是如此。每个标识符只保留一个提供者；要替换实现，请修改这一个声明，或者在测试中向 `new Container()` 传入一个条目。
 
 **不要把接口或抽象类映射到自身。** 在无法实例化的类上使用 `#[Provider(Self::class)]` 会被拒绝，消息为 `Self-provided class <class> must be instantiable.` 请改为注解具体类：`#[Provider(TheInterface::class)]`。
 
 **不要在构造函数足够时使用 `FactoryProvider`。** 只调用 `new` 的工厂会对容器和读者隐藏类的依赖。请使用 `#[Provider]`，让容器注入构造函数；把 `FactoryProvider` 留给需要用代码完成的构造。工厂必须自己声明 `__invoke()`；从父类继承的 `__invoke()` 会被拒绝。
 
-**不要构造循环依赖。** 容器不检测循环：一个类直接或通过其他类经由构造函数依赖自身时，会一直递归，直到 PHP 以致命错误（例如内存耗尽）结束进程，任何 `catch` 都无法处理。请把两个类都需要的部分移到第三个类中。
+**不要构造循环依赖。** 一个类直接或通过其他类经由构造函数依赖自身时，会抛出带有依赖链的 `ResolutionException`，例如 `Circular dependency: Src\A -> Src\B -> Src\A.`，该条目不会被创建。依赖链按 Swoole 协程和 Fiber 分别记录，因此两个协程同时创建同一个条目不算循环。请把两个类都需要的部分移到第三个类中。
 
 **不要在构造函数中使用注入的属性。** 属性在构造函数返回之后才赋值，因此在构造函数中读取它会抛出 `Typed property <class>::$<property> must not be accessed before initialization`，并被包装在 `Unable to construct container entry "<class>".` 中。请改为通过构造函数参数接收该依赖。
 

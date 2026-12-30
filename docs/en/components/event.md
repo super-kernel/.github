@@ -220,7 +220,7 @@ Build the project and run the script:
 
 ```bash
 skernel build
-php bin/pay.php
+skernel php bin/pay.php
 ```
 
 It prints `Receipt sent for invoice INV-1001`.

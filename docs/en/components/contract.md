@@ -108,7 +108,7 @@ Build the project and run the script:
 
 ```bash
 skernel build
-php bin/report.php
+skernel php bin/report.php
 ```
 
 It prints `Invoice has 2 public methods`.

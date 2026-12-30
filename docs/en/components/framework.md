@@ -59,11 +59,10 @@ final class VersionTest extends TestCase
 }
 ```
 
-Build the project and run the test:
+Run the test; `skernel test` builds the project first and runs PHPUnit on the managed PHP:
 
 ```bash
-skernel build
-vendor/bin/phpunit tests/VersionTest.php
+skernel test -- tests/VersionTest.php
 ```
 
 It ends with:
@@ -109,7 +108,7 @@ An application that provides its own `ApplicationInterface` is responsible for t
 
 ### Handle command failures
 
-`Application` sends every throwable that reaches Symfony's error rendering to `SuperKernel\Contract\ExceptionDispatcherInterface`, PHP errors included. The run still ends with a non-zero status. The exception is Symfony Console's own exceptions, which implement `Symfony\Component\Console\Exception\ExceptionInterface`, such as an unknown command, a missing argument, or an unknown option: Symfony renders those on the error output with the message, the running command's synopsis when a command is running, and the exception class and trace at verbose level. Exception handlers never receive them.
+`Application` sends every throwable that reaches Symfony's error rendering to `SuperKernel\Contract\ExceptionDispatcherInterface`, PHP errors included. The run still ends with a non-zero status. Symfony Console's own exceptions, which implement `Symfony\Component\Console\Exception\ExceptionInterface`, such as an unknown command, a missing argument, or an unknown option, are the exception: Symfony renders them on the error output with the message, the running command's synopsis when a command is running, and the exception class and trace at verbose level. Exception handlers never receive them.
 
 A command that fails, saved as `src/Command/ImportCommand.php`:
 
@@ -203,7 +202,7 @@ throw new RuntimeException('The invoice archive is locked.');
 Run the script and print its status:
 
 ```bash
-php bin/late-failure.php; echo "status $?"
+skernel php bin/late-failure.php; echo "status $?"
 ```
 
 It prints:
@@ -215,7 +214,7 @@ status 1
 
 ### Listen to Symfony Console events
 
-The container provides `Symfony\Contracts\EventDispatcher\EventDispatcherInterface` through `SuperKernel\Framework\EventDispatcher\SymfonyEventDispatcher`, which passes every event object unchanged to `Psr\EventDispatcher\EventDispatcherInterface` and returns its result. The application uses it, so Symfony Console events, such as `ConsoleCommandEvent`, `ConsoleErrorEvent`, and `ConsoleTerminateEvent`, reach `#[Listener]` classes.
+The container provides `Symfony\Contracts\EventDispatcher\EventDispatcherInterface` with an adapter that passes every event object unchanged to `Psr\EventDispatcher\EventDispatcherInterface` and returns its result. The application uses it, so Symfony Console events, such as `ConsoleCommandEvent`, `ConsoleErrorEvent`, and `ConsoleTerminateEvent`, reach `#[Listener]` classes.
 
 Symfony's optional string event name is ignored: listeners are selected by the event object's class or interface, and subscriptions by event name are not supported.
 

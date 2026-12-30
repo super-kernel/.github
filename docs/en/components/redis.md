@@ -63,7 +63,6 @@ final class RedisConfigurations implements MultipleConfigInterface
             poolOption: new PoolOption(
                 factory: new RedisConnectionFactory(),
                 capacity: new CoroutineCapacity(8),
-                maxConnections: 8,
                 waitTimeout: 0.25,
                 healthChecks: HealthCheckMode::OnBorrowAndReturn,
                 frequency: new SmartLowFrequency(),
@@ -83,7 +82,6 @@ final class RedisConfigurations implements MultipleConfigInterface
             poolOption: new PoolOption(
                 factory: new RedisConnectionFactory(),
                 capacity: new CoroutineCapacity(4),
-                maxConnections: 4,
             ),
             database: 1,
         );
@@ -154,7 +152,7 @@ Build the project and run the script on an empty database:
 
 ```bash
 skernel build
-php bin/visits.php
+skernel php bin/visits.php
 ```
 
 It prints `Visits: 2`.
@@ -219,7 +217,7 @@ run(static function (): void {
 Run it after `skernel build`:
 
 ```bash
-php bin/sessions.php
+skernel php bin/sessions.php
 ```
 
 It prints:
@@ -283,7 +281,7 @@ run(static function (): void {
 Run it after `skernel build`:
 
 ```bash
-php bin/proxy.php
+skernel php bin/proxy.php
 ```
 
 It prints:
@@ -318,11 +316,10 @@ Closing a connection when its coroutine ends happens in a deferred callback, whi
 | A negative database | `The Redis database index must be non-negative.` |
 | A user name without a password, or an empty one | `A Redis ACL username requires a password and cannot be empty.` |
 | A timeout below one microsecond or not finite | `Redis connectTimeout must be finite and at least one microsecond.` or `Redis readTimeout must be finite and at least one microsecond.` |
-| A pool limit below one | `The Redis pool must allow at least one connection.` |
 | An invalid pool wait timeout | `The Redis pool wait timeout must be finite and non-negative.` |
-| A capacity that differs from the pool limit | `The Redis pool capacity must match its connection limit.` |
 | A configuration item of another type | `The Redis configuration item must be a RedisConfig.` |
-| An unknown name | `No Redis configuration item is registered for this name.` (`ConfigurationNotFoundException`) |
+| An unknown name | `No Redis configuration item is named "<name>".` (`ConfigurationNotFoundException`) |
+| Unnamed access without any Redis configuration | `No default Redis configuration item is declared.` (`ConfigurationNotFoundException`) |
 | Several items, no default, unnamed access | `Configuration contract SuperKernel\Redis\Config\RedisConfig has multiple items but no default item is declared.` (`ConfigurationNotFoundException`) |
 | A negative database override | `The Redis database index must not be negative.` (`InvalidArgumentException`) |
 | One `PoolOption` in two items | `A pool option cannot be reused with another Redis configuration.` (`InvalidArgumentException`) |

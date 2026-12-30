@@ -91,7 +91,7 @@ Build the project and run the script:
 
 ```bash
 skernel build
-php bin/report.php
+skernel php bin/report.php
 ```
 
 It prints:
@@ -269,7 +269,7 @@ foreach ([Job::class, Mirror::class] as $class) {
 echo make(Mirror::class, ['target' => new BackupStore()])->target->name(), PHP_EOL;
 ```
 
-After `skernel build`, `php bin/errors.php` prints:
+After `skernel build`, `skernel php bin/errors.php` prints:
 
 ```text
 Unable to resolve constructor parameter Src\Storage\Job::__construct($store) of type Src\Storage\Store.
@@ -307,7 +307,7 @@ echo $first->label, ' and ', $second->label, ' use ', $first->store->name(), PHP
 var_dump($first->store === $second->store);
 ```
 
-`php bin/third-party.php` prints:
+`skernel php bin/third-party.php` prints:
 
 ```text
 first and second use memory
@@ -337,7 +337,7 @@ require dirname(__DIR__) . '/src/Report/Report.php';
 echo make(Report::class, [new Formatter(), 'csv'])->render('Sales'), PHP_EOL;
 ```
 
-`php bin/native.php` prints `CSV: Sales`.
+`skernel php bin/native.php` prints `CSV: Sales`.
 
 ## Errors
 
@@ -353,7 +353,7 @@ echo make(Report::class, [new Formatter(), 'csv'])->render('Sales'), PHP_EOL;
 
 - [`super-kernel/context`](context.md) supplies the container; `make()` uses it only when the package is installed.
 - [`super-kernel/di`](di.md) applies the same argument rules to the constructors it calls; its own way to create an object it does not keep is described in [Resolve an object the caller owns](di.md#resolve-an-object-the-caller-owns). Where `super-kernel/di` raises `ResolutionException`, `make()` raises `InvalidArgumentException`.
-- Other packages, such as [`super-kernel/config`](config.md) and [`super-kernel/http-server`](http-server.md), use `make()` to create objects that take arguments of their own besides injected dependencies.
+- No other SuperKernel package uses `make()`: packages such as [`super-kernel/config`](config.md) and [`super-kernel/http-server`](http-server.md) receive the PSR container they need through their constructors, so `make()` is for application code.
 
 ## What not to do
 

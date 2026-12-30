@@ -108,7 +108,7 @@ echo ApplicationContext::getContainer()->get(ClassReport::class)->describe(Invoi
 
 ```bash
 skernel build
-php bin/report.php
+skernel php bin/report.php
 ```
 
 它会打印 `Invoice has 2 public methods`。

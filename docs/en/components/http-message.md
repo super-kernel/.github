@@ -16,7 +16,7 @@ The package has no server dependency. Turning a native server request into a `Se
 
 ### Create messages
 
-`Request`, `ServerRequest`, and `Response` take their data as constructor arguments: a request takes the method, the URI as a string or a `UriInterface`, headers, a body, and the protocol version; a server request adds server, cookie, query, uploaded-file, parsed-body, and attribute data; a response takes the status code, headers, a body, the protocol version, and a reason phrase. A body is a `StreamInterface`, a string, or `null` for an empty body.
+`Request`, `ServerRequest`, and `Response` take their data as constructor arguments: a request takes the method, the URI as a string or a `UriInterface`, headers, a body, and the protocol version; a server request takes the same arguments in the same order and then server, cookie, query, uploaded-file, parsed-body, and attribute data; a response takes the status code, headers, a body, the protocol version, and a reason phrase. A body is a `StreamInterface`, a string, or `null` for an empty body.
 
 The rules the objects keep:
 
@@ -87,7 +87,7 @@ echo $readOnly, PHP_EOL;
 Run the script:
 
 ```bash
-php bin/streams.php
+skernel php bin/streams.php
 ```
 
 It prints:
@@ -145,7 +145,7 @@ unlink($target);
 Run the script:
 
 ```bash
-php bin/upload.php
+skernel php bin/upload.php
 ```
 
 It prints:
@@ -226,7 +226,7 @@ Build the project and run the script:
 
 ```bash
 skernel build
-php bin/scope.php
+skernel php bin/scope.php
 ```
 
 It prints:

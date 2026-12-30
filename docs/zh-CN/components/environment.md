@@ -55,7 +55,7 @@ var_dump($environment->getString('app.name'));
 带一个进程变量运行它：
 
 ```bash
-APP_DEBUG=yes php bin/environment.php
+APP_DEBUG=yes skernel php bin/environment.php
 ```
 
 它会打印：
@@ -99,11 +99,11 @@ try {
 var_dump($environment->has('cache.ttl'), $environment->getInt('cache.ttl'));
 ```
 
-`php bin/invalid.php` 会打印：
+`skernel php bin/invalid.php` 会打印：
 
 ```text
 Environment property db.password must be an integer; string provided.
-Property names must use non-empty lowercase dotted or kebab notation.
+Property name "DB_PASSWORD" must use non-empty lowercase dotted or kebab notation, such as "app.workers".
 bool(true)
 NULL
 ```
@@ -156,7 +156,7 @@ var_dump(getenv('MAIL_HOST'));
 var_dump(new DotenvPropertySource(dirname(__DIR__) . '/.env.local')->has('mail.host'));
 ```
 
-`php bin/dotenv.php` 会打印以下内容；最后一行读取的是一个不存在的文件：
+`skernel php bin/dotenv.php` 会打印以下内容；最后一行读取的是一个不存在的文件：
 
 ```text
 smtp.example.com:2525
@@ -170,31 +170,32 @@ bool(false)
 
 应用在它的配置来源中读取环境：每个类型化的值都配上默认值，使缺失的属性使用默认值，而无效的属性导致失败。随后各个组件接收类型化的配置，而从不接收原始属性。
 
-带有 `.env` 文件的环境，保存为 `src/Env/AppEnvironment.php`：
+用 `super-kernel/skeleton` 创建的项目已经带有这个提供者，即 `src/Environment/ApplicationEnvironment.php`，它把项目的 `.env` 文件放在进程环境之下读取。请只保留这一个：再声明一个 `#[Provider(EnvironmentInterface::class)]` 会破坏容器，它的第一次查找会以 `Provider SuperKernel\Environment\Contract\EnvironmentInterface is declared by both <class> and <class>.` 失败。没有这个提供者的项目，把同一个类保存在该路径下：
 
 ```php
 <?php
 
 declare(strict_types=1);
 
-namespace Src\Env;
+namespace Src\Environment;
 
 use SuperKernel\Attribute\Provider;
-use SuperKernel\Contract\BasePathInterface;
 use SuperKernel\Environment\Contract\EnvironmentInterface;
 use SuperKernel\Environment\Environment;
 use SuperKernel\Environment\PropertySource\DotenvPropertySource;
 use SuperKernel\Environment\PropertySource\ProcessEnvironmentPropertySource;
 
+use function dirname;
+
 #[Provider(EnvironmentInterface::class)]
-final readonly class AppEnvironment implements EnvironmentInterface
+final readonly class ApplicationEnvironment implements EnvironmentInterface
 {
     private Environment $environment;
 
-    public function __construct(BasePathInterface $basePath)
+    public function __construct()
     {
         $this->environment = new Environment([
-            new DotenvPropertySource($basePath . '/.env'),
+            new DotenvPropertySource(dirname(__DIR__, 2) . '/.env'),
             new ProcessEnvironmentPropertySource(),
         ]);
     }
@@ -309,8 +310,8 @@ echo $mail->host(), ':', $mail->port(), PHP_EOL;
 
 ```bash
 skernel build
-php bin/mail.php
-MAIL_PORT=465 php bin/mail.php
+skernel php bin/mail.php
+MAIL_PORT=465 skernel php bin/mail.php
 ```
 
 有上面的 `.env` 文件时，它先打印 `smtp.example.com:2525`，再打印 `smtp.example.com:465`；没有该文件时，打印 `localhost:25`。
@@ -325,7 +326,7 @@ MAIL_PORT=465 php bin/mail.php
 
 | 情形 | 消息 |
 | --- | --- |
-| 名称不是小写的点或连字符形式（`InvalidPropertyNameException`） | `Property names must use non-empty lowercase dotted or kebab notation.` |
+| 名称不是小写的点或连字符形式（`InvalidPropertyNameException`） | `Property name "<name>" must use non-empty lowercase dotted or kebab notation, such as "app.workers".` |
 | 值不是整数（`InvalidEnvironmentValueException`） | `Environment property <name> must be an integer; <type> provided.` |
 | 值不是有限的数字（`InvalidEnvironmentValueException`） | `Environment property <name> must be a finite number; <type> provided.` |
 | 值不是可识别的布尔值（`InvalidEnvironmentValueException`） | `Environment property <name> must be a boolean; <type> provided.` |
@@ -346,7 +347,7 @@ MAIL_PORT=465 php bin/mail.php
 
 ## 不要这样做
 
-**不要使用环境变量名。** `getInt('MAIL_PORT')` 会抛出 `Property names must use non-empty lowercase dotted or kebab notation.`。请使用属性名 `mail.port`，进程和 `.env` 来源会把它映射为 `MAIL_PORT`。
+**不要使用环境变量名。** `getInt('MAIL_PORT')` 会抛出 `Property name "MAIL_PORT" must use non-empty lowercase dotted or kebab notation, such as "app.workers".`。请使用属性名 `mail.port`，进程和 `.env` 来源会把它映射为 `MAIL_PORT`。
 
 **不要捕获转换错误来套用默认值。** 类型不对的显式值是部署中的错误，会被报告为 `Environment property <name> must be an integer; string provided.`。只对 `null` 用 `?? $default` 套用默认值，让无效的值失败。
 

@@ -104,7 +104,7 @@ Build the project and run the script:
 
 ```bash
 skernel build
-APP_TIMEZONE=Asia/Shanghai php bin/clock.php
+APP_TIMEZONE=Asia/Shanghai skernel php bin/clock.php
 ```
 
 It prints the following; the last line shows that each identifier has its own product:
@@ -157,7 +157,7 @@ require dirname(__DIR__) . '/vendor/autoload.php';
 echo ApplicationContext::getContainer()->get(Schedule::class)->clock->zone(), PHP_EOL;
 ```
 
-After `skernel build`, `php bin/schedule.php` prints `UTC`.
+After `skernel build`, `skernel php bin/schedule.php` prints `UTC`.
 
 The injection order and the lazy proxies are described on the DI page: [Property injection](di.md#property-injection).
 
@@ -258,7 +258,7 @@ require dirname(__DIR__) . '/vendor/autoload.php';
 echo ApplicationContext::getContainer()->get('mail.dsn'), PHP_EOL;
 ```
 
-After `skernel build`, `php bin/mail.php` prints `smtp://smtp.example.com`.
+After `skernel build`, `skernel php bin/mail.php` prints `smtp://smtp.example.com`.
 
 Sources, items, defaults, and provisions are described on the Config page: [SuperKernel Config](config.md).
 
@@ -363,7 +363,7 @@ ApplicationContext::getContainer()
     ->dispatch(new UserRegistered('ada@example.com'));
 ```
 
-After `skernel build`, `php bin/signup.php` prints:
+After `skernel build`, `skernel php bin/signup.php` prints:
 
 ```text
 Audit: ada@example.com registered

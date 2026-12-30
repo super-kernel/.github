@@ -72,7 +72,7 @@ var_dump(isset($loader->getClassMap()[Invoice::class]));
 
 ```bash
 skernel build
-php bin/loader.php
+skernel php bin/loader.php
 ```
 
 它会打印：
@@ -151,7 +151,7 @@ var_dump($loader->removeInterceptor($interceptorId));
 var_dump($loader->removeInterceptor($interceptorId));
 ```
 
-运行 `skernel build` 之后，`php bin/intercept.php` 会打印：
+运行 `skernel build` 之后，`skernel php bin/intercept.php` 会打印：
 
 ```text
 Loading Src\Billing\Receipt myself
@@ -193,10 +193,10 @@ try {
 var_dump($loader->isRegistered());
 ```
 
-运行 `skernel build` 之后，`php bin/unregister.php` 会打印项目中第一个待加载的类：
+运行 `skernel build` 之后，`skernel php bin/unregister.php` 会指出项目中第一个待加载的类，并给出其余待加载类的数量；在用 skeleton 创建的项目中，类映射以 `Src\Aspect\TestAspect` 开头，而这个脚本不会加载它：
 
 ```text
-Class "Src\Billing\Invoice" has not been loaded.
+Cannot unregister the class loader: mapped symbol "Src\Aspect\TestAspect" and <n> others are not loaded yet; load them first or keep the loader registered.
 bool(true)
 bool(true)
 ```
@@ -229,7 +229,7 @@ var_dump($loader->getClassMap());
 $loader->unregister();
 ```
 
-`php bin/standalone.php` 会打印：
+`skernel php bin/standalone.php` 会打印：
 
 ```text
 bool(false)
@@ -246,7 +246,7 @@ array(0) {
 | --- | --- |
 | 映射中的类名不是不含空字节的非空字符串（`InvalidClassMapException`） | `Classmap keys must be non-empty strings without null bytes; received <type>.` |
 | 映射中的路径为空或包含空字节（`InvalidClassMapException`） | `The classmap path for "<class>" must be a non-empty string without null bytes.` |
-| 仍有待加载的已映射类时调用 `unregister()`（`UnloadedClassMapException`） | `Class "<class>" has not been loaded.` |
+| 仍有待加载的已映射类时调用 `unregister()`（`UnloadedClassMapException`） | `Cannot unregister the class loader: mapped symbol "<class>" is not loaded yet; load it first or keep the loader registered.`, or with several pending, `Cannot unregister the class loader: mapped symbol "<class>" and <n> others are not loaded yet; load them first or keep the loader registered.` |
 | PHP 拒绝移除该加载器（`ClassLoaderRegistrationException`） | `Unable to unregister the class loader from SPL.` |
 
 ## 与其他包的关系
@@ -261,6 +261,6 @@ array(0) {
 
 **不要期望其他加载器会加载类映射遗漏的类。** 接管之后不再注册其他任何自动加载器：上一次 `skernel build` 之后新增的类，或者文件已被删除的类，都会找不到。修改类之后请运行 `skernel build`，或者用 `skernel run` 启动。
 
-**不要在仍有待加载的类时移除加载器。** `unregister()` 会以 `Class "<class>" has not been loaded.` 拒绝，并保留加载器。请先加载进程将要用到的所有类，或者保持加载器处于注册状态。
+**不要在仍有待加载的类时移除加载器。** `unregister()` 会以 `Cannot unregister the class loader: mapped symbol "<class>" is not loaded yet; load it first or keep the loader registered.` 拒绝，并保留加载器。请先加载进程将要用到的所有类，或者保持加载器处于注册状态。
 
 **不要在多个工作进程之间共享同一个加载器。** 请在长时间运行的运行时的每个工作进程中解析 `AutoLoaderInterface`，使每个进程拥有自己的加载器和待加载类映射。

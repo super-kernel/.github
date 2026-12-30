@@ -173,14 +173,14 @@ echo fread($client, 1024), PHP_EOL;
 
 ```bash
 skernel run swoole:start
-php bin/echo-client.php
+skernel php bin/echo-client.php
 ```
 
 客户端会打印 `echo: hello`。
 
 ### 响应服务器回调
 
-Server 注册原生服务器的全部 14 个主回调，并通过 `Psr\EventDispatcher\EventDispatcherInterface` 把每一个作为事件发布。这些事件位于 `SuperKernel\Server\Event\Callbacks`，以公开属性携带 Swoole 的参数：
+Server 注册原生服务器的全部 14 个主回调，并通过 `Psr\EventDispatcher\EventDispatcherInterface` 把每一个作为事件发布。这些事件位于 `SuperKernel\Server\Event\Callbacks`，实现 `SuperKernel\Contract\EventInterface`，并以公开属性携带 Swoole 的参数：
 
 | 事件 | Swoole 回调 | 属性 |
 | --- | --- | --- |
@@ -216,8 +216,8 @@ README 的快速开始监听了 `OnStart`。服务器真正启动时，Server �
 
 用户进程是 Swoole 服务器通过 `Swoole\Server::addProcess()` 在它自己的工作进程旁边启动、并在其结束时重新启动的工作进程。用 `#[SuperKernel\Server\Attribute\UserProcess]` 标记一个类，并实现 `SuperKernel\Server\Contract\UserProcessInterface`：
 
-- 该注解接收 `name`（默认为类名）、`workNums`（默认为 `1`，范围为 `0` 到 `1024`）和 `enableCoroutine`（默认为 `false`）。有多个工作进程时，名称为 `name:0`、`name:1`，依此类推。
-- 该接口声明四个可读属性：`enabled`，为 `false` 时排除该类；`redirectStdinStdout`；`pipeType`，取值为 `Swoole\Process::PIPE_TYPE_NONE`、`PIPE_TYPE_STREAM` 或 `PIPE_TYPE_DGRAM` 之一；`enableCoroutine`，注解的 `enableCoroutine` 会覆盖它，但不会修改对象。
+- 该注解接收 `name`（默认为类名）、`workerNum`（默认为 `1`，范围为 `0` 到 `1024`）和 `enableCoroutine`（默认为 `null`，即沿用该类自己的 `enableCoroutine`）。有多个工作进程时，名称为 `name:0`、`name:1`，依此类推。
+- 该接口声明四个可读属性：`enabled`，为 `false` 时排除该类；`redirectStdinStdout`；`pipeType`，取值为 `Swoole\Process::PIPE_TYPE_NONE`、`PIPE_TYPE_STREAM` 或 `PIPE_TYPE_DGRAM` 之一；`enableCoroutine`，注解设置了 `enableCoroutine` 时会覆盖它，但不会修改对象。
 - `execute(Swoole\Process $process, Swoole\Server $server)` 在工作进程中运行。从中返回会结束该工作进程，Swoole 服务器可能会再次启动它。
 
 该类在工作进程存在之前、在服务器的父进程中创建。请让它的构造函数和属性不涉及连接和其他资源，并在 `execute()` 中打开它们。
@@ -259,7 +259,7 @@ final class Heartbeat implements UserProcessInterface
 
 `skernel run swoole:start` 每秒打印一行 `Heartbeat from worker …`，直到服务器停止。
 
-容器提供的 `SuperKernel\Server\Contract\UserProcessManagerInterface` 已经按构建发现它们的顺序注册了每个 `#[UserProcess]` 类。`workNums` 为 `0` 的类不会被创建；被禁用的类会被创建一次，但不会添加工作进程。在服务器启动之前运行的代码（例如 `AfterMainServerCreated` 监听器）可以注册更多：
+容器提供的 `SuperKernel\Server\Contract\UserProcessManagerInterface` 已经按构建发现它们的顺序注册了每个 `#[UserProcess]` 类。`workerNum` 为 `0` 的类不会被创建；被禁用的类会被创建一次，但不会添加工作进程。在服务器启动之前运行的代码（例如 `AfterMainServerCreated` 监听器）可以注册更多：
 
 - `add($process, $enableCoroutine = null, $name = null)` 注册一个工作进程；`addBatch($workerNum, $process, $enableCoroutine = null, $name = null)` 一次注册 `0` 到 `1024` 个工作进程，只要其中任何一个被拒绝，就一个也不注册。二者都返回管理器。
 - `$process` 是一个 `UserProcessInterface` 或 `callable(Swoole\Process, Swoole\Server): void`。可调用对象在不启用协程、不重定向、使用数据报管道的情况下运行；要选择其他选项，请用 `SuperKernel\Server\Definition\UserProcessDefinition` 包装它。为 `null` 的 `$enableCoroutine` 保留进程自己的选择。
@@ -288,14 +288,14 @@ ApplicationContext::getContainer()->get(ServerInterface::class)->start();
 运行 `skernel build` 之后运行它：
 
 ```bash
-php bin/serve.php
+skernel php bin/serve.php
 ```
 
 无论 `enable()` 返回什么，它都会在前台启动服务器，并阻塞到服务器停止；按 Ctrl+C 停止它。`ServerInterface` 只接受一次启动：第二次调用会抛出 `The configured Swoole service may only be started once.`，启动失败之后也是如此。在 base、process 和 thread 模式下，`start()` 在服务器启动之前把 `daemonize` 设为 `false`，覆盖设置以及事件监听器所做的任何修改；需要在后台运行时，请改用 `super-kernel/swoole` 的守护进程模式。在协程模式下，如果 `start()` 不在协程中，它会启动协程调度器，并阻塞到服务器停止。`getServer()` 每次都返回同一个原生服务器，供需要 Swoole 自身 API 的代码使用。
 
 ## 错误
 
-本包的每个异常都实现 `SuperKernel\Server\Exception\SwooleServerExceptionInterface`。
+本包的每个异常都实现 `SuperKernel\Server\Exception\ServerExceptionInterface`。
 
 | 情形 | 消息 |
 | --- | --- |
@@ -319,7 +319,7 @@ php bin/serve.php
 | 无效的管道类型 | `Invalid user process pipe type: <type>` |
 | 用未知名称调用 `get()` | `User process not found: "<name>".` |
 
-配置错误是 `SuperKernel\Server\Exception\InvalidServerConfigurationException`，创建错误是 `ServerCreationException`，启动错误是 `ServerStartException`，模式错误是 `UnsupportedServerModeException`，它们都位于 `SuperKernel\Server\Exception`；用户进程错误是 `InvalidArgumentException` 和 `LogicException`。当容器创建配置或服务器时，会把这些异常包装为 `SuperKernel\Di\Exception\ResolutionException` 的前一个异常（previous）。
+配置错误是 `SuperKernel\Server\Exception\InvalidServerConfigurationException`，它是一个 `InvalidArgumentException`；创建错误是 `ServerCreationException`，启动错误是 `ServerStartException`，模式错误是 `UnsupportedServerModeException`，它们都位于 `SuperKernel\Server\Exception`；用户进程错误是 `InvalidArgumentException` 和 `LogicException`。配置错误还实现了 `Psr\Container\ContainerExceptionInterface`，因此容器会把它原样传出；容器创建服务器时，会把其他错误包装为 `SuperKernel\Di\Exception\ResolutionException` 的前一个异常（previous）。
 
 ## 与其他包的关系
 

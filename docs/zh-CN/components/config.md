@@ -92,7 +92,7 @@ var_dump($mail === $config->get(MailConfig::class, 'default'));
 
 ```bash
 skernel build
-php bin/config.php
+skernel php bin/config.php
 ```
 
 它会打印：
@@ -190,7 +190,7 @@ echo $config->get(DatabaseConfig::class, 'reporting')->host, PHP_EOL;
 var_dump($config->get(DatabaseConfig::class, 'archive'));
 ```
 
-运行 `skernel build` 之后，`php bin/database.php` 会打印以下内容；每个配置项方法只在其配置项第一次被读取时运行一次：
+运行 `skernel build` 之后，`skernel php bin/database.php` 会打印以下内容；每个配置项方法只在其配置项第一次被读取时运行一次：
 
 ```text
 bool(true)
@@ -293,7 +293,7 @@ require dirname(__DIR__) . '/vendor/autoload.php';
 echo ApplicationContext::getContainer()->get(Mailer::class)->describe(), PHP_EOL;
 ```
 
-运行 `skernel build` 之后，`php bin/mailer.php` 会打印 `Sending through smtp.example.com:587`。
+运行 `skernel build` 之后，`skernel php bin/mailer.php` 会打印 `Sending through smtp.example.com:587`。
 
 ### 用工厂方法创建服务
 
@@ -304,7 +304,7 @@ echo ApplicationContext::getContainer()->get(Mailer::class)->describe(), PHP_EOL
 - 工厂方法不能提供它自己所在的类。
 - 该类必须可实例化，方法必须是公开、非静态的，并且既不是构造函数也不是析构函数。
 - 对同一个标识符，`#[Provider]` 和 `#[FactoryProvider]` 优先于工厂方法；工厂方法优先于对类的普通构造。
-- 容器保留每个产物，对于不是类的标识符也会保留 `null`。参数按 `super-kernel/di` 的规则填充。PSR-11 异常原样传出；其他失败被包装为 `ConfigurationLoadingException`，下一次查找会重试。工厂方法之间的依赖循环不会被检测。
+- 容器保留每个产物，对于不是类的标识符也会保留 `null`。参数按 `super-kernel/di` 的规则填充。PSR-11 异常原样传出；其他失败被包装为 `ConfigurationLoadingException`，下一次查找会重试。工厂方法之间的循环会抛出 DI 的 `ResolutionException`，并带有依赖链 `Circular dependency: <id> -> <id> -> <id>.`。
 
 带有工厂方法的类，保存为 `src/Clock/ClockServices.php`：
 
@@ -366,7 +366,7 @@ var_dump($container->get('clock.now') === $container->get('clock.started'));
 echo $container->get('mail.dsn'), PHP_EOL;
 ```
 
-运行 `skernel build` 之后，`php bin/provisions.php` 会打印：
+运行 `skernel build` 之后，`skernel php bin/provisions.php` 会打印：
 
 ```text
 Europe/Berlin
@@ -411,7 +411,7 @@ smtp://smtp.example.com:587
 
 - [`super-kernel/attribute`](attribute.md) 声明了 `#[Configuration]` 和 `#[Provision]`；[`super-kernel/contract`](contract.md) 声明了 `ConfigInterface`、`SingleConfigInterface` 和 `MultipleConfigInterface`。
 - [`super-kernel/di`](di.md) 创建来源和工厂方法所在的类，填充它们的参数，并保留工厂方法的产物；本包在其中注册一个定义器和一个解析器。
-- [`super-kernel/annotator`](annotator.md) 提供收集到的声明；[`super-kernel/reflector`](reflector.md) 提供共享的反射器；[`super-kernel/support`](support.md) 的 `make()` 创建 `ConfigInterface`。
+- [`super-kernel/annotator`](annotator.md) 提供收集到的声明；[`super-kernel/reflector`](reflector.md) 提供共享的反射器；`ConfigInterface` 的提供者在解析它的容器之上构建注册表。
 - [`super-kernel/environment`](environment.md) 读取来源可以使用的原始属性，例如 `.env` 中的值。
 - [`super-kernel/server`](server.md) 和 [`super-kernel/redis`](redis.md) 等组件发布配置契约并检查它们的值。
 
@@ -419,7 +419,7 @@ smtp://smtp.example.com:587
 
 **不要为一个契约声明两个来源。** 创建 `ConfigInterface` 会以 `Configuration contract <contract> is declared by both <source> and <source>.` 失败，任何需要配置的代码都无法启动。每个契约只保留一个来源；把备选项作为同一个来源的具名配置项提供。
 
-**不要为一个标识符声明两个工厂方法。** 容器的定义器会失败，此后所有尚未创建的条目的查找都会以 `Unable to obtain a definition for container entry "<id>".` 失败，与之无关的服务也不例外。请为每个工厂方法使用各自的名称。
+**不要为一个标识符声明两个工厂方法。** 容器的定义器会在第一次查找任何标识符时失败，最内层的前一个异常（previous）为 `Provision for <id> is declared by both <class>::<method> and <class>::<method>.`，此后所有尚未创建的条目的查找都会以 `Unable to obtain a definition for container entry "<id>".` 失败，与之无关的服务也不例外。请为每个工厂方法使用各自的名称。
 
 **不要依赖方法顺序来决定默认项。** 有多个配置项且没有 `default: true` 时，`get($contract)` 会抛出 `Configuration contract <contract> has multiple items but no default item is declared.`。请恰好标记一个默认项，或者始终按名称读取。
 
@@ -427,6 +427,6 @@ smtp://smtp.example.com:587
 
 **不要为配置项制作快照或修改配置项。** Config 返回并保留你的来源构建的对象；使用方复制的副本会过期，而读取方法在运行时变化的配置项会给不同的组件不同的答案。请保持配置项不可变，并通过 `ConfigInterface` 或注入读取它们。
 
-**不要让来源之间形成循环依赖。** 构造函数读取了一个反过来需要它自己的配置的来源，会以 `Circular configuration dependency detected: <path>.` 失败。请把共享的值移到第三个来源中。工厂方法之间的循环根本不会被检测，会终止进程。
+**不要让来源之间形成循环依赖。** 构造函数读取了一个反过来需要它自己的配置的来源，会以 `Circular configuration dependency detected: <path>.` 失败。请把共享的值移到第三个来源中。工厂方法之间的循环会以 `Circular dependency: <id> -> <id> -> <id>.` 失败。
 
 **不要在组件内部读取原始的环境值。** 组件读取类型化的配置；由应用的来源把原始值（例如来自 `super-kernel/environment` 的值）转换为配置对象。
