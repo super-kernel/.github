@@ -8,9 +8,9 @@ Package: [`super-kernel/mysql`](https://github.com/super-kernel/mysql) · [Packa
 
 ## Purpose
 
-`super-kernel/mysql` connects SuperKernel applications to MySQL through PDO and pdo_mysql. The application declares one or more named connections; the package validates them, keeps one pool of `super-kernel/pool` per connection, and gives each coroutine one `Database` per connection name, whose connection returns to the pool when the coroutine ends. The server must be MySQL 8.0 or later.
+`super-kernel/mysql` connects SuperKernel applications to MySQL through PDO and pdo_mysql. The application declares one or more named connections; the package validates them, keeps one pool of `super-kernel/pool` per connection, and gives each coroutine one `Database` per connection name, whose connection returns to the pool when the coroutine ends. The server must be MySQL 8.0.19 or later.
 
-Applications use it in two ways that share connections and transactions: SQL with bound values through `Database`, and entity classes that attributes map to tables through `EntityManager`. A query builder, relations between entities, lazy loading, composite keys, read/write splitting, and a static proxy are not provided; [`super-kernel/mysql-migration`](mysql-migration.md) applies schema migrations.
+Applications use it in two ways that share connections and transactions: SQL through `Database`, written with bound values or built by an immutable query builder, and entity classes that attributes map to tables through `EntityManager`. Transactions nest through savepoints and run callbacks after their commit or rollback. Relations between entities, lazy loading, composite keys, read/write splitting, and a static proxy are not provided; [`super-kernel/mysql-migration`](mysql-migration.md) applies schema migrations.
 
 ## Capabilities
 
@@ -109,6 +109,8 @@ CREATE TABLE orders (id INT AUTO_INCREMENT PRIMARY KEY, customer_id INT NOT NULL
 | `execute($sql, $bindings, $timeout)` | The number of rows that changed; a row that already held the values does not count. |
 | `lastInsertId()` | The AUTO_INCREMENT value that the latest statement generated, or `'0'`. |
 | `timeZone()` | The zone in which dates are exchanged. |
+| `table($table, $alias)` | A query of the table through the [query builder](#query-builder). |
+| `query()` | A query without a table, for `fromSub()` or a selection of expressions alone. |
 | `pdo()` | The native `Pdo\Mysql` handle; the connection is then closed instead of reused when the coroutine ends. |
 
 The server prepares every statement, one per call; several statements in one string are refused. Bindings are a list for `?` placeholders or a map for `:name` placeholders:
@@ -166,9 +168,366 @@ final readonly class OrderBook
 }
 ```
 
+### Query builder
+
+`Database::table($table, $alias)` starts a `SuperKernel\Mysql\Query\QueryBuilder` on a table, and `Database::query()` starts one without a table. A query runs on the `Database` that started it, so it uses the coroutine's connection and takes part in its transaction. Rows come as arrays keyed by column name, as from `select()`.
+
+A query is immutable. Every building method returns a new query and leaves the one it was called on unchanged, so one query can be the base of several others. Keep the result:
+
+```php
+$open = $database->table('orders')->where('amount', '>', '0');
+$small = $open->where('amount', '<', '10.00');
+$large = $open->where('amount', '>=', '100.00');
+
+$open->where('customer_id', 7); // The result is dropped: $open is unchanged.
+```
+
+The builder quotes every name it takes and binds every value; it writes other SQL text only from an `Expression`:
+
+| Where | Accepted |
+| --- | --- |
+| A column, as in `select()`, `where()`, `orderBy()`, `groupBy()`, `pluck()`, and `update()` | `name`, `table.name`, `table.*`, or `*`; each but the stars optionally followed by `AS alias`. |
+| A table, as in `table()`, `from()`, and the joins | `name` or `schema.name`, optionally followed by `AS alias` or with the alias as the next argument. |
+| An alias of `fromSub()` and `joinSub()`, and the columns of an insert or an upsert | A plain `name`. |
+| A comparison operator | `=`, `<>`, `!=`, `<`, `<=`, `>`, `>=`, `<=>`, `LIKE`, and `NOT LIKE`, in any case. |
+| An order direction | `ASC` or `DESC`, in any case. |
+
+A name consists of letters, digits, `_`, `$`, and characters beyond ASCII. Any other SQL text, such as a function call or arithmetic, is a `SuperKernel\Mysql\Query\Expression`: `Expression::raw('COUNT(*) AS total')`, whose values are `?` placeholders with their bindings in a list. A method that takes a column also takes an `Expression`, and `selectRaw()`, `whereRaw()`, `havingRaw()`, and `orderByRaw()` take the text and its bindings directly. A value is bound as the table of [Run SQL](#run-sql) shows, an `Expression` is written as it is, and a query is written as a subquery in parentheses.
+
+Conditions join with AND, and their `or` forms with OR:
+
+| Method | Condition |
+| --- | --- |
+| `where($column, $value)`, `where($column, $operator, $value)` | A comparison with `=` or with the operator; the value may also be a query, compared as a subquery. |
+| `where(fn (QueryBuilder $query) => $query->…)` | The conditions that the callback builds, in parentheses. |
+| `whereNull($column)`, `whereNotNull($column)` | `IS NULL`, `IS NOT NULL`. |
+| `whereIn($column, $values)`, `whereNotIn($column, $values)` | A list of values, or a query. An empty list matches no row, and an empty `whereNotIn()` every row. |
+| `whereBetween($column, $minimum, $maximum)`, `whereNotBetween(…)` | `BETWEEN` the two values. |
+| `whereColumn($first, $operator, $second)` | A comparison of two columns. |
+| `whereExists($query)`, `whereNotExists($query)` | `EXISTS` with a subquery. |
+| `whereRaw($sql, $bindings)` | SQL text with its bindings. |
+
+A comparison with `null` matches no row in MySQL, and `null` in an IN list never matches, so both are refused with `InvalidArgumentException`: use `whereNull()` and `orWhereNull()`. `having()`, `orHaving()`, `havingRaw()`, and `orHavingRaw()` take the same forms as a comparison, without a callback; their column may be an alias of the selection.
+
+The other building methods:
+
+| Method | Effect |
+| --- | --- |
+| `select(...$columns)`, `addSelect(...$columns)`, `selectRaw($sql, $bindings)`, `distinct()` | The selection; without one, `*`. |
+| `from($table, $alias)`, `fromSub($query, $alias)` | The table, or the rows of another query as a derived table. |
+| `join()`, `leftJoin()`, `rightJoin()` | A join on two columns, `join('orders', 'orders.customer_id', '=', 'customers.id')`, or on the condition that a callback builds with `on()`, `orOn()`, `where()`, and `orWhere()` of the `SuperKernel\Mysql\Query\JoinClause` it receives. |
+| `crossJoin($table)`, `joinSub($query, $alias, …)`, `leftJoinSub($query, $alias, …)` | A join without a condition, or a join of another query's rows. |
+| `groupBy(...$columns)` | `GROUP BY`. |
+| `orderBy($column, $direction)`, `orderByDesc($column)`, `orderByRaw($sql, $bindings)` | `ORDER BY`. |
+| `limit($limit)`, `offset($offset)` | `LIMIT` and `OFFSET`, which MySQL accepts only with a limit. |
+| `union($query)`, `unionAll($query)` | United rows. Each query keeps its own order and limit; order or limit the united rows through `fromSub()`. |
+| `lockForUpdate()`, `sharedLock()` | `FOR UPDATE` or `FOR SHARE`, which lock the rows read until the transaction ends. |
+| `skipLocked()`, `noWait()` | After a lock: leave out the rows that another transaction locked, or fail at once instead of waiting for them. |
+| `all()` | Allows `update()`, `increment()`, `decrement()`, and `delete()` without a condition. |
+| `timeout($seconds)` | The [statement timeout](#statement-timeouts) of each statement that the query runs, instead of the item's; `null` keeps the item's. |
+
+The methods that run the query:
+
+| Method | Result |
+| --- | --- |
+| `get()` | Every row. |
+| `first()` | The first row, or `null`. |
+| `value($column)` | The column of the first row, or `null`. |
+| `pluck($column, $key)` | The column of every row, as a list, or keyed by the key column. |
+| `exists()` | Whether a row matches. |
+| `count()` | The number of rows that the query returns, counted over the query as a derived table when `distinct()`, `groupBy()`, `having()`, `union()`, `limit()`, or `offset()` shape them. |
+| `max($column)`, `min($column)`, `sum($column)`, `avg($column)` | The value as MySQL returns it, such as a DECIMAL sum as a string, or `null` without rows. They refuse a query that the methods named for `count()` shape; aggregate a `fromSub()` query instead. |
+| `paginate($perPage, $page)` | A `SuperKernel\Mysql\Query\Page` with the page's `items`, the `total` number of rows, `perPage`, `page`, and `lastPage()`, read by two statements. |
+| `chunkById($size, $callback, $column, $key)` | Passes the rows to the callback in chunks ordered by a unique, increasing key column, each chunk read by its own statement after the last key of the one before, until the rows end or the callback returns `false`. Returns whether every chunk was passed. |
+| `lazyById($size, $column, $key)` | The rows one by one, read in chunks as `chunkById()` reads them. |
+| `insert($rows)`, `insertIgnore($rows)` | Inserts one row keyed by column, or a list of rows with the same columns; returns the number of rows inserted. `insertIgnore()` leaves out the rows that repeat a unique key. |
+| `insertGetId($row)` | Inserts one row and returns the AUTO_INCREMENT value that MySQL generated for it, as a string. |
+| `insertUsing($columns, $query)` | Inserts the rows of another query into the columns. |
+| `upsert($rows, $update)` | Inserts the rows, and updates the row whose primary or unique key a row repeats, through `INSERT … ON DUPLICATE KEY UPDATE`. `$update` lists the columns that take the inserted values, or maps a column to a value or an `Expression`; `null` updates every inserted column. Returns the rows affected as MySQL counts them: 1 for each inserted row, 2 for each updated one, and 0 for one that already held the values. |
+| `update($values)` | Sets values, `Expression`s, or subqueries keyed by column; returns the number of rows that changed. |
+| `increment($column, $amount, $extra)`, `decrement(…)` | Adds or subtracts the amount, and sets the extra values keyed by column; returns the number of rows that changed. |
+| `delete()` | Deletes the rows; returns the number deleted. |
+| `toSql()`, `bindings()` | The SELECT that `get()` runs, with `?` placeholders, and its values. |
+
+`update()`, `increment()`, `decrement()`, and `delete()` without a condition raise `LogicException` before any statement unless `all()` is called. MySQL checks every unique key of the table for `upsert()`, so it names none. `chunkById()` and `lazyById()` order and limit the query themselves; `$column` may name its table, such as `orders.id`, and `$key` names the key in a row when it differs from the column's name. `upsert()` needs MySQL 8.0.19 or later, as it refers to the inserted row by an alias. That row has the same column names as the table, so an `Expression` in its update names the table's columns with the table, such as `customer_totals.total`; an unqualified name raises `MysqlQueryException` with MySQL error 1052.
+
+The examples below also use these tables:
+
+```sql
+CREATE TABLE customer_totals (customer_id INT PRIMARY KEY, total DECIMAL(10, 2) NOT NULL);
+CREATE TABLE jobs (id INT AUTO_INCREMENT PRIMARY KEY, payload VARCHAR(200) NOT NULL, state VARCHAR(16) NOT NULL DEFAULT 'queued');
+```
+
+A service that reads orders, saved as `src/Shop/OrderQueries.php`:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace Src\Shop;
+
+use DateTimeInterface;
+use SuperKernel\Attribute\Provider;
+use SuperKernel\Mysql\Factory\MysqlFactory;
+use SuperKernel\Mysql\Query\JoinClause;
+use SuperKernel\Mysql\Query\Page;
+use SuperKernel\Mysql\Query\QueryBuilder;
+
+#[Provider(OrderQueries::class)]
+final readonly class OrderQueries
+{
+    public function __construct(private MysqlFactory $mysql)
+    {
+    }
+
+    /** @return list<array<string, mixed>> The customer's latest orders */
+    public function latest(int $customerId, int $count): array
+    {
+        return $this->mysql->get()->table('orders')
+            ->select('id', 'amount')
+            ->where('customer_id', $customerId)
+            ->orderByDesc('id')
+            ->limit($count)
+            ->get();
+    }
+
+    /** @return list<string> The customers who joined since the date and either ordered nothing or carry the prefix */
+    public function newcomers(DateTimeInterface $since, string $prefix): array
+    {
+        return $this->mysql->get()->table('customers')
+            ->where('joined_at', '>=', $since)
+            ->where(static fn (QueryBuilder $query): QueryBuilder => $query
+                ->where('orders', 0)
+                ->orWhere('name', 'LIKE', $prefix . '%'))
+            ->orderBy('name')
+            ->pluck('name');
+    }
+
+    /** @return list<array<string, mixed>> Every customer with each of their orders of at least the amount, or none */
+    public function withLargeOrders(string $minimum): array
+    {
+        return $this->mysql->get()->table('customers', 'c')
+            ->select('c.name', 'o.amount')
+            ->leftJoin('orders AS o', static fn (JoinClause $join): JoinClause => $join
+                ->on('o.customer_id', '=', 'c.id')
+                ->where('o.amount', '>=', $minimum))
+            ->orderBy('c.id')
+            ->orderBy('o.id')
+            ->get();
+    }
+
+    /** @return list<string> The customers who placed an order of at least the amount */
+    public function bigSpenders(string $minimum): array
+    {
+        $database = $this->mysql->get();
+        $buyers = $database->table('orders')->select('customer_id')->where('amount', '>=', $minimum);
+
+        return $database->table('customers')->whereIn('id', $buyers)->orderBy('name')->pluck('name');
+    }
+
+    public function page(int $page): Page
+    {
+        return $this->mysql->get()->table('orders')->orderBy('id')->paginate(20, $page);
+    }
+
+    /** @param callable(non-empty-list<array<string, mixed>>): void $export */
+    public function exportAll(callable $export): void
+    {
+        $this->mysql->get()->table('orders')->select('id', 'customer_id', 'amount')->chunkById(500, $export);
+    }
+
+    public function total(int $customerId): string
+    {
+        $total = $this->mysql->get()->table('orders')
+            ->where('customer_id', $customerId)
+            ->timeout(30.0)
+            ->sum('amount');
+
+        return (string) ($total ?? '0.00');
+    }
+}
+```
+
+A page carries what a response needs:
+
+```php
+$page = $orderQueries->page(2);
+
+printf("%d orders, page %d of %d\n", $page->total, $page->page, $page->lastPage());
+foreach ($page->items as $order) {
+    printf("#%d %s\n", $order['id'], $order['amount']);
+}
+```
+
+A service that writes, saved as `src/Shop/OrderWriter.php`:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace Src\Shop;
+
+use SuperKernel\Attribute\Provider;
+use SuperKernel\Mysql\Database;
+use SuperKernel\Mysql\Factory\MysqlFactory;
+use SuperKernel\Mysql\Query\Expression;
+
+#[Provider(OrderWriter::class)]
+final readonly class OrderWriter
+{
+    public function __construct(private MysqlFactory $mysql)
+    {
+    }
+
+    public function place(int $customerId, string $amount): int
+    {
+        return $this->mysql->get()->transaction(static function (Database $database) use ($customerId, $amount): int {
+            $orderId = (int) $database->table('orders')->insertGetId([
+                'customer_id' => $customerId,
+                'amount'      => $amount,
+            ]);
+            $database->table('customers')->where('id', $customerId)->increment('orders');
+            $database->table('customer_totals')->upsert(
+                [['customer_id' => $customerId, 'total' => $amount]],
+                ['total' => Expression::raw('customer_totals.total + ?', [$amount])],
+            );
+
+            return $orderId;
+        });
+    }
+
+    public function discount(int $orderId, string $factor): int
+    {
+        return $this->mysql->get()->table('orders')
+            ->where('id', $orderId)
+            ->update(['amount' => Expression::raw('ROUND(amount * ?, 2)', [$factor])]);
+    }
+
+    /** @param list<string> $payloads */
+    public function enqueue(array $payloads): int
+    {
+        return $this->mysql->get()->table('jobs')->insert(
+            array_map(static fn (string $payload): array => ['payload' => $payload], $payloads),
+        );
+    }
+
+    /** @return list<array<string, mixed>> Queued jobs that no other worker holds, now marked as running */
+    public function claim(int $count): array
+    {
+        return $this->mysql->get()->transaction(static function (Database $database) use ($count): array {
+            $jobs = $database->table('jobs')
+                ->where('state', 'queued')
+                ->orderBy('id')
+                ->limit($count)
+                ->lockForUpdate()
+                ->skipLocked()
+                ->get();
+
+            if ([] !== $jobs) {
+                $database->table('jobs')->whereIn('id', array_column($jobs, 'id'))->update(['state' => 'running']);
+            }
+
+            return $jobs;
+        });
+    }
+}
+```
+
+`place()` adds the amount to the customer's total, or inserts the total for the first order, in one statement. In `claim()`, the jobs that one worker locked are left out for the others until its transaction ends, so concurrent workers never claim the same job.
+
+`toSql()` and `bindings()` show what a query sends:
+
+```php
+$query = $database->table('orders')->where('customer_id', 7)->orderByDesc('id')->limit(5);
+
+echo $query->toSql(), PHP_EOL;
+var_dump($query->bindings());
+```
+
+It prints:
+
+```text
+SELECT * FROM `orders` WHERE `customer_id` = ? ORDER BY `id` DESC LIMIT ?
+array(2) {
+  [0]=>
+  int(7)
+  [1]=>
+  int(5)
+}
+```
+
 ### Transactions
 
 `transaction(callable $callback)` runs the callback with the database, commits when it returns, rolls back when it throws, rethrows the failure, and returns the callback's result. Inside an active transaction it sets a savepoint instead, so a nested `transaction()` can fail on its own while the outer one continues. `beginTransaction()`, `commit()`, `rollBack()`, `inTransaction()`, and `transactionLevel()` control the same transactions by hand.
+
+`afterCommit(callable $callback)` runs a callback once the transaction commits, and `afterRollBack(callable $callback)` runs one when it is rolled back. A callback joins the innermost open level. Releasing a savepoint, as a nested `transaction()` does when it returns, hands the level's callbacks to the enclosing level; rolling a level back runs its `afterRollBack` callbacks and drops its `afterCommit` callbacks; the commit of the outermost transaction runs the `afterCommit` callbacks once its rows are committed. Outside a transaction, an `afterCommit` callback runs at once and an `afterRollBack` callback is ignored. Callbacks run in the order they were added, and each one runs even after an earlier one failed.
+
+`ConfirmationMailer` below stands for your own service that sends mail. A checkout that sends the confirmation only once the order is committed, and that refuses a second checkout of a customer while one runs in the process, saved as `src/Shop/Checkout.php`:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace Src\Shop;
+
+use DomainException;
+use SuperKernel\Attribute\Provider;
+use SuperKernel\Mysql\Database;
+use SuperKernel\Mysql\Factory\MysqlFactory;
+
+#[Provider(Checkout::class)]
+final class Checkout
+{
+    /** @var array<int, true> The customers whose checkout runs in this process */
+    private array $running = [];
+
+    public function __construct(private readonly MysqlFactory $mysql, private readonly ConfirmationMailer $mailer)
+    {
+    }
+
+    public function place(int $customerId, string $amount): int
+    {
+        return $this->mysql->get()->transaction(function (Database $database) use ($customerId, $amount): int {
+            if (isset($this->running[$customerId])) {
+                throw new DomainException('A checkout of this customer is already running.');
+            }
+
+            $this->running[$customerId] = true;
+            $finish = function () use ($customerId): void {
+                unset($this->running[$customerId]);
+            };
+            $database->afterRollBack($finish);
+
+            $orderId = (int) $database->table('orders')->insertGetId([
+                'customer_id' => $customerId,
+                'amount'      => $amount,
+            ]);
+            $database->table('customers')->where('id', $customerId)->increment('orders');
+
+            $database->afterCommit($finish);
+            $database->afterCommit(fn () => $this->mailer->sendConfirmation($orderId));
+
+            return $orderId;
+        });
+    }
+}
+```
+
+When the order fails, the rollback runs `$finish` and drops both `afterCommit` callbacks, so no mail goes out.
+
+`afterRollBack` callbacks also run when the coroutine ends with their level open, after its connection is closed, innermost level first; a callback that runs then can no longer use the coroutine's database. A level is rolled back here also after the server ended the transaction, as on a deadlock or an implicit commit, and after a commit that took longer than its timeout. Its `afterRollBack` callbacks then run even when the server committed the rows, so they do not mean that nothing was written.
+
+The failures of callbacks are raised together, once every callback ran, as one `SuperKernel\Mysql\Exception\TransactionCallbackException`. Its `committed` says whether the transaction committed: `true` for `afterCommit` callbacks and `false` for `afterRollBack` callbacks. Its `failures` lists every failure in the order the callbacks ran, and the first is also its previous exception. A commit stands either way. It is raised:
+
+- by `commit()` and `transaction()`, after the outermost commit;
+- by `afterCommit()`, when it runs the callback at once outside a transaction;
+- by `rollBack()`, after its rollback, unless the rollback itself failed;
+- by the pool's next borrow or by `MysqlPool::close()`, for the callbacks that ran when a coroutine ended.
+
+When a `transaction()` callback fails, `transaction()` rethrows that failure, not the failures of the `afterRollBack` callbacks that its rollback ran.
 
 A `transaction()` callback must commit or roll back only the transactions it begins. When it ends the transaction it runs in, or leaves one open, `transaction()` raises `LogicException`, rolls back what the callback left open, and never commits a transaction that it did not begin.
 
@@ -186,9 +545,26 @@ for ($attempt = 1; ; ++$attempt) {
 }
 ```
 
+A `TransactionCallbackException` is no `MysqlQueryException`, so the loop never catches it. With `committed` true, the transaction must not run again; handle or report the side effects that failed instead:
+
+```php
+try {
+    $orderId = $checkout->place($customerId, $amount);
+} catch (TransactionCallbackException $exception) {
+    if (!$exception->committed) {
+        throw $exception;
+    }
+
+    // The order is committed; only a callback after the commit failed.
+    foreach ($exception->failures as $failure) {
+        error_log('An order confirmation failed: ' . $failure->getMessage());
+    }
+}
+```
+
 ### Statement timeouts
 
-Without a limit, a statement waits for MySQL up to PHP's `mysqlnd.net_read_timeout`, a day by default, so a silent server or an endless statement holds its coroutine that long. `statementTimeout` limits every statement of an item, including those of `EntityManager`, and `timeout:` replaces it for one call:
+Without a limit, a statement waits for MySQL up to PHP's `mysqlnd.net_read_timeout`, a day by default, so a silent server or an endless statement holds its coroutine that long. `statementTimeout` limits every statement of an item, including those of the query builder and of `EntityManager`; `timeout:` replaces it for one call, and `timeout()` for one query of the builder:
 
 ```php
 $config = new MysqlConfig(poolOption: $poolOption, database: 'shop', statementTimeout: 5.0);
@@ -339,7 +715,7 @@ Without the hook, connecting or borrowing in a coroutine raises `MysqlConnection
 
 ### Shut down
 
-Inject `MysqlPool` and call `close()` inside a coroutine during application shutdown. It closes every pool for good: later borrows raise `The MySQL pool is closed.` Connections that are still borrowed finish their work in their coroutine and are closed when it ends. A failure while a coroutine's connection is returned is kept and raised once by the next borrow or by `close()`.
+Inject `MysqlPool` and call `close()` inside a coroutine during application shutdown. It closes every pool for good: later borrows raise `The MySQL pool is closed.` Connections that are still borrowed finish their work in their coroutine and are closed when it ends. A failure while a coroutine's connection is returned is kept and raised once by the next borrow or by `close()`. It can be a `TransactionCallbackException` of the `afterRollBack` callbacks of a transaction that the coroutine left open.
 
 ### Processes and threads
 
@@ -378,6 +754,8 @@ A pool belongs to the process and the thread that created it; using it from anot
 | Work in a transaction that the server ended | `The MySQL server ended the transaction, such as on a deadlock or an implicit commit; roll it back to where it began before running statements.` (`MysqlQueryException`, SQLSTATE `25000`) |
 | A commit or rollback without a transaction | `No MySQL transaction is active.` (`LogicException`) |
 | An unbalanced `transaction()` callback | `A transaction() callback must commit or roll back the transactions it begins, and no other.` (`LogicException`) |
+| An `afterCommit` callback fails | `The MySQL transaction committed, but 1 afterCommit callback failed; the first failed with: …` (`TransactionCallbackException`, `committed` true) |
+| An `afterRollBack` callback fails | `The MySQL transaction ended without a commit here, and 2 afterRollBack callbacks failed; the first failed with: …` (`TransactionCallbackException`, `committed` false) |
 | A borrow after `close()` | `The MySQL pool is closed.` (`LogicException`) |
 | A pool used from another process or thread | `A MySQL pool cannot be shared between processes or threads.` (`PoolException`) |
 | An invalid entity mapping | Such as `… marks no column as its id.` (`EntityMappingException`) |
@@ -386,6 +764,44 @@ A pool belongs to the process and the thread that created it; using it from anot
 | An update of an entity read without all of its columns | `The … was read without all of its columns, so updating it would overwrite the ones it lacks; read it with find() or findBy() first.` (`EntityMappingException`) |
 
 Messages without a class are `SuperKernel\Mysql\Exception\InvalidMysqlConfigurationException`, raised before a pool is created. The exceptions of `SuperKernel\Mysql\Exception` implement its `MysqlExceptionInterface`.
+
+The query builder refuses what it cannot write safely. Its messages without a class are `InvalidArgumentException`:
+
+| Situation | Message |
+| --- | --- |
+| Text that is no name the builder accepts | `The query builder takes "…" for no MySQL name; write such SQL as an Expression.`, for an alias or an insert's column `The query builder takes "…" for no MySQL name without a table; write such SQL as an Expression.`, and for a table such as `*` `The query builder takes "…" for no MySQL table.` |
+| Another comparison operator | `A MySQL comparison operator must be one of =, <>, !=, <, <=, >, >=, <=>, LIKE, and NOT LIKE; "…" was given.` |
+| A comparison with `null` | `A MySQL comparison with null matches no row; use whereNull() or whereNotNull() instead.` |
+| A comparison with an array | `A MySQL comparison takes one value; use whereIn() for a list.` |
+| `null` in an IN list | `A MySQL IN condition never matches null; add whereNull() or orWhereNull() for it.` |
+| IN values that are not a list | `The values of a MySQL IN condition must be a list.` |
+| A `null` bound of BETWEEN | `The bounds of a MySQL BETWEEN condition must not be null.` |
+| A condition callback that adds no condition | `A group of MySQL conditions must add at least one condition.` |
+| A condition callback that returns another value than its query | `A condition callback must return the query that it built.` |
+| A join callback that returns another value, or a clause without a condition | `A join callback must return the JoinClause that it built, with at least one condition; use crossJoin() for a join without one.` |
+| A join on a column without an operator and a second column | `A MySQL join on a column needs an operator and a second column, or a callback that builds its condition.` |
+| Bindings of an `Expression` keyed by name | `The bindings of a MySQL expression must be a list for its ? placeholders.` |
+| Another order direction | `A MySQL order direction must be ASC or DESC.` |
+| A negative limit or offset | `A MySQL query limit must not be negative.` or `A MySQL query offset must not be negative.` |
+| A chunk size below 1 | `A MySQL chunk size must be at least 1.` |
+| A page size or number below 1 | `A page size and a page number must be at least 1.` |
+| An insert without rows | `A MySQL insert needs at least one row.` |
+| A row of an insert that holds no values keyed by column | `Each row of a MySQL insert must hold values keyed by column.` |
+| Rows of an insert with different columns | `Every row of a MySQL insert must have the same columns.` |
+| `insertGetId()` with a list | `insertGetId() inserts one row keyed by column.` |
+| `insertUsing()` without columns | `A MySQL insert from a query needs the columns that it fills.` |
+| `update()` without values keyed by column | `A MySQL update needs values keyed by column.` |
+| `upsert()` with an empty update | `A MySQL upsert needs at least one column to update, or null for all.` |
+| `upsert()` with a column to update that is no name | `A MySQL upsert lists the columns to update by name.` |
+| An update or delete without a condition and without `all()` | `A MySQL update or delete without a condition needs ->all().` (`LogicException`) |
+| A write through a query without a table, or from `fromSub()` | `A MySQL insert, update, or delete needs a table; a query from a derived table or from none writes nothing.` (`LogicException`) |
+| An offset without a limit | `A MySQL query offset needs a limit.` (`LogicException`) |
+| A join without a table to join | `A MySQL join needs a table in FROM to join.` (`LogicException`) |
+| `skipLocked()` or `noWait()` without a lock | `skipLocked() and noWait() need lockForUpdate() or sharedLock() first.` (`LogicException`) |
+| `paginate()` of a limited query | `paginate() limits the query itself; leave out limit() and offset().` (`LogicException`) |
+| `chunkById()` or `lazyById()` of an ordered or limited query | `chunkById() and lazyById() order and limit the query themselves; leave out orderBy(), limit(), and offset().` (`LogicException`) |
+| `chunkById()` or `lazyById()` without the key in the rows | `chunkById() and lazyById() need the key "id" in every row.` (`LogicException`) |
+| `max()`, `min()`, `sum()`, or `avg()` of a shaped query | `max() needs a query without distinct(), groupBy(), having(), union(), limit(), and offset(); aggregate a fromSub() query instead.`, named after the method (`LogicException`) |
 
 ## Relation to other packages
 
@@ -402,6 +818,14 @@ Messages without a class are `SuperKernel\Mysql\Exception\InvalidMysqlConfigurat
 **Do not leave session state on a connection.** User variables, `SET SESSION` values, temporary tables, and locks reach the next coroutine that borrows the connection. Undo them, or use `pdo()`, which retires the connection.
 
 **Do not continue a transaction after catching a deadlock inside it.** The server has rolled it back; its further statements are refused until it is rolled back to where it began. Retry the whole transaction instead.
+
+**Do not retry a transaction on any exception that leaves it.** Retry only a `MysqlQueryException` with SQLSTATE `40001`. A `TransactionCallbackException` reports the callbacks of a transaction that has already ended, and with `committed` true it has written its rows.
+
+**Do not drop the result of a builder method.** `$query->where(...)` on its own changes nothing, and an update or a delete built that way is refused without `all()`. Keep the result: `$query = $query->where(...)`.
+
+**Do not put input into SQL text.** Pass it as a value, or as a binding of an `Expression`, never inside the text of an `Expression` or a `...Raw()` method.
+
+**Do not expect `upsert()` to aim at one unique key.** MySQL checks every primary and unique key of the table, and updates only one row even when the inserted row repeats keys of several rows. Give the table one unique key that the rows can repeat.
 
 **Do not repeat a write that timed out without checking it.** Outside a transaction, or on a commit, it can have taken effect. Read the data first, or make the write safe to repeat, such as with a unique key.
 

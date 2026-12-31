@@ -8,9 +8,9 @@
 
 ## 用途
 
-`super-kernel/mysql` 通过 PDO 和 pdo_mysql 把 SuperKernel 应用连接到 MySQL。应用声明一个或多个命名连接；本包校验它们，为每个连接维护一个 `super-kernel/pool` 连接池，并让每个协程针对每个连接名称持有一个 `Database`，其连接在协程结束时归还给连接池。服务器必须是 MySQL 8.0 或更高版本。
+`super-kernel/mysql` 通过 PDO 和 pdo_mysql 把 SuperKernel 应用连接到 MySQL。应用声明一个或多个命名连接；本包校验它们，为每个连接维护一个 `super-kernel/pool` 连接池，并让每个协程针对每个连接名称持有一个 `Database`，其连接在协程结束时归还给连接池。服务器必须是 MySQL 8.0.19 或更高版本。
 
-应用可以用两种方式使用它，两者共享连接和事务：通过 `Database` 使用带绑定值的 SQL，以及通过 `EntityManager` 使用由注解映射到数据表的实体类。本包不提供查询构造器、实体之间的关联、延迟加载、复合主键、读写分离或静态代理；数据库结构迁移由 [`super-kernel/mysql-migration`](mysql-migration.md) 执行。
+应用可以用两种方式使用它，两者共享连接和事务：通过 `Database` 使用 SQL，可以手写带绑定值的 SQL，也可以由不可变的查询构造器构建；以及通过 `EntityManager` 使用由注解映射到数据表的实体类。事务通过保存点嵌套，并能在提交或回滚之后运行回调。本包不提供实体之间的关联、延迟加载、复合主键、读写分离或静态代理；数据库结构迁移由 [`super-kernel/mysql-migration`](mysql-migration.md) 执行。
 
 ## 能力
 
@@ -109,6 +109,8 @@ CREATE TABLE orders (id INT AUTO_INCREMENT PRIMARY KEY, customer_id INT NOT NULL
 | `execute($sql, $bindings, $timeout)` | 发生变化的行数；本来就持有这些值的行不计在内。 |
 | `lastInsertId()` | 最近一条语句生成的 AUTO_INCREMENT 值，或者 `'0'`。 |
 | `timeZone()` | 交换日期所用的时区。 |
+| `table($table, $alias)` | 通过[查询构造器](#查询构造器)查询该数据表。 |
+| `query()` | 不带数据表的查询，用于 `fromSub()` 或只选择表达式。 |
 | `pdo()` | 原生的 `Pdo\Mysql` 句柄；之后该连接会在协程结束时被关闭，而不是复用。 |
 
 服务器会预处理每一条语句，每次调用执行一条；一个字符串中的多条语句会被拒绝。绑定值是对应 `?` 占位符的列表，或对应 `:name` 占位符的映射：
@@ -166,9 +168,366 @@ final readonly class OrderBook
 }
 ```
 
+### 查询构造器
+
+`Database::table($table, $alias)` 在一个数据表上开始一个 `SuperKernel\Mysql\Query\QueryBuilder`，`Database::query()` 则开始一个不带数据表的查询。查询在开始它的那个 `Database` 上运行，因此使用该协程的连接，并参与它的事务。结果行与 `select()` 一样，是以列名为键的数组。
+
+查询是不可变的。每个构建方法都返回一个新的查询，并保持调用它的那个查询不变，因此一个查询可以作为多个其他查询的基础。请保留返回值：
+
+```php
+$open = $database->table('orders')->where('amount', '>', '0');
+$small = $open->where('amount', '<', '10.00');
+$large = $open->where('amount', '>=', '100.00');
+
+$open->where('customer_id', 7); // The result is dropped: $open is unchanged.
+```
+
+查询构造器会给它接受的每个名称加上引号，并绑定每个值；其他 SQL 文本只能来自 `Expression`：
+
+| 位置 | 接受的形式 |
+| --- | --- |
+| 列，例如 `select()`、`where()`、`orderBy()`、`groupBy()`、`pluck()` 和 `update()` 中的列 | `name`、`table.name`、`table.*` 或 `*`；除星号形式外，后面都可以跟 `AS alias`。 |
+| 数据表，例如 `table()`、`from()` 和各种连接中的数据表 | `name` 或 `schema.name`，后面可以跟 `AS alias`，也可以把别名作为下一个参数。 |
+| `fromSub()` 和 `joinSub()` 的别名，以及插入或 upsert 的列 | 一个普通的 `name`。 |
+| 比较运算符 | `=`、`<>`、`!=`、`<`、`<=`、`>`、`>=`、`<=>`、`LIKE` 和 `NOT LIKE`，大小写不限。 |
+| 排序方向 | `ASC` 或 `DESC`，大小写不限。 |
+
+名称由字母、数字、`_`、`$` 和 ASCII 以外的字符组成。其他任何 SQL 文本，例如函数调用或算术运算，都是一个 `SuperKernel\Mysql\Query\Expression`：`Expression::raw('COUNT(*) AS total')`，其中的值是 `?` 占位符，对应的绑定值放在一个列表中。接受列的方法也接受 `Expression`，而 `selectRaw()`、`whereRaw()`、`havingRaw()` 和 `orderByRaw()` 直接接受文本及其绑定值。值按照[执行 SQL](#执行-sql) 中的表格绑定，`Expression` 原样写入，查询则写成括号中的子查询。
+
+条件之间用 AND 连接，它们的 `or` 形式用 OR 连接：
+
+| 方法 | 条件 |
+| --- | --- |
+| `where($column, $value)`、`where($column, $operator, $value)` | 用 `=` 或给定运算符进行比较；值也可以是一个查询，作为子查询比较。 |
+| `where(fn (QueryBuilder $query) => $query->…)` | 回调构建的条件，放在括号中。 |
+| `whereNull($column)`、`whereNotNull($column)` | `IS NULL`、`IS NOT NULL`。 |
+| `whereIn($column, $values)`、`whereNotIn($column, $values)` | 一个值列表，或一个查询。空列表不匹配任何行，空的 `whereNotIn()` 匹配所有行。 |
+| `whereBetween($column, $minimum, $maximum)`、`whereNotBetween(…)` | 在两个值之间（`BETWEEN`）。 |
+| `whereColumn($first, $operator, $second)` | 比较两列。 |
+| `whereExists($query)`、`whereNotExists($query)` | 带子查询的 `EXISTS`。 |
+| `whereRaw($sql, $bindings)` | SQL 文本及其绑定值。 |
+
+在 MySQL 中，与 `null` 的比较不匹配任何行，IN 列表中的 `null` 也永远不会匹配，因此两者都会以 `InvalidArgumentException` 被拒绝：请使用 `whereNull()` 和 `orWhereNull()`。`having()`、`orHaving()`、`havingRaw()` 和 `orHavingRaw()` 接受与比较相同的形式，但不接受回调；它们的列可以是选择列表中的别名。
+
+其他构建方法：
+
+| 方法 | 作用 |
+| --- | --- |
+| `select(...$columns)`、`addSelect(...$columns)`、`selectRaw($sql, $bindings)`、`distinct()` | 选择列表；没有时为 `*`。 |
+| `from($table, $alias)`、`fromSub($query, $alias)` | 数据表，或作为派生表的另一个查询的结果行。 |
+| `join()`、`leftJoin()`、`rightJoin()` | 按两列连接，`join('orders', 'orders.customer_id', '=', 'customers.id')`，或按回调构建的条件连接：回调用收到的 `SuperKernel\Mysql\Query\JoinClause` 的 `on()`、`orOn()`、`where()` 和 `orWhere()` 构建条件。 |
+| `crossJoin($table)`、`joinSub($query, $alias, …)`、`leftJoinSub($query, $alias, …)` | 不带条件的连接，或连接另一个查询的结果行。 |
+| `groupBy(...$columns)` | `GROUP BY`。 |
+| `orderBy($column, $direction)`、`orderByDesc($column)`、`orderByRaw($sql, $bindings)` | `ORDER BY`。 |
+| `limit($limit)`、`offset($offset)` | `LIMIT` 和 `OFFSET`，MySQL 只在有限制时接受偏移。 |
+| `union($query)`、`unionAll($query)` | 合并结果行。每个查询保留自己的排序和限制；要对合并后的行排序或限制，请通过 `fromSub()`。 |
+| `lockForUpdate()`、`sharedLock()` | `FOR UPDATE` 或 `FOR SHARE`，在事务结束之前锁定读到的行。 |
+| `skipLocked()`、`noWait()` | 在加锁之后使用：跳过其他事务锁定的行，或者立即失败而不是等待这些行。 |
+| `all()` | 允许不带条件的 `update()`、`increment()`、`decrement()` 和 `delete()`。 |
+| `timeout($seconds)` | 该查询运行的每条语句的[语句超时](#语句超时)，替代条目的超时；`null` 保留条目的超时。 |
+
+运行查询的方法：
+
+| 方法 | 结果 |
+| --- | --- |
+| `get()` | 所有行。 |
+| `first()` | 第一行，或者 `null`。 |
+| `value($column)` | 第一行的该列，或者 `null`。 |
+| `pluck($column, $key)` | 每一行的该列，组成列表，或以键列为键。 |
+| `exists()` | 是否有行匹配。 |
+| `count()` | 查询返回的行数；当 `distinct()`、`groupBy()`、`having()`、`union()`、`limit()` 或 `offset()` 决定了这些行时，把查询作为派生表来计数。 |
+| `max($column)`、`min($column)`、`sum($column)`、`avg($column)` | MySQL 返回的值，例如 DECIMAL 的和是字符串；没有行时为 `null`。它们拒绝被 `count()` 中列出的方法决定了结果行的查询；请改为对 `fromSub()` 查询做聚合。 |
+| `paginate($perPage, $page)` | 一个 `SuperKernel\Mysql\Query\Page`，包含该页的 `items`、总行数 `total`、`perPage`、`page` 和 `lastPage()`，由两条语句读取。 |
+| `chunkById($size, $callback, $column, $key)` | 按唯一且递增的键列排序，把结果行分块传给回调；每块由一条单独的语句读取，从上一块的最后一个键之后开始，直到行读完或回调返回 `false`。返回是否传递了所有块。 |
+| `lazyById($size, $column, $key)` | 逐行返回结果，按 `chunkById()` 的方式分块读取。 |
+| `insert($rows)`、`insertIgnore($rows)` | 插入一个以列为键的行，或一个列相同的行列表；返回插入的行数。`insertIgnore()` 跳过重复唯一键的行。 |
+| `insertGetId($row)` | 插入一行，并以字符串形式返回 MySQL 为它生成的 AUTO_INCREMENT 值。 |
+| `insertUsing($columns, $query)` | 把另一个查询的结果行插入这些列。 |
+| `upsert($rows, $update)` | 插入这些行，并通过 `INSERT … ON DUPLICATE KEY UPDATE` 更新与某行主键或唯一键重复的行。`$update` 列出取插入值的列，或把列映射到一个值或一个 `Expression`；`null` 更新每个插入的列。返回 MySQL 计算的受影响行数：每插入一行计 1，每更新一行计 2，本来就持有这些值的行计 0。 |
+| `update($values)` | 设置以列为键的值、`Expression` 或子查询；返回发生变化的行数。 |
+| `increment($column, $amount, $extra)`、`decrement(…)` | 加上或减去该数量，并设置以列为键的额外值；返回发生变化的行数。 |
+| `delete()` | 删除这些行；返回删除的行数。 |
+| `toSql()`、`bindings()` | `get()` 运行的 SELECT（带 `?` 占位符）及其值。 |
+
+不带条件的 `update()`、`increment()`、`decrement()` 和 `delete()` 会在执行任何语句之前抛出 `LogicException`，除非调用了 `all()`。对于 `upsert()`，MySQL 会检查数据表的每个唯一键，因此它不指定任何键。`chunkById()` 和 `lazyById()` 会自行对查询排序和限制；`$column` 可以带上数据表，例如 `orders.id`，当行中键的名称与列名不同时，由 `$key` 指定。`upsert()` 需要 MySQL 8.0.19 或更高版本，因为它通过别名引用插入的行。该行的列名与数据表相同，因此其更新中的 `Expression` 要用数据表限定数据表的列，例如 `customer_totals.total`；不加限定的名称会抛出 MySQL 错误为 1052 的 `MysqlQueryException`。
+
+下面的示例还会用到这些数据表：
+
+```sql
+CREATE TABLE customer_totals (customer_id INT PRIMARY KEY, total DECIMAL(10, 2) NOT NULL);
+CREATE TABLE jobs (id INT AUTO_INCREMENT PRIMARY KEY, payload VARCHAR(200) NOT NULL, state VARCHAR(16) NOT NULL DEFAULT 'queued');
+```
+
+一个读取订单的服务，保存为 `src/Shop/OrderQueries.php`：
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace Src\Shop;
+
+use DateTimeInterface;
+use SuperKernel\Attribute\Provider;
+use SuperKernel\Mysql\Factory\MysqlFactory;
+use SuperKernel\Mysql\Query\JoinClause;
+use SuperKernel\Mysql\Query\Page;
+use SuperKernel\Mysql\Query\QueryBuilder;
+
+#[Provider(OrderQueries::class)]
+final readonly class OrderQueries
+{
+    public function __construct(private MysqlFactory $mysql)
+    {
+    }
+
+    /** @return list<array<string, mixed>> The customer's latest orders */
+    public function latest(int $customerId, int $count): array
+    {
+        return $this->mysql->get()->table('orders')
+            ->select('id', 'amount')
+            ->where('customer_id', $customerId)
+            ->orderByDesc('id')
+            ->limit($count)
+            ->get();
+    }
+
+    /** @return list<string> The customers who joined since the date and either ordered nothing or carry the prefix */
+    public function newcomers(DateTimeInterface $since, string $prefix): array
+    {
+        return $this->mysql->get()->table('customers')
+            ->where('joined_at', '>=', $since)
+            ->where(static fn (QueryBuilder $query): QueryBuilder => $query
+                ->where('orders', 0)
+                ->orWhere('name', 'LIKE', $prefix . '%'))
+            ->orderBy('name')
+            ->pluck('name');
+    }
+
+    /** @return list<array<string, mixed>> Every customer with each of their orders of at least the amount, or none */
+    public function withLargeOrders(string $minimum): array
+    {
+        return $this->mysql->get()->table('customers', 'c')
+            ->select('c.name', 'o.amount')
+            ->leftJoin('orders AS o', static fn (JoinClause $join): JoinClause => $join
+                ->on('o.customer_id', '=', 'c.id')
+                ->where('o.amount', '>=', $minimum))
+            ->orderBy('c.id')
+            ->orderBy('o.id')
+            ->get();
+    }
+
+    /** @return list<string> The customers who placed an order of at least the amount */
+    public function bigSpenders(string $minimum): array
+    {
+        $database = $this->mysql->get();
+        $buyers = $database->table('orders')->select('customer_id')->where('amount', '>=', $minimum);
+
+        return $database->table('customers')->whereIn('id', $buyers)->orderBy('name')->pluck('name');
+    }
+
+    public function page(int $page): Page
+    {
+        return $this->mysql->get()->table('orders')->orderBy('id')->paginate(20, $page);
+    }
+
+    /** @param callable(non-empty-list<array<string, mixed>>): void $export */
+    public function exportAll(callable $export): void
+    {
+        $this->mysql->get()->table('orders')->select('id', 'customer_id', 'amount')->chunkById(500, $export);
+    }
+
+    public function total(int $customerId): string
+    {
+        $total = $this->mysql->get()->table('orders')
+            ->where('customer_id', $customerId)
+            ->timeout(30.0)
+            ->sum('amount');
+
+        return (string) ($total ?? '0.00');
+    }
+}
+```
+
+一页包含响应所需的内容：
+
+```php
+$page = $orderQueries->page(2);
+
+printf("%d orders, page %d of %d\n", $page->total, $page->page, $page->lastPage());
+foreach ($page->items as $order) {
+    printf("#%d %s\n", $order['id'], $order['amount']);
+}
+```
+
+一个写入数据的服务，保存为 `src/Shop/OrderWriter.php`：
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace Src\Shop;
+
+use SuperKernel\Attribute\Provider;
+use SuperKernel\Mysql\Database;
+use SuperKernel\Mysql\Factory\MysqlFactory;
+use SuperKernel\Mysql\Query\Expression;
+
+#[Provider(OrderWriter::class)]
+final readonly class OrderWriter
+{
+    public function __construct(private MysqlFactory $mysql)
+    {
+    }
+
+    public function place(int $customerId, string $amount): int
+    {
+        return $this->mysql->get()->transaction(static function (Database $database) use ($customerId, $amount): int {
+            $orderId = (int) $database->table('orders')->insertGetId([
+                'customer_id' => $customerId,
+                'amount'      => $amount,
+            ]);
+            $database->table('customers')->where('id', $customerId)->increment('orders');
+            $database->table('customer_totals')->upsert(
+                [['customer_id' => $customerId, 'total' => $amount]],
+                ['total' => Expression::raw('customer_totals.total + ?', [$amount])],
+            );
+
+            return $orderId;
+        });
+    }
+
+    public function discount(int $orderId, string $factor): int
+    {
+        return $this->mysql->get()->table('orders')
+            ->where('id', $orderId)
+            ->update(['amount' => Expression::raw('ROUND(amount * ?, 2)', [$factor])]);
+    }
+
+    /** @param list<string> $payloads */
+    public function enqueue(array $payloads): int
+    {
+        return $this->mysql->get()->table('jobs')->insert(
+            array_map(static fn (string $payload): array => ['payload' => $payload], $payloads),
+        );
+    }
+
+    /** @return list<array<string, mixed>> Queued jobs that no other worker holds, now marked as running */
+    public function claim(int $count): array
+    {
+        return $this->mysql->get()->transaction(static function (Database $database) use ($count): array {
+            $jobs = $database->table('jobs')
+                ->where('state', 'queued')
+                ->orderBy('id')
+                ->limit($count)
+                ->lockForUpdate()
+                ->skipLocked()
+                ->get();
+
+            if ([] !== $jobs) {
+                $database->table('jobs')->whereIn('id', array_column($jobs, 'id'))->update(['state' => 'running']);
+            }
+
+            return $jobs;
+        });
+    }
+}
+```
+
+`place()` 用一条语句把金额加到客户的总额上，或者在第一笔订单时插入总额。在 `claim()` 中，一个工作进程锁定的任务在它的事务结束之前会被其他工作进程跳过，因此并发的工作进程绝不会认领同一个任务。
+
+`toSql()` 和 `bindings()` 显示查询发送的内容：
+
+```php
+$query = $database->table('orders')->where('customer_id', 7)->orderByDesc('id')->limit(5);
+
+echo $query->toSql(), PHP_EOL;
+var_dump($query->bindings());
+```
+
+它会输出：
+
+```text
+SELECT * FROM `orders` WHERE `customer_id` = ? ORDER BY `id` DESC LIMIT ?
+array(2) {
+  [0]=>
+  int(7)
+  [1]=>
+  int(5)
+}
+```
+
 ### 事务
 
 `transaction(callable $callback)` 以数据库为参数运行回调：回调返回时提交，抛出异常时回滚并重新抛出该异常，并返回回调的结果。在已有事务中，它改为设置一个保存点，因此嵌套的 `transaction()` 可以单独失败，而外层事务继续。`beginTransaction()`、`commit()`、`rollBack()`、`inTransaction()` 和 `transactionLevel()` 可以手动控制同样的事务。
+
+`afterCommit(callable $callback)` 在事务提交后运行回调，`afterRollBack(callable $callback)` 在事务回滚时运行回调。回调加入最内层的未结束层级。释放保存点时（嵌套的 `transaction()` 返回时就会这样做），该层级的回调交给外层层级；回滚一个层级会运行它的 `afterRollBack` 回调并丢弃它的 `afterCommit` 回调；最外层事务的提交会在其数据行提交之后运行 `afterCommit` 回调。在事务之外，`afterCommit` 回调会立即运行，`afterRollBack` 回调会被忽略。回调按添加的顺序运行，即使前面的回调失败，后面的每个回调也都会运行。
+
+下面的 `ConfirmationMailer` 代表你自己的发送邮件的服务。一个只在订单提交后才发送确认邮件、并在进程中某个客户的结账运行期间拒绝该客户第二次结账的结账服务，保存为 `src/Shop/Checkout.php`：
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace Src\Shop;
+
+use DomainException;
+use SuperKernel\Attribute\Provider;
+use SuperKernel\Mysql\Database;
+use SuperKernel\Mysql\Factory\MysqlFactory;
+
+#[Provider(Checkout::class)]
+final class Checkout
+{
+    /** @var array<int, true> The customers whose checkout runs in this process */
+    private array $running = [];
+
+    public function __construct(private readonly MysqlFactory $mysql, private readonly ConfirmationMailer $mailer)
+    {
+    }
+
+    public function place(int $customerId, string $amount): int
+    {
+        return $this->mysql->get()->transaction(function (Database $database) use ($customerId, $amount): int {
+            if (isset($this->running[$customerId])) {
+                throw new DomainException('A checkout of this customer is already running.');
+            }
+
+            $this->running[$customerId] = true;
+            $finish = function () use ($customerId): void {
+                unset($this->running[$customerId]);
+            };
+            $database->afterRollBack($finish);
+
+            $orderId = (int) $database->table('orders')->insertGetId([
+                'customer_id' => $customerId,
+                'amount'      => $amount,
+            ]);
+            $database->table('customers')->where('id', $customerId)->increment('orders');
+
+            $database->afterCommit($finish);
+            $database->afterCommit(fn () => $this->mailer->sendConfirmation($orderId));
+
+            return $orderId;
+        });
+    }
+}
+```
+
+订单失败时，回滚会运行 `$finish` 并丢弃两个 `afterCommit` 回调，因此不会发出邮件。
+
+协程结束时如果回调所在的层级仍未结束，`afterRollBack` 回调也会在其连接关闭之后运行，最内层的层级最先运行；此时运行的回调不能再使用该协程的数据库。在服务器结束了事务之后（例如发生死锁或隐式提交），以及在提交超过时限之后，层级也会在这里回滚。这时即使服务器已经提交了数据行，它的 `afterRollBack` 回调也会运行，因此这些回调并不意味着什么都没有写入。
+
+回调的失败会在每个回调都运行之后，作为一个 `SuperKernel\Mysql\Exception\TransactionCallbackException` 一起抛出。它的 `committed` 表示事务是否已提交：`afterCommit` 回调为 `true`，`afterRollBack` 回调为 `false`。它的 `failures` 按回调运行的顺序列出每个失败，第一个失败同时也是它的前一个异常。无论如何，提交都保持有效。抛出它的位置是：
+
+- `commit()` 和 `transaction()`，在最外层提交之后；
+- `afterCommit()`，当它在事务之外立即运行回调时；
+- `rollBack()`，在回滚之后，除非回滚本身失败；
+- 连接池的下一次借用或 `MysqlPool::close()`，针对协程结束时运行的回调。
+
+当 `transaction()` 的回调失败时，`transaction()` 重新抛出的是该失败，而不是其回滚所运行的 `afterRollBack` 回调的失败。
 
 `transaction()` 的回调只能提交或回滚它自己开始的事务。回调结束了它所在的事务，或者遗留了未结束的事务时，`transaction()` 会抛出 `LogicException`，回滚回调遗留的事务，并且绝不提交并非由它开始的事务。
 
@@ -186,9 +545,26 @@ for ($attempt = 1; ; ++$attempt) {
 }
 ```
 
+`TransactionCallbackException` 不是 `MysqlQueryException`，因此这个循环绝不会捕获它。`committed` 为 true 时，事务绝不能再次运行；请改为处理或报告失败的副作用：
+
+```php
+try {
+    $orderId = $checkout->place($customerId, $amount);
+} catch (TransactionCallbackException $exception) {
+    if (!$exception->committed) {
+        throw $exception;
+    }
+
+    // The order is committed; only a callback after the commit failed.
+    foreach ($exception->failures as $failure) {
+        error_log('An order confirmation failed: ' . $failure->getMessage());
+    }
+}
+```
+
 ### 语句超时
 
-不设限制时，语句等待 MySQL 的时间最长可达 PHP 的 `mysqlnd.net_read_timeout`，默认为一天，因此静默的服务器或永不结束的语句会让协程等待同样久。`statementTimeout` 限制一个条目的每条语句，包括 `EntityManager` 的语句；`timeout:` 则为单次调用替换它：
+不设限制时，语句等待 MySQL 的时间最长可达 PHP 的 `mysqlnd.net_read_timeout`，默认为一天，因此静默的服务器或永不结束的语句会让协程等待同样久。`statementTimeout` 限制一个条目的每条语句，包括查询构造器和 `EntityManager` 的语句；`timeout:` 为单次调用替换它，`timeout()` 则为查询构造器的单个查询替换它：
 
 ```php
 $config = new MysqlConfig(poolOption: $poolOption, database: 'shop', statementTimeout: 5.0);
@@ -339,7 +715,7 @@ public function settings(): array
 
 ### 关闭
 
-在应用关闭期间注入 `MysqlPool`，并在协程中调用 `close()`。它会永久关闭所有连接池：之后的借用会抛出 `The MySQL pool is closed.` 仍被借用的连接会在它们的协程中完成工作，并在协程结束时被关闭。归还某个协程的连接时发生的失败会被保留，并由下一次借用或 `close()` 抛出一次。
+在应用关闭期间注入 `MysqlPool`，并在协程中调用 `close()`。它会永久关闭所有连接池：之后的借用会抛出 `The MySQL pool is closed.` 仍被借用的连接会在它们的协程中完成工作，并在协程结束时被关闭。归还某个协程的连接时发生的失败会被保留，并由下一次借用或 `close()` 抛出一次。它可能是该协程遗留的未结束事务的 `afterRollBack` 回调所引起的 `TransactionCallbackException`。
 
 ### 进程与线程
 
@@ -378,6 +754,8 @@ public function settings(): array
 | 在服务器已结束的事务中继续工作 | `The MySQL server ended the transaction, such as on a deadlock or an implicit commit; roll it back to where it began before running statements.`（`MysqlQueryException`，SQLSTATE `25000`） |
 | 没有事务时提交或回滚 | `No MySQL transaction is active.`（`LogicException`） |
 | 不平衡的 `transaction()` 回调 | `A transaction() callback must commit or roll back the transactions it begins, and no other.`（`LogicException`） |
+| `afterCommit` 回调失败 | `The MySQL transaction committed, but 1 afterCommit callback failed; the first failed with: …`（`TransactionCallbackException`，`committed` 为 true） |
+| `afterRollBack` 回调失败 | `The MySQL transaction ended without a commit here, and 2 afterRollBack callbacks failed; the first failed with: …`（`TransactionCallbackException`，`committed` 为 false） |
 | `close()` 之后借用 | `The MySQL pool is closed.`（`LogicException`） |
 | 在其他进程或线程中使用连接池 | `A MySQL pool cannot be shared between processes or threads.`（`PoolException`） |
 | 无效的实体映射 | 例如 `… marks no column as its id.`（`EntityMappingException`） |
@@ -386,6 +764,44 @@ public function settings(): array
 | 更新读出时缺少部分列的实体 | `The … was read without all of its columns, so updating it would overwrite the ones it lacks; read it with find() or findBy() first.`（`EntityMappingException`） |
 
 未标明类的消息属于 `SuperKernel\Mysql\Exception\InvalidMysqlConfigurationException`，会在创建连接池之前抛出。`SuperKernel\Mysql\Exception` 中的异常都实现了它的 `MysqlExceptionInterface`。
+
+查询构造器会拒绝它无法安全写出的内容。其中未标明类的消息属于 `InvalidArgumentException`：
+
+| 情形 | 消息 |
+| --- | --- |
+| 不是查询构造器接受的名称的文本 | `The query builder takes "…" for no MySQL name; write such SQL as an Expression.`，别名或插入的列为 `The query builder takes "…" for no MySQL name without a table; write such SQL as an Expression.`，`*` 之类的数据表为 `The query builder takes "…" for no MySQL table.` |
+| 其他比较运算符 | `A MySQL comparison operator must be one of =, <>, !=, <, <=, >, >=, <=>, LIKE, and NOT LIKE; "…" was given.` |
+| 与 `null` 比较 | `A MySQL comparison with null matches no row; use whereNull() or whereNotNull() instead.` |
+| 与数组比较 | `A MySQL comparison takes one value; use whereIn() for a list.` |
+| IN 列表中的 `null` | `A MySQL IN condition never matches null; add whereNull() or orWhereNull() for it.` |
+| 不是列表的 IN 值 | `The values of a MySQL IN condition must be a list.` |
+| BETWEEN 的边界为 `null` | `The bounds of a MySQL BETWEEN condition must not be null.` |
+| 没有添加任何条件的条件回调 | `A group of MySQL conditions must add at least one condition.` |
+| 返回值不是其查询的条件回调 | `A condition callback must return the query that it built.` |
+| 返回其他值的连接回调，或没有条件的连接子句 | `A join callback must return the JoinClause that it built, with at least one condition; use crossJoin() for a join without one.` |
+| 按列连接时缺少运算符和第二列 | `A MySQL join on a column needs an operator and a second column, or a callback that builds its condition.` |
+| `Expression` 的绑定值以名称为键 | `The bindings of a MySQL expression must be a list for its ? placeholders.` |
+| 其他排序方向 | `A MySQL order direction must be ASC or DESC.` |
+| 负数的限制或偏移 | `A MySQL query limit must not be negative.` 或 `A MySQL query offset must not be negative.` |
+| 小于 1 的块大小 | `A MySQL chunk size must be at least 1.` |
+| 小于 1 的页大小或页码 | `A page size and a page number must be at least 1.` |
+| 没有行的插入 | `A MySQL insert needs at least one row.` |
+| 插入中某行没有以列为键的值 | `Each row of a MySQL insert must hold values keyed by column.` |
+| 插入中各行的列不同 | `Every row of a MySQL insert must have the same columns.` |
+| 用列表调用 `insertGetId()` | `insertGetId() inserts one row keyed by column.` |
+| 没有列的 `insertUsing()` | `A MySQL insert from a query needs the columns that it fills.` |
+| 没有以列为键的值的 `update()` | `A MySQL update needs values keyed by column.` |
+| 更新为空的 `upsert()` | `A MySQL upsert needs at least one column to update, or null for all.` |
+| 要更新的列不是名称的 `upsert()` | `A MySQL upsert lists the columns to update by name.` |
+| 不带条件也没有 `all()` 的更新或删除 | `A MySQL update or delete without a condition needs ->all().`（`LogicException`） |
+| 通过没有数据表的查询或 `fromSub()` 写入 | `A MySQL insert, update, or delete needs a table; a query from a derived table or from none writes nothing.`（`LogicException`） |
+| 没有限制的偏移 | `A MySQL query offset needs a limit.`（`LogicException`） |
+| 没有可连接数据表的连接 | `A MySQL join needs a table in FROM to join.`（`LogicException`） |
+| 没有加锁的 `skipLocked()` 或 `noWait()` | `skipLocked() and noWait() need lockForUpdate() or sharedLock() first.`（`LogicException`） |
+| 对带限制的查询调用 `paginate()` | `paginate() limits the query itself; leave out limit() and offset().`（`LogicException`） |
+| 对已排序或带限制的查询调用 `chunkById()` 或 `lazyById()` | `chunkById() and lazyById() order and limit the query themselves; leave out orderBy(), limit(), and offset().`（`LogicException`） |
+| 行中没有键时调用 `chunkById()` 或 `lazyById()` | `chunkById() and lazyById() need the key "id" in every row.`（`LogicException`） |
+| 对结果行已被决定的查询调用 `max()`、`min()`、`sum()` 或 `avg()` | `max() needs a query without distinct(), groupBy(), having(), union(), limit(), and offset(); aggregate a fromSub() query instead.`，以方法命名（`LogicException`） |
 
 ## 与其他包的关系
 
@@ -402,6 +818,14 @@ public function settings(): array
 **不要把会话状态留在连接上。** 用户变量、`SET SESSION` 的值、临时表和锁会到达下一个借用该连接的协程。请撤销它们，或者使用会废弃连接的 `pdo()`。
 
 **不要在事务中捕获死锁后继续该事务。** 服务器已经回滚了它；在它回滚到开始之处以前，它之后的语句都会被拒绝。请整体重试该事务。
+
+**不要因为任何离开事务的异常而重试事务。** 只重试 SQLSTATE 为 `40001` 的 `MysqlQueryException`。`TransactionCallbackException` 报告的是一个已经结束的事务的回调，`committed` 为 true 时，该事务已经写入了它的数据行。
+
+**不要丢弃构建方法的返回值。** 单独调用 `$query->where(...)` 不会改变任何东西，以这种方式构建的更新或删除会因为没有 `all()` 而被拒绝。请保留返回值：`$query = $query->where(...)`。
+
+**不要把输入放进 SQL 文本。** 请把它作为值传入，或作为 `Expression` 的绑定值传入，绝不要放在 `Expression` 或 `...Raw()` 方法的文本中。
+
+**不要指望 `upsert()` 只针对一个唯一键。** MySQL 会检查数据表的每个主键和唯一键，即使插入的行与多行的键重复，也只更新其中一行。请让数据表只有一个可能被这些行重复的唯一键。
 
 **不要未经检查就重复执行超时的写入。** 在事务之外或在提交时，它可能已经生效。请先读取数据，或者让该写入可以安全地重复执行，例如使用唯一键。
 
