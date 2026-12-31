@@ -8,11 +8,11 @@
 
 ## 用途
 
-`super-kernel/orm` 用注解把普通的类映射到数据表，并通过 `EntityManager`、实体查询和仓储把它们作为实体读取和写入。它运行在 [`super-kernel/mysql`](mysql.md) 之上：实体使用它的配置条目和连接池，以及协程中其条目的 `Database`，因此会参与它的事务。在一个协程中，每个数据行只有一个实体对象，更新只写入发生变化的列。它支持的唯一数据库是 MySQL 8.0.19 或更高版本。
+`super-kernel/orm` 用注解把普通的类映射到数据表，并通过 `EntityManager`、实体查询和仓储把它们作为实体读取和写入，它们的关联以预加载方式加载。它运行在 [`super-kernel/mysql`](mysql.md) 之上：实体使用它的配置条目和连接池，以及协程中其条目的 `Database`，因此会参与它的事务。在一个协程中，每个数据行只有一个实体对象，更新只写入发生变化的列。它支持的唯一数据库是 MySQL 8.0.19 或更高版本。
 
 用 `composer require super-kernel/orm` 安装它，这也会安装 `super-kernel/mysql`，并按 mysql 页面的[声明连接](mysql.md#声明连接)一节声明连接。`EntityManager` 是从构建元数据中找到的：安装本包后请重新运行 `skernel build`，或者用会先构建的 `skernel run` 启动。实体类不需要构建，因为映射会在首次使用该类时从类中读取。
 
-本包不提供 MySQL 以外的数据库、实体之间的关联、延迟加载、复合主键、实体之间的继承、通过实体查询更新或删除多行、推迟写入的工作单元、Active Record 基类或静态代理：每次写入都立即执行。数据库结构迁移由 [`super-kernel/mysql-migration`](mysql-migration.md) 执行。
+本包不提供 MySQL 以外的数据库、延迟加载、多对多关联、随所属实体一起保存关联实体、复合键、实体之间的继承、通过实体查询更新或删除多行、推迟写入的工作单元、Active Record 基类或静态代理：每次写入都立即执行。数据库结构迁移由 [`super-kernel/mysql-migration`](mysql-migration.md) 执行。
 
 ## 能力
 
@@ -27,6 +27,7 @@
 | `#[Id(generated: true)]` | 属性 | 主键列，它同样需要 `#[Column]`；`generated: false` 声明一个不由 MySQL 生成的主键。 |
 | `#[CreatedAt]` | 属性 | 不持有日期时由 `insert()` 设置的日期列；见[时间戳](#时间戳)。 |
 | `#[UpdatedAt]` | 属性 | 不持有日期时由 `insert()` 设置、并由每次写入其他列的更新设置的日期列。 |
+| `#[BelongsTo(Related::class, foreignKey: 'property')]`、`#[HasOne(...)]`、`#[HasMany(...)]` | 属性 | 到另一个实体的[关联](#关联)，它不写入任何列。 |
 
 没有列类型的列属性只有一个声明类型：`int`、`float`、`string`、`bool`、对应 JSON 列的 `array`、`DateTimeImmutable` 或 `DateTimeInterface`，或者一个回退枚举，每种都可以为可空类型。生成型主键是默认值为 `null` 或没有默认值的 `int` 或 `string`。映射在首次使用该类时读取并检查，无效的映射会抛出 `SuperKernel\Orm\Exception\EntityMappingException`，不存在的类或未声明 `#[Table]` 的类也是如此。
 
@@ -236,6 +237,8 @@ $entities->save($ticket);                      // nothing changed: no statement,
 | `query($class, $sql, $bindings)` | 由任意 SQL 的结果行构成的实体。 |
 | `from($class)` | 该类的[实体查询](#实体查询)。 |
 | `repository($class)` | 该类的[仓储](#仓储)。 |
+| `load($entities, ...$relations)` | 为已经读取的同一个类的实体加载[关联](#关联)。 |
+| `isLoaded($entity, $relation)` | 该关联属性是否已被设置。 |
 | `insert($entity)` | 插入该行；为 `null` 或未初始化的生成型主键会获得 MySQL 的 AUTO_INCREMENT 值。 |
 | `update($entity)` | 更新自实体被读取或写入以来发生变化的列；对既未被读取也未被写入的实体，更新每一列。 |
 | `save($entity)` | 更新被读取或写入过且有主键的实体；否则插入生成型主键为 `null` 或未初始化的实体，对生成型主键持有值的实体则更新每一列。 |
@@ -246,7 +249,7 @@ $entities->save($ticket);                      // nothing changed: no statement,
 
 条件是以属性名为键的值：普通值用 `=` 匹配，`null` 用 `IS NULL` 匹配，列表用 `IN` 匹配，列表中的 `null` 也会匹配 `NULL`。每个值都必须与它的列相符，这样 MySQL 比较时不会做转换：整数列用 `int` 或其数字字符串，文本列用 `string` 或 `int`，此外还有 `bool`、`DateTimeInterface`、该属性枚举的成员或值，或者列类型能转换的值；其他值会抛出继承 PHP `InvalidArgumentException` 的 `SuperKernel\Orm\Exception\InvalidEntityArgumentException`。排序是以属性名为键的 `ASC` 或 `DESC`。JSON 列不能作为条件。
 
-实体在创建时不调用构造函数，只设置结果行中有对应列的属性。日期按数据库的时区读取，并且只接受精确的 `DATE`、`DATETIME` 和 `TIMESTAMP` 文本。`query()` 读出时缺少部分列的实体不会成为其数据行的对象，并且只更新发生变化的列。JSON 列映射为数组：对象成为关联数组，列表成为列表，因此空对象或键为从 `0` 开始的连续整数的对象会读成列表，超出 PHP 范围的整数会被拒绝。
+实体在创建时不调用构造函数，只设置结果行中有对应列的属性。日期按数据库的时区读取，并且只接受精确的 `DATE`、`DATETIME` 和 `TIMESTAMP` 文本。`query()` 读出时缺少部分列的实体只更新发生变化的列，并且与其数据行的对象相互独立，见[标识映射](#标识映射)。JSON 列映射为数组：对象成为关联数组，列表成为列表，因此空对象或键为从 `0` 开始的连续整数的对象会读成列表，超出 PHP 范围的整数会被拒绝。
 
 ### 标识映射
 
@@ -265,7 +268,22 @@ $entities->detach($customer);
 var_dump($customer === $entities->find(Customer::class, $id)); // bool(false): a new object
 ```
 
-`detach()` 忘记一个实体，`clear()` 忘记协程的每个实体，`clear('archive')` 忘记 `Table` 指定条目 `archive` 的实体，长时间运行的协程可以这样释放内存。`delete()` 忘记该行的实体，无论传入的是哪个对象。其他每个协程，包括子协程，都有自己的对象。某个事务中如果有语句读取或写入了该条目的实体，那么该事务的回滚，包括回滚到保存点，会忘记协程中该条目的每个实体；这些对象保留它们的值和主键，它们的下一次更新会再次写入读取过的每一列，因为数据行的内容已无从得知。
+`detach()` 忘记一个实体，`clear()` 忘记协程的每个实体，`clear('archive')` 忘记 `Table` 指定条目 `archive` 的实体，长时间运行的协程可以这样释放内存。`delete()` 忘记该行的实体，无论传入的是哪个对象。其他每个协程，包括子协程，都有自己的对象。某个事务中如果有语句读取或写入了该条目的实体，那么该事务的回滚，包括回滚到保存点，会忘记协程中该条目的每个实体；这些对象保留它们的值和主键，它们的下一次更新会再次写入读取过的每一列，因为数据行的内容已无从得知。某个事务或保存点中如果没有语句读取或写入该条目的实体，例如只执行了 SQL，那么它的回滚会保留这些实体。
+
+只有持有完整数据行的实体才会成为其数据行的对象。在没有持有该行对象的协程中，`query()` 读出时缺少部分列的实体与该行相互独立，写入之后也是如此：`update()` 和 `save()` 写入发生变化的列，随后 `find()` 会把该行读入另一个对象，该对象持有数据行的值。一旦它持有每一列，它就会取代其他对象，成为其数据行的对象：在 `refresh()` 之后，或者在它的写入覆盖了它未读取的每一列之后。
+
+```php
+[$partial] = $entities->query(Customer::class, 'SELECT id, name FROM customers WHERE id = ?', [$id]);
+$partial->name = 'Ada Lovelace';
+$entities->save($partial);                                    // UPDATE customers SET name = ? WHERE id = ?
+
+$customer = $entities->find(Customer::class, $id);
+var_dump($customer === $partial);                             // bool(false): find() read the row into its own object
+echo $customer->name, ', ', $customer->orders, PHP_EOL;       // Ada Lovelace and the row's orders count, not the default 0
+
+$entities->refresh($partial);                                 // now it holds every column
+var_dump($partial === $entities->find(Customer::class, $id)); // bool(true): the object of its row from now on
+```
 
 ### 变更跟踪
 
@@ -283,7 +301,7 @@ $entities->save($customer);    // nothing changed: no statement
 
 ### 实体查询
 
-`from($class)` 开始一个不可变的 `SuperKernel\Orm\EntityQuery`，它使用属性名而不是列名：每个方法都返回一个新的查询。`where()` 给出两个参数时用 `=` 比较，给出三个参数时用指定的运算符比较；给 `where()` 和 `orWhere()` 传入闭包时，闭包在它收到的查询上构建的条件会作为一个带括号的分组加入，闭包返回该查询。`whereNull()`、`whereNotNull()` 及其 `or` 形式、`whereIn()` 和 `whereNotIn()`（空列表分别不匹配任何行或匹配每一行），以及包含两端边界的 `whereBetween()`，接受与 `findBy()` 相同的条件。`whereRaw()` 和 `orWhereRaw()` 加入带绑定值的 SQL，其中写的是列名而不是属性名。与 `null` 的比较会被拒绝：请使用 `whereNull()`。`orderBy()`、`orderByDesc()`、`limit()` 和 `offset()` 决定结果，`lockForUpdate()` 和 `sharedLock()` 锁定读取的行，直到事务结束。
+`from($class)` 开始一个不可变的 `SuperKernel\Orm\EntityQuery`，它使用属性名而不是列名：每个方法都返回一个新的查询。`where()` 给出两个参数时用 `=` 比较，给出三个参数时用指定的运算符比较；给 `where()` 和 `orWhere()` 传入闭包时，闭包在它收到的查询上构建的条件会作为一个带括号的分组加入，闭包返回该查询。`whereNull()`、`whereNotNull()` 及其 `or` 形式、`whereIn()` 和 `whereNotIn()`（空列表分别不匹配任何行或匹配每一行），以及包含两端边界的 `whereBetween()`，接受与 `findBy()` 相同的条件。`whereRaw()` 和 `orWhereRaw()` 加入带绑定值的 SQL，其中写的是列名而不是属性名。与 `null` 的比较会被拒绝：请使用 `whereNull()`。`orderBy()`、`orderByDesc()`、`limit()` 和 `offset()` 决定结果，`lockForUpdate()` 和 `sharedLock()` 锁定读取的行，直到事务结束。`with()` 指定随实体一起加载的[关联](#关联)。
 
 `get()` 返回实体，`first()` 返回第一个实体或 `null`，`firstOrFail()` 返回第一个实体，否则抛出 `EntityNotFoundException`，`count()` 返回行数，`exists()` 返回是否存在匹配的行；`get()`、`count()` 和 `exists()` 会在任何语句执行之前拒绝没有限制的偏移量。`paginate($perPage, $page)` 用两条语句读取一页并统计所有行，返回带有 `items`、`total`、`perPage`、`page` 和 `lastPage()` 的 `SuperKernel\Orm\Page`，没有实体时 `lastPage()` 为 `1`；`Page` 不了解 URL 或请求。`paginate()` 自己限制查询，因此会拒绝带有 `limit()` 或 `offset()` 的查询。
 
@@ -358,6 +376,176 @@ final readonly class CustomerRepository
 ```
 
 仓储不持有数据库，因此容器在协程之间共享的服务可以保留它：每次调用都使用发起调用的协程的数据库。
+
+### 关联
+
+`SuperKernel\Orm\Attribute` 的 `BelongsTo`、`HasOne` 和 `HasMany` 声明实体之间的关联，关联以预加载方式加载：由实体查询的 `with()` 或 `EntityManager::load()` 请求加载，访问属性从不执行语句。本包不提供延迟加载、多对多关联、随所属实体一起保存关联实体以及复合键。
+
+| 注解 | 属性类型 | 把实体关联到 |
+| --- | --- | --- |
+| `#[BelongsTo(Customer::class, foreignKey: 'customerId', ownerKey: null)]` | `?Customer` | 它的外键属性指向的那一个实体，例如订单关联到它的客户。 |
+| `#[HasOne(Shipment::class, foreignKey: 'orderId', ownerKey: null)]` | `?Shipment` | 外键属性指向它的那一个实体，例如订单关联到它的发货单；有多个时取约束顺序中的第一个。 |
+| `#[HasMany(OrderLine::class, foreignKey: 'orderId', ownerKey: null)]` | `array` | 外键属性指向它的实体列表，例如订单关联到它的订单行。 |
+
+`foreignKey` 指定持有外键的属性：对 `BelongsTo` 是声明它的实体上的属性，对 `HasOne` 和 `HasMany` 是关联实体上的属性。`ownerKey` 指定外键所持有的另一侧的属性，为 `null` 时是主键。两者指定的都是列属性而不是列名，并且必须持有相同的列类型，且不能是 JSON：相同的内置类型、枚举或列类型类。关联属性不是列，既不是静态属性也不是只读属性，也不声明默认值；对一关联的类型是可空的关联类，或它所继承的类或实现的接口，`HasMany` 的类型是 `array`。在加载设置它之前它保持未初始化，因此提前读取会抛出 PHP 的 `Error`“must not be accessed before initialization”，`isLoaded($entity, 'customer')` 可以判断它是否已被设置。属性在首次使用其类时检查，键在首次使用该关联时检查，因此拼错的 `foreignKey` 会在该关联第一次 `with()`、`load()` 或 `isLoaded()` 时抛出 `EntityMappingException`。
+
+本节的示例在 `orders` 表之外再加两张表：
+
+```sql
+CREATE TABLE order_lines (id INT AUTO_INCREMENT PRIMARY KEY, order_id INT NOT NULL, product VARCHAR(80) NOT NULL, quantity INT NOT NULL);
+CREATE TABLE shipments (id INT AUTO_INCREMENT PRIMARY KEY, order_id INT NOT NULL UNIQUE, carrier VARCHAR(40) NOT NULL);
+```
+
+带有客户、订单行和发货单的订单，保存为 `src/Shop/Order.php`：
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace Src\Shop;
+
+use SuperKernel\Orm\Attribute\BelongsTo;
+use SuperKernel\Orm\Attribute\Column;
+use SuperKernel\Orm\Attribute\HasMany;
+use SuperKernel\Orm\Attribute\HasOne;
+use SuperKernel\Orm\Attribute\Id;
+use SuperKernel\Orm\Attribute\Table;
+
+#[Table('orders')]
+final class Order
+{
+    #[Id]
+    #[Column]
+    public ?int $id = null;
+
+    #[Column('customer_id')]
+    public int $customerId;
+
+    #[Column]
+    public string $amount;
+
+    #[BelongsTo(Customer::class, foreignKey: 'customerId')]
+    public ?Customer $customer;
+
+    /** @var list<OrderLine> */
+    #[HasMany(OrderLine::class, foreignKey: 'orderId')]
+    public array $lines;
+
+    #[HasOne(Shipment::class, foreignKey: 'orderId')]
+    public ?Shipment $shipment;
+}
+```
+
+订单中的一行，保存为 `src/Shop/OrderLine.php`：
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace Src\Shop;
+
+use SuperKernel\Orm\Attribute\BelongsTo;
+use SuperKernel\Orm\Attribute\Column;
+use SuperKernel\Orm\Attribute\Id;
+use SuperKernel\Orm\Attribute\Table;
+
+#[Table('order_lines')]
+final class OrderLine
+{
+    #[Id]
+    #[Column]
+    public ?int $id = null;
+
+    #[Column('order_id')]
+    public int $orderId;
+
+    #[Column]
+    public string $product;
+
+    #[Column]
+    public int $quantity;
+
+    #[BelongsTo(Order::class, foreignKey: 'orderId')]
+    public ?Order $order;
+}
+```
+
+订单的发货单，保存为 `src/Shop/Shipment.php`：
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace Src\Shop;
+
+use SuperKernel\Orm\Attribute\Column;
+use SuperKernel\Orm\Attribute\Id;
+use SuperKernel\Orm\Attribute\Table;
+
+#[Table('shipments')]
+final class Shipment
+{
+    #[Id]
+    #[Column]
+    public ?int $id = null;
+
+    #[Column('order_id')]
+    public int $orderId;
+
+    #[Column]
+    public string $carrier;
+}
+```
+
+`with()` 接受关联路径：`'customer'` 加载每个订单的客户，`'order.customer'` 加载每个订单行的订单以及该订单的客户。数组以路径为键给出约束 `Closure(EntityQuery): EntityQuery`；它收到关联类的查询并返回该查询。约束可以加入条件，这些条件在关联的键之下组成一个分组，因此 `orWhere()` 无法扩大关联的范围；还可以加入排序、`lockForUpdate()` 或 `sharedLock()`，以及它自己的 `with()`，但不能加入 `limit()` 或 `offset()`，因为它们会把所有实体合在一起计数。指向不存在的关联的路径会在给出时抛出 `EntityMappingException`，同一路径后给出的约束会替换先给出的约束。`get()`、`first()`、`firstOrFail()` 和 `paginate()` 会加载它们返回的实体的关联。
+
+```php
+use SuperKernel\Orm\EntityQuery;
+
+$orders = $entities->from(Order::class)
+    ->with('customer', 'shipment', [
+        'lines' => fn (EntityQuery $query) => $query->where('quantity', '>=', 2)->orderBy('product'),
+    ])
+    ->orderBy('id')
+    ->get();                         // four statements: orders, then customers, shipments, and order lines
+
+foreach ($orders as $order) {
+    echo $order->customer->name, ': ', count($order->lines), ' lines of two or more, ',
+        $order->shipment?->carrier ?? 'not shipped', PHP_EOL;
+}
+var_dump($orders[0]->customer === $entities->find(Customer::class, $orders[0]->customerId)); // bool(true)
+```
+
+在查询自身的语句之后，每条路径中的每个关联对每 1000 个不同的键执行一条语句，在关联实体所属条目的协程数据库上执行，因此处于它的事务中；所有键都为 null 时不执行语句。约束对每个关联和每次加载执行一次，即使没有任何实体持有键。每次加载都会在每个实体上设置关联，之前加载过的也会再次设置：没有匹配的行时设为 `[]` 或 `null`，键为 null 时也是如此。关联实体经过标识映射，每个都是协程中其数据行的对象，按其持有的状态返回；即使每个关联行都已映射，语句也会执行，这样关联反映的是当前匹配的行。未初始化的键属性会被拒绝。
+
+`load($entities, ...$relations)` 以同样的形式，为已经读取的同一个类的实体加载关联：
+
+```php
+$lines = $entities->from(OrderLine::class)->with('order.customer')->get(); // three statements
+echo $lines[0]->product, ' for ', $lines[0]->order->customer->name, PHP_EOL;
+
+$order = $entities->find(Order::class, $orderId);
+var_dump($entities->isLoaded($order, 'lines'));  // bool(false): reading $order->lines raises Error
+$entities->load($order, 'lines', 'shipment');    // two statements
+var_dump($entities->isLoaded($order, 'lines'));  // bool(true)
+```
+
+#### 关联与写入
+
+关联不写入任何列，任何写入都不会保存关联实体：由外键属性决定。改变外键的写入会卸载外键不再指向的已加载 `BelongsTo`，`refresh()` 也是如此，因此实体从不显示其键不指向的关联实体。不改变键的写入会在任何语句执行之前以 `InvalidEntityArgumentException` 拒绝这样的 `BelongsTo`。被写入实体的 `HasOne` 和 `HasMany` 保持原样。
+
+```php
+$order = $entities->from(Order::class)->with('customer')->where('id', $orderId)->firstOrFail();
+$order->customerId = $otherCustomerId;
+$entities->save($order);                           // UPDATE orders SET customer_id = ? WHERE id = ?
+var_dump($entities->isLoaded($order, 'customer')); // bool(false): the customer is unloaded
+
+$order->customer = $entities->find(Customer::class, $customerId); // not the customer that customerId names
+$entities->save($order);                           // InvalidEntityArgumentException, before any statement
+```
 
 ### 事务与失败
 
@@ -459,6 +647,14 @@ try {
 | 不是 `ColumnTypeInterface` 或容器无法创建的列类型 | `…::$… names the column type …, which does not implement SuperKernel\Orm\Contract\ColumnTypeInterface.` 或 `…::$… names the column type …, which the container cannot create: …` |
 | 映射了两次的列 | `… maps the column … twice.` |
 | 静态、无类型、联合类型或不受支持类型的属性 | `…::$… is static and cannot be a column.`、`…::$… needs one declared type to be a column.` 或 `…::$… has the type …, which a column cannot hold; use int, float, string, bool, array, DateTimeImmutable, or a backed enum.` |
+| 同时是列、声明了两个关联或是静态属性的关联属性 | `…::$… is a relation and cannot also be a column.`、`…::$… declares more than one relation.` 或 `…::$… is static and cannot be a relation.` |
+| 只读或带默认值的关联属性 | `…::$… is a relation, which every load that asks for it sets, so it cannot be readonly.` 或 `…::$… is a relation, which stays uninitialized until it is loaded, so it declares no default.` |
+| 类型不是 `array` 的 `HasMany`，或其他类型的对一关联 | `…::$… is a HasMany relation, which must be typed array.` 或 `…::$… relates to one …, so it must be typed ?…, or nullable with a class or interface of it.` |
+| 目标或外键为空，或所给主属性键为空的关联注解 | `… declares a mapping attribute with an invalid argument: A relation must name its target class and its foreign key, and a given owner key must not be empty.` |
+| 指向不存在的关联的关联路径，或传给 `isLoaded()` 的这类关联 | `… maps no relation to a property named ….` |
+| 不是有效实体的关联类 | `…::$… relates to …, which is no valid entity: …` |
+| 指向不存在的列的外键或主属性键，或列类型不同的键 | `…::$… names the foreign key …, which … maps to no column.`、`…::$… names the owner key …, which … maps to no column.` 或 `…::$… joins …::$… to …::$…, which must hold the same column type, and not JSON.` |
+| 加载关联时未初始化的键属性，或被列类型转换为无法比较的值的键 | `…::$… must be initialized to load …::$….` 或 `The key of …::$… holds a value that cannot be compared.` |
 | 指向不存在的列的条件或排序 | `… maps no column to a property named ….` |
 | 作为条件的 JSON 列 | `The JSON column … cannot be a criterion; select it with SQL instead.` |
 | 属性无法接受的行值 | `The value of column … cannot be assigned to …::$….` |
@@ -478,11 +674,16 @@ try {
 | 实体查询中其他排序方向、负数限制或偏移量，或小于 1 的页 | `A MySQL order direction must be ASC or DESC.`、`A MySQL query limit must not be negative.`、`A MySQL query offset must not be negative.` 或 `A page size and a page number must be at least 1.`（`InvalidEntityArgumentException`） |
 | 总数为负，或页大小、页码小于 1 的 `Page` | `A page needs a total of at least 0, and a page size and number of at least 1.`（`InvalidEntityArgumentException`） |
 | `get()`、`count()` 或 `exists()` 中没有限制的偏移量，或在 `limit()`、`offset()` 之后调用 `paginate()` | `A MySQL query offset needs a limit.` 或 `paginate() limits the query itself; leave out limit() and offset().`（`InvalidEntityQueryException`） |
+| 以其他形式给出的关联，或传给 `load()` 的两个类的实体 | `with() and load() take relation paths, or arrays that key a constraint Closure by its path.` 或 `load() takes entities of one class; … and … were given.`（`InvalidEntityArgumentException`） |
+| 不返回查询或返回其他类的查询的关联约束 | `A relation constraint must return the query that it built.` 或 `The constraint of …::$… must return a query of ….`（`InvalidEntityArgumentException`） |
+| 带 limit 或 offset 的关联约束 | `A relation constraint cannot limit or offset the related entities, which would count across every owner.`（`InvalidEntityQueryException`） |
+| 写入不改变外键，而已加载的 `BelongsTo` 持有该键不指向的实体或 null | `…::$… holds a related entity, or null, that …::$… does not name; a relation writes no column, so set the foreign key to change it.`（`InvalidEntityArgumentException`） |
+| 在加载之前读取的关联 | `Typed property …::$… must not be accessed before initialization`（PHP 的 `Error`） |
 | 在协程之外执行实体操作 | `MySQL connection acquisition requires an active Swoole coroutine.`（`super-kernel/pool` 的 `PoolException`） |
 | 在构建实体查询的协程之外的协程中，或在该协程结束之后运行它 | `The MySQL database belongs to another coroutine; get one in this coroutine from MysqlFactory.` 或 `The MySQL session has already finished.`（`super-kernel/mysql` 的 `LogicException`） |
 | 执行失败的语句 | [`super-kernel/mysql`](mysql.md#错误) 的异常，原样抛出（`MysqlQueryException`） |
 
-未标明类的消息属于 `SuperKernel\Orm\Exception\EntityMappingException`。本包自己抛出的每个异常都实现 `OrmExceptionInterface`；实体查询会在任何语句执行之前报告被拒绝的参数或无法写出的查询，并在查询构造器先拒绝时把构造器的异常保留为前一个异常。数据库自己的拒绝会原样传出，与其他每个实体操作一样：协程之外的 `PoolException`，在另一个协程中或在其协程结束之后使用数据库时的 `LogicException`，`super-kernel/mysql` 对它无法发送的 `whereRaw()` 绑定值抛出的 `InvalidArgumentException`，以及语句执行失败时的 `MysqlQueryException`。列类型或条件闭包抛出的异常也会原样传出。
+未标明类的消息属于 `SuperKernel\Orm\Exception\EntityMappingException`。本包自己抛出的每个异常都实现 `OrmExceptionInterface`；实体查询会在任何语句执行之前报告被拒绝的参数或无法写出的查询，并在查询构造器先拒绝时把构造器的异常保留为前一个异常。数据库自己的拒绝会原样传出，与其他每个实体操作一样：协程之外的 `PoolException`，在另一个协程中或在其协程结束之后使用数据库时的 `LogicException`，`super-kernel/mysql` 对它无法发送的 `whereRaw()` 绑定值抛出的 `InvalidArgumentException`，以及语句执行失败时的 `MysqlQueryException`。列类型、条件闭包或关联约束抛出的异常也会原样传出，加载关联的语句与其他语句一样原样抛出 `MysqlQueryException`。
 
 ## 与其他包的关系
 
@@ -501,5 +702,13 @@ try {
 **不要依靠把值改回读取到的值来恢复被 SQL 修改的数据行。** 快照保存的是读取到的值，因此再次设置它不算变化，什么也不会写入。请先 `refresh()` 该实体，或者用 SQL 写入该列。
 
 **不要依赖 JSON 对象的形状。** JSON 列映射为数组，因此空对象或键为 `0`、`1`……的对象会读成列表。形状重要时，请把该列映射到 `string` 属性并自行解码。
+
+**不要读取没有加载的关联。** 未加载的关联属性处于未初始化状态，读取它会抛出 PHP 的 `Error`。请用 `with()` 或 `load()` 请求加载它，无法确定时用 `isLoaded()` 检查。
+
+**不要通过给关联赋值来修改数据行。** 关联不写入任何列，不改变外键的写入会拒绝该键不指向的 `BelongsTo`。请改为设置外键属性。
+
+**不要限制关联约束的行数。** limit 或 offset 会把每个实体的关联行合在一起计数，因此会被拒绝。只需要某个实体的少数关联实体时，请用该关联类的实体查询读取它们。
+
+**不要指望保存一个实体会保存它的关联实体。** 写入从不级联：请自行保存每个关联实体，并让它带上关联它的外键。
 
 **不要因为 `OrmExceptionInterface` 而重试。** 它报告的是无法映射、读取或写入的实体，或者本包拒绝的参数或查询，重试只会重复它。与使用 SQL 时一样，只重试 SQLSTATE 为 `40001` 的 `MysqlQueryException`。

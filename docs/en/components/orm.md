@@ -8,11 +8,11 @@ Package: [`super-kernel/orm`](https://github.com/super-kernel/orm) · [Packagist
 
 ## Purpose
 
-`super-kernel/orm` maps plain classes to database tables with attributes and reads and writes them as entities through `EntityManager`, entity queries, and repositories. It runs on [`super-kernel/mysql`](mysql.md): entities use its configuration items and pools, and the coroutine's `Database` of their item, so they take part in its transactions. Within a coroutine each row has one entity object, and an update writes only the columns that changed. MySQL 8.0.19 or later is the only database it supports.
+`super-kernel/orm` maps plain classes to database tables with attributes and reads and writes them as entities through `EntityManager`, entity queries, and repositories, with their relations loaded eagerly. It runs on [`super-kernel/mysql`](mysql.md): entities use its configuration items and pools, and the coroutine's `Database` of their item, so they take part in its transactions. Within a coroutine each row has one entity object, and an update writes only the columns that changed. MySQL 8.0.19 or later is the only database it supports.
 
 Install it with `composer require super-kernel/orm`, which installs `super-kernel/mysql` as well, and declare the connections as the mysql page shows in [Declare connections](mysql.md#declare-connections). `EntityManager` is found in the build metadata: run `skernel build` again after installing the package, or start with `skernel run`, which builds first. Entity classes need no build, since a mapping is read from its class when the class is first used.
 
-Databases other than MySQL, relations between entities, lazy loading, composite keys, inheritance between entities, updates or deletes of many rows through an entity query, a unit of work that defers writes, an Active Record base class, and a static proxy are not provided: each write runs at once. [`super-kernel/mysql-migration`](mysql-migration.md) applies schema migrations.
+Databases other than MySQL, lazy loading, many-to-many relations, saving related entities with their owner, composite keys, inheritance between entities, updates or deletes of many rows through an entity query, a unit of work that defers writes, an Active Record base class, and a static proxy are not provided: each write runs at once. [`super-kernel/mysql-migration`](mysql-migration.md) applies schema migrations.
 
 ## Capabilities
 
@@ -27,6 +27,7 @@ Entities are plain classes that the attributes of `SuperKernel\Orm\Attribute` ma
 | `#[Id(generated: true)]` | Property | The id column, which also needs `#[Column]`; `generated: false` declares an id that MySQL does not generate. |
 | `#[CreatedAt]` | Property | The date column that `insert()` sets when it holds no date; see [Timestamps](#timestamps). |
 | `#[UpdatedAt]` | Property | The date column that `insert()` sets when it holds no date, and every update that writes another column. |
+| `#[BelongsTo(Related::class, foreignKey: 'property')]`, `#[HasOne(...)]`, `#[HasMany(...)]` | Property | A [relation](#relations) to another entity, which writes no column. |
 
 A column property without a column type has one declared type: `int`, `float`, `string`, `bool`, `array` for a JSON column, `DateTimeImmutable` or `DateTimeInterface`, or a backed enum, each optionally nullable. A generated id is an `int` or a `string` that defaults to `null` or has no default. The mapping is read and checked when the class is first used, and an invalid one raises `SuperKernel\Orm\Exception\EntityMappingException`, as does a class that does not exist or declares no `#[Table]`.
 
@@ -236,6 +237,8 @@ $entities->save($ticket);                      // nothing changed: no statement,
 | `query($class, $sql, $bindings)` | Entities from the rows of any SQL. |
 | `from($class)` | An [entity query](#entity-queries) of the class. |
 | `repository($class)` | The [repository](#repositories) of the class. |
+| `load($entities, ...$relations)` | Loads [relations](#relations) of entities of one class that were already read. |
+| `isLoaded($entity, $relation)` | Whether the relation property is set. |
 | `insert($entity)` | Inserts the row; a generated id that is `null` or not initialized receives MySQL's AUTO_INCREMENT value. |
 | `update($entity)` | Updates the columns that changed since the entity was read or written, or every column of an entity that was neither. |
 | `save($entity)` | Updates an entity that was read or written and has an id; otherwise inserts one whose generated id is `null` or not initialized, and updates every column of one whose generated id holds a value. |
@@ -246,7 +249,7 @@ $entities->save($ticket);                      // nothing changed: no statement,
 
 Criteria are values keyed by property name: a value matches with `=`, `null` with `IS NULL`, and a list with `IN`, in which a `null` matches `NULL` as well. Each value must suit its column, so that MySQL compares without converting: an `int` or its digits for an integer column, a `string` or an `int` for a text column, a `bool`, a `DateTimeInterface`, a case or a value of the property's enum, or what a column type converts; anything else raises `SuperKernel\Orm\Exception\InvalidEntityArgumentException`, which extends PHP's `InvalidArgumentException`. Orders are `ASC` or `DESC` keyed by property name. JSON columns cannot be criteria.
 
-Entities are created without their constructor, and only the properties whose columns the row holds are set. Dates are read in the database's time zone, and only exact `DATE`, `DATETIME`, and `TIMESTAMP` text is accepted. An entity that `query()` read without all its columns does not become the object of its row, and updates only the columns that changed. A JSON column maps to an array: objects become associative arrays and lists become lists, so an empty object, or one whose keys are consecutive integers from `0`, reads as a list, and an integer beyond PHP's range is refused.
+Entities are created without their constructor, and only the properties whose columns the row holds are set. Dates are read in the database's time zone, and only exact `DATE`, `DATETIME`, and `TIMESTAMP` text is accepted. An entity that `query()` read without all its columns updates only the columns that changed, and stays apart from the object of its row, as [The identity map](#the-identity-map) shows. A JSON column maps to an array: objects become associative arrays and lists become lists, so an empty object, or one whose keys are consecutive integers from `0`, reads as a list, and an integer beyond PHP's range is refused.
 
 ### The identity map
 
@@ -265,7 +268,22 @@ $entities->detach($customer);
 var_dump($customer === $entities->find(Customer::class, $id)); // bool(false): a new object
 ```
 
-`detach()` forgets one entity, `clear()` every entity of the coroutine, and `clear('archive')` those whose `Table` names the item `archive`, as a long-running coroutine does to free memory. `delete()` forgets the row's entity, whichever object was passed. Every other coroutine, a child coroutine included, has its own objects. A rollback, also to a savepoint, of a transaction in which a statement read or wrote entities of the item forgets every entity of the item in the coroutine; their objects keep their values and ids, and their next update writes every column that they read, since what the row holds is no longer known.
+`detach()` forgets one entity, `clear()` every entity of the coroutine, and `clear('archive')` those whose `Table` names the item `archive`, as a long-running coroutine does to free memory. `delete()` forgets the row's entity, whichever object was passed. Every other coroutine, a child coroutine included, has its own objects. A rollback, also to a savepoint, of a transaction in which a statement read or wrote entities of the item forgets every entity of the item in the coroutine; their objects keep their values and ids, and their next update writes every column that they read, since what the row holds is no longer known. A rollback of a transaction or savepoint in which no statement read or wrote entities of the item, such as one that ran only SQL, keeps them.
+
+Only an entity that holds its whole row becomes the object of its row. An entity that `query()` reads without all its columns, in a coroutine that holds no object of the row, stays apart from it, also after its writes: `update()` and `save()` write the columns that changed, and `find()` then reads the row into another object, which holds the row's values. It becomes the object of its row, in place of any other, once it holds every column: after `refresh()`, or once its writes have covered every column that it did not read.
+
+```php
+[$partial] = $entities->query(Customer::class, 'SELECT id, name FROM customers WHERE id = ?', [$id]);
+$partial->name = 'Ada Lovelace';
+$entities->save($partial);                                    // UPDATE customers SET name = ? WHERE id = ?
+
+$customer = $entities->find(Customer::class, $id);
+var_dump($customer === $partial);                             // bool(false): find() read the row into its own object
+echo $customer->name, ', ', $customer->orders, PHP_EOL;       // Ada Lovelace and the row's orders count, not the default 0
+
+$entities->refresh($partial);                                 // now it holds every column
+var_dump($partial === $entities->find(Customer::class, $id)); // bool(true): the object of its row from now on
+```
 
 ### Dirty tracking
 
@@ -283,7 +301,7 @@ The snapshot holds the values read, not the row: a value set back to the one rea
 
 ### Entity queries
 
-`from($class)` starts an immutable `SuperKernel\Orm\EntityQuery` that names properties instead of columns: each method returns a new query. `where()` compares with `=` given two arguments and with an operator given three, and `where()` and `orWhere()` given a closure add the conditions that it builds on the query it receives as one parenthesized group; the closure returns that query. `whereNull()`, `whereNotNull()`, their `or` forms, `whereIn()` and `whereNotIn()`, where an empty list matches no row or every row, and `whereBetween()` with both bounds included take the same criteria as `findBy()`. `whereRaw()` and `orWhereRaw()` add SQL with bindings, which names columns, not properties. A comparison with `null` is refused: use `whereNull()`. `orderBy()`, `orderByDesc()`, `limit()`, and `offset()` shape the result, and `lockForUpdate()` and `sharedLock()` lock the rows read until the transaction ends.
+`from($class)` starts an immutable `SuperKernel\Orm\EntityQuery` that names properties instead of columns: each method returns a new query. `where()` compares with `=` given two arguments and with an operator given three, and `where()` and `orWhere()` given a closure add the conditions that it builds on the query it receives as one parenthesized group; the closure returns that query. `whereNull()`, `whereNotNull()`, their `or` forms, `whereIn()` and `whereNotIn()`, where an empty list matches no row or every row, and `whereBetween()` with both bounds included take the same criteria as `findBy()`. `whereRaw()` and `orWhereRaw()` add SQL with bindings, which names columns, not properties. A comparison with `null` is refused: use `whereNull()`. `orderBy()`, `orderByDesc()`, `limit()`, and `offset()` shape the result, and `lockForUpdate()` and `sharedLock()` lock the rows read until the transaction ends. `with()` names the [relations](#relations) to load with the entities.
 
 `get()` returns the entities, `first()` the first or `null`, `firstOrFail()` the first or `EntityNotFoundException`, `count()` the number of rows, and `exists()` whether there is one; `get()`, `count()`, and `exists()` refuse an offset without a limit before any statement runs. `paginate($perPage, $page)` reads one page and counts all rows in two statements, and returns a `SuperKernel\Orm\Page` with `items`, `total`, `perPage`, `page`, and `lastPage()`, which is `1` when there is no entity; `Page` knows nothing of URLs or requests. `paginate()` limits the query itself, so it refuses a query with `limit()` or `offset()`.
 
@@ -358,6 +376,176 @@ final readonly class CustomerRepository
 ```
 
 The repository holds no database, so a service that the container shares between coroutines may keep it: each call uses the database of the coroutine that makes it.
+
+### Relations
+
+`BelongsTo`, `HasOne`, and `HasMany` of `SuperKernel\Orm\Attribute` declare relations between entities, which load eagerly: an entity query's `with()` or `EntityManager::load()` asks for them, and no property access runs a statement. Lazy loading, many-to-many relations, saving related entities with their owner, and composite keys are not provided.
+
+| Attribute | Property type | Relates the entity to |
+| --- | --- | --- |
+| `#[BelongsTo(Customer::class, foreignKey: 'customerId', ownerKey: null)]` | `?Customer` | The one entity that its foreign key property names, such as an order to its customer. |
+| `#[HasOne(Shipment::class, foreignKey: 'orderId', ownerKey: null)]` | `?Shipment` | The one entity whose foreign key property names it, such as an order to its shipment; of several, the first in the constraint's order. |
+| `#[HasMany(OrderLine::class, foreignKey: 'orderId', ownerKey: null)]` | `array` | The list of entities whose foreign key property names it, such as an order to its lines. |
+
+`foreignKey` names the property that holds the foreign key: on the declaring entity for `BelongsTo`, and on the related entity for `HasOne` and `HasMany`. `ownerKey` names the property on the other side that the foreign key holds, the id when it is `null`. Both name column properties, not columns, and must hold the same column type, not JSON: the same built-in type, enum, or column type class. A relation property is no column, is neither static nor readonly, and declares no default; a to-one relation is typed nullable with the related class, or a class or interface it extends, and a `HasMany` is typed `array`. It stays uninitialized until a load sets it, so reading it before raises PHP's `Error` "must not be accessed before initialization", and `isLoaded($entity, 'customer')` tells whether it is set. The property is checked when its class is first used, and the keys when the relation is first used, so a misspelled `foreignKey` raises `EntityMappingException` at the first `with()`, `load()`, or `isLoaded()` of the relation.
+
+The examples of this section add two tables to the `orders` table:
+
+```sql
+CREATE TABLE order_lines (id INT AUTO_INCREMENT PRIMARY KEY, order_id INT NOT NULL, product VARCHAR(80) NOT NULL, quantity INT NOT NULL);
+CREATE TABLE shipments (id INT AUTO_INCREMENT PRIMARY KEY, order_id INT NOT NULL UNIQUE, carrier VARCHAR(40) NOT NULL);
+```
+
+An order with its customer, its lines, and its shipment, saved as `src/Shop/Order.php`:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace Src\Shop;
+
+use SuperKernel\Orm\Attribute\BelongsTo;
+use SuperKernel\Orm\Attribute\Column;
+use SuperKernel\Orm\Attribute\HasMany;
+use SuperKernel\Orm\Attribute\HasOne;
+use SuperKernel\Orm\Attribute\Id;
+use SuperKernel\Orm\Attribute\Table;
+
+#[Table('orders')]
+final class Order
+{
+    #[Id]
+    #[Column]
+    public ?int $id = null;
+
+    #[Column('customer_id')]
+    public int $customerId;
+
+    #[Column]
+    public string $amount;
+
+    #[BelongsTo(Customer::class, foreignKey: 'customerId')]
+    public ?Customer $customer;
+
+    /** @var list<OrderLine> */
+    #[HasMany(OrderLine::class, foreignKey: 'orderId')]
+    public array $lines;
+
+    #[HasOne(Shipment::class, foreignKey: 'orderId')]
+    public ?Shipment $shipment;
+}
+```
+
+A line of an order, saved as `src/Shop/OrderLine.php`:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace Src\Shop;
+
+use SuperKernel\Orm\Attribute\BelongsTo;
+use SuperKernel\Orm\Attribute\Column;
+use SuperKernel\Orm\Attribute\Id;
+use SuperKernel\Orm\Attribute\Table;
+
+#[Table('order_lines')]
+final class OrderLine
+{
+    #[Id]
+    #[Column]
+    public ?int $id = null;
+
+    #[Column('order_id')]
+    public int $orderId;
+
+    #[Column]
+    public string $product;
+
+    #[Column]
+    public int $quantity;
+
+    #[BelongsTo(Order::class, foreignKey: 'orderId')]
+    public ?Order $order;
+}
+```
+
+The shipment of an order, saved as `src/Shop/Shipment.php`:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace Src\Shop;
+
+use SuperKernel\Orm\Attribute\Column;
+use SuperKernel\Orm\Attribute\Id;
+use SuperKernel\Orm\Attribute\Table;
+
+#[Table('shipments')]
+final class Shipment
+{
+    #[Id]
+    #[Column]
+    public ?int $id = null;
+
+    #[Column('order_id')]
+    public int $orderId;
+
+    #[Column]
+    public string $carrier;
+}
+```
+
+`with()` takes relation paths: `'customer'` loads each order's customer, and `'order.customer'` each order line's order and that order's customer. An array keys a constraint `Closure(EntityQuery): EntityQuery` by its path; it receives a query of the related class and returns it. A constraint may add conditions, which form one group under the relation's key so that an `orWhere()` cannot widen the relation, orders, `lockForUpdate()` or `sharedLock()`, and a `with()` of its own, but no `limit()` or `offset()`, which would count across every entity together. A path that names no relation raises `EntityMappingException` when it is given, and a later constraint of a path replaces an earlier one. `get()`, `first()`, `firstOrFail()`, and `paginate()` load the relations of the entities that they return.
+
+```php
+use SuperKernel\Orm\EntityQuery;
+
+$orders = $entities->from(Order::class)
+    ->with('customer', 'shipment', [
+        'lines' => fn (EntityQuery $query) => $query->where('quantity', '>=', 2)->orderBy('product'),
+    ])
+    ->orderBy('id')
+    ->get();                         // four statements: orders, then customers, shipments, and order lines
+
+foreach ($orders as $order) {
+    echo $order->customer->name, ': ', count($order->lines), ' lines of two or more, ',
+        $order->shipment?->carrier ?? 'not shipped', PHP_EOL;
+}
+var_dump($orders[0]->customer === $entities->find(Customer::class, $orders[0]->customerId)); // bool(true)
+```
+
+After the statement of the query, each relation of each path runs one statement for each 1000 distinct keys, on the coroutine's database of the related entity's item and so in its transaction, and none when every key is null. A constraint runs once for each relation and load, even when no entity has a key. Every load sets the relation on every entity, again when it was loaded before: `[]` or `null` when no row matches, as for a null key. The related entities come through the identity map, each the coroutine's object of its row as it holds it, and the statement runs even when every related row is mapped, so that a relation shows the rows that match now. A key property that is not initialized is refused.
+
+`load($entities, ...$relations)` loads relations, given in the same form, of entities of one class that were already read:
+
+```php
+$lines = $entities->from(OrderLine::class)->with('order.customer')->get(); // three statements
+echo $lines[0]->product, ' for ', $lines[0]->order->customer->name, PHP_EOL;
+
+$order = $entities->find(Order::class, $orderId);
+var_dump($entities->isLoaded($order, 'lines'));  // bool(false): reading $order->lines raises Error
+$entities->load($order, 'lines', 'shipment');    // two statements
+var_dump($entities->isLoaded($order, 'lines'));  // bool(true)
+```
+
+#### Relations and writes
+
+A relation writes no column, and no write saves related entities: the foreign key property decides. A write that changes the foreign key unloads a loaded `BelongsTo` that the key no longer names, as `refresh()` does, so that an entity never shows a related entity that its key does not name. A write that leaves the key unchanged refuses such a `BelongsTo` before any statement with `InvalidEntityArgumentException`. `HasOne` and `HasMany` of the written entity stay as they are.
+
+```php
+$order = $entities->from(Order::class)->with('customer')->where('id', $orderId)->firstOrFail();
+$order->customerId = $otherCustomerId;
+$entities->save($order);                           // UPDATE orders SET customer_id = ? WHERE id = ?
+var_dump($entities->isLoaded($order, 'customer')); // bool(false): the customer is unloaded
+
+$order->customer = $entities->find(Customer::class, $customerId); // not the customer that customerId names
+$entities->save($order);                           // InvalidEntityArgumentException, before any statement
+```
 
 ### Transactions and failures
 
@@ -459,6 +647,14 @@ try {
 | A column type that is no `ColumnTypeInterface`, or that the container cannot create | `…::$… names the column type …, which does not implement SuperKernel\Orm\Contract\ColumnTypeInterface.` or `…::$… names the column type …, which the container cannot create: …` |
 | A column mapped twice | `… maps the column … twice.` |
 | A static, untyped, union-typed, or unsupported property | `…::$… is static and cannot be a column.`, `…::$… needs one declared type to be a column.`, or `…::$… has the type …, which a column cannot hold; use int, float, string, bool, array, DateTimeImmutable, or a backed enum.` |
+| A relation property that is also a column, declares two relations, or is static | `…::$… is a relation and cannot also be a column.`, `…::$… declares more than one relation.`, or `…::$… is static and cannot be a relation.` |
+| A readonly relation property, or one with a default | `…::$… is a relation, which every load that asks for it sets, so it cannot be readonly.` or `…::$… is a relation, which stays uninitialized until it is loaded, so it declares no default.` |
+| A `HasMany` not typed `array`, or a to-one relation of another type | `…::$… is a HasMany relation, which must be typed array.` or `…::$… relates to one …, so it must be typed ?…, or nullable with a class or interface of it.` |
+| A relation attribute with an empty target or foreign key, or an empty owner key | `… declares a mapping attribute with an invalid argument: A relation must name its target class and its foreign key, and a given owner key must not be empty.` |
+| A relation path, or a relation given to `isLoaded()`, that names no relation | `… maps no relation to a property named ….` |
+| A related class that is no valid entity | `…::$… relates to …, which is no valid entity: …` |
+| A foreign or owner key that names no column, or keys of different column types | `…::$… names the foreign key …, which … maps to no column.`, `…::$… names the owner key …, which … maps to no column.`, or `…::$… joins …::$… to …::$…, which must hold the same column type, and not JSON.` |
+| A key property that is not initialized when its relation loads, or a key that a column type turns into a value that cannot be compared | `…::$… must be initialized to load …::$….` or `The key of …::$… holds a value that cannot be compared.` |
 | A criterion or an order that names no column | `… maps no column to a property named ….` |
 | A JSON column as a criterion | `The JSON column … cannot be a criterion; select it with SQL instead.` |
 | A row value that its property cannot take | `The value of column … cannot be assigned to …::$….` |
@@ -478,11 +674,16 @@ try {
 | Another order direction, a negative limit or offset, or a page below 1 in an entity query | `A MySQL order direction must be ASC or DESC.`, `A MySQL query limit must not be negative.`, `A MySQL query offset must not be negative.`, or `A page size and a page number must be at least 1.` (`InvalidEntityArgumentException`) |
 | A `Page` with a negative total, or a page size or number below 1 | `A page needs a total of at least 0, and a page size and number of at least 1.` (`InvalidEntityArgumentException`) |
 | An offset without a limit in `get()`, `count()`, or `exists()`, or `paginate()` after `limit()` or `offset()` | `A MySQL query offset needs a limit.` or `paginate() limits the query itself; leave out limit() and offset().` (`InvalidEntityQueryException`) |
+| Relations given in another form, or entities of two classes given to `load()` | `with() and load() take relation paths, or arrays that key a constraint Closure by its path.` or `load() takes entities of one class; … and … were given.` (`InvalidEntityArgumentException`) |
+| A relation constraint that returns no query, or a query of another class | `A relation constraint must return the query that it built.` or `The constraint of …::$… must return a query of ….` (`InvalidEntityArgumentException`) |
+| A relation constraint with a limit or an offset | `A relation constraint cannot limit or offset the related entities, which would count across every owner.` (`InvalidEntityQueryException`) |
+| A write that leaves the foreign key unchanged while a loaded `BelongsTo` holds an entity, or null, that the key does not name | `…::$… holds a related entity, or null, that …::$… does not name; a relation writes no column, so set the foreign key to change it.` (`InvalidEntityArgumentException`) |
+| A relation read before it is loaded | `Typed property …::$… must not be accessed before initialization` (PHP's `Error`) |
 | An entity operation outside a coroutine | `MySQL connection acquisition requires an active Swoole coroutine.` (`PoolException` of `super-kernel/pool`) |
 | An entity query run in another coroutine than the one that built it, or after that coroutine ended | `The MySQL database belongs to another coroutine; get one in this coroutine from MysqlFactory.` or `The MySQL session has already finished.` (`LogicException` of `super-kernel/mysql`) |
 | A failed statement | The exception of [`super-kernel/mysql`](mysql.md#errors), unchanged (`MysqlQueryException`) |
 
-Messages without a class are `SuperKernel\Orm\Exception\EntityMappingException`. Every exception that the package raises itself implements `OrmExceptionInterface`; an entity query reports a refused argument or a query it cannot write before any statement runs, and keeps the query builder's exception as the previous one where the builder refused first. The database's own refusals pass unchanged, as for every other entity operation: the `PoolException` outside a coroutine, the `LogicException` for a database used in another coroutine or after its coroutine ended, the `InvalidArgumentException` of `super-kernel/mysql` for a `whereRaw()` binding that it cannot send, and `MysqlQueryException` for a failing statement. What a column type or a condition closure throws passes unchanged too.
+Messages without a class are `SuperKernel\Orm\Exception\EntityMappingException`. Every exception that the package raises itself implements `OrmExceptionInterface`; an entity query reports a refused argument or a query it cannot write before any statement runs, and keeps the query builder's exception as the previous one where the builder refused first. The database's own refusals pass unchanged, as for every other entity operation: the `PoolException` outside a coroutine, the `LogicException` for a database used in another coroutine or after its coroutine ended, the `InvalidArgumentException` of `super-kernel/mysql` for a `whereRaw()` binding that it cannot send, and `MysqlQueryException` for a failing statement. What a column type, a condition closure, or a relation constraint throws passes unchanged too, and the statements that load relations raise `MysqlQueryException` unchanged like every other.
 
 ## Relation to other packages
 
@@ -501,5 +702,13 @@ Messages without a class are `SuperKernel\Orm\Exception\EntityMappingException`.
 **Do not rely on a value set back to the one read to restore a row that SQL changed.** The snapshot holds the value read, so setting it again is no change and writes nothing. `refresh()` the entity first, or write the column with SQL.
 
 **Do not rely on the shape of JSON objects.** A JSON column maps to an array, so an empty object or one with keys `0`, `1`, … reads as a list. Map the column to a `string` property and decode it yourself when the shape matters.
+
+**Do not read a relation that you did not load.** An unloaded relation property is uninitialized, and reading it raises PHP's `Error`. Ask for it with `with()` or `load()`, and check `isLoaded()` where you cannot tell.
+
+**Do not assign a relation to change a row.** A relation writes no column, and a write that leaves the foreign key unchanged refuses a `BelongsTo` that the key does not name. Set the foreign key property instead.
+
+**Do not limit a relation constraint.** A limit or an offset would count the related rows of every entity together, so it is refused. Read the few related entities of one entity with an entity query of their class.
+
+**Do not expect saving an entity to save its related entities.** No write cascades: save each related entity yourself, with the foreign key that relates it.
 
 **Do not retry on `OrmExceptionInterface`.** It reports an entity that cannot be mapped, read, or written, or an argument or query that the package refuses, which a retry repeats. Retry only a `MysqlQueryException` with SQLSTATE `40001`, as with SQL.
