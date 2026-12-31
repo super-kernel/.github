@@ -292,7 +292,9 @@ The one difference from a build is how a class that cannot be collected is treat
 | Situation | Exception and message |
 | --- | --- |
 | A named class does not exist | `ReflectionException`: `Class "<class>" does not exist` |
-| An Attribute class does not exist | PHP's `Error`: `Attribute class "<attribute>" not found` |
+| An Attribute class does not exist | `ReflectionException`: `Class "<attribute>" does not exist` |
+| PHP cannot instantiate an Attribute, such as one on a target it does not allow | PHP's `Error`, such as `Attribute "<attribute>" cannot target class (allowed targets: method)` |
+| An Attribute's constructor raises an exception | That exception, unchanged |
 | An Attribute cannot be serialized and restored, such as one that holds a closure | `InvalidArgumentException`: `Attribute <attribute> must support trusted serialization and restoration.` |
 | A class or interface entry holds a value of another type | `SuperKernel\Di\Exception\ResolutionException`: `Container entry "<id>" resolved to <type> instead of an instance of <id>.` |
 

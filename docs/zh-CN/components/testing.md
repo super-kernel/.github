@@ -292,7 +292,9 @@ final class RouteTest extends TestCase
 | 情形 | 异常与消息 |
 | --- | --- |
 | 指定的类不存在 | `ReflectionException`：`Class "<class>" does not exist` |
-| 注解类不存在 | PHP 的 `Error`：`Attribute class "<attribute>" not found` |
+| 注解类不存在 | `ReflectionException`：`Class "<attribute>" does not exist` |
+| PHP 无法实例化注解，例如注解用在它不允许的目标上 | PHP 的 `Error`，例如 `Attribute "<attribute>" cannot target class (allowed targets: method)` |
+| 注解的构造函数抛出异常 | 原样传出该异常 |
 | 注解无法序列化和恢复，例如持有闭包的注解 | `InvalidArgumentException`：`Attribute <attribute> must support trusted serialization and restoration.` |
 | 类或接口条目保存了其他类型的值 | `SuperKernel\Di\Exception\ResolutionException`：`Container entry "<id>" resolved to <type> instead of an instance of <id>.` |
 
