@@ -64,7 +64,6 @@ In a terminal, the template asks whether to add a bootstrap entry script, `bin/b
 | `src/Service/TestService.php` | The service that `/index` uses. |
 | `src/Aspect/TestAspect.php` | An aspect that logs before and after `TestService::getA()`. |
 | `src/Config/SwooleConfig.php`, `src/Config/SwooleServerConfig.php` | The Swoole settings and the HTTP listener on `127.0.0.1:9600`. |
-| `src/Environment/ApplicationEnvironment.php` | Environment access that reads `.env` in the project directory, then the process environment. |
 | `src/ExceptionHandler/Http/HttpServerExceptionHandler.php` | Turns HTTP errors, such as an unknown route, into a JSON `error` response. |
 | `src/Process/TestProcess.php` | A background process example, disabled by default. |
 | `tests/` | PHPUnit tests. |
@@ -72,7 +71,7 @@ In a terminal, the template asks whether to add a bootstrap entry script, `bin/b
 | `composer.json` | The SuperKernel packages and the `Src\` namespace under `src/`. |
 | `skernel.json.dist` | The commands that SKERNEL runs for the project: `start`, `test`, `format`, and `format:check`. |
 
-The project requires PHP `>=8.4.27 <8.5` and `ext-swoole >=6.2.3 <6.3`; SKERNEL's managed PHP includes every extension the project requires.
+The project requires PHP `>=8.4.27 <8.5` and `ext-swoole >=6.2.3 <6.3`; SKERNEL's managed PHP includes every extension the project requires. The project has no environment class of its own: the container's environment reads `.env` in the project directory below the process environment, as the [`super-kernel/environment`](../components/environment.md) page describes.
 
 Change `name` in `composer.json` to your own package name, such as `acme/my-app`, before you go further: the application takes its console name from it, and `skernel package` names its output after it. Until you do, the name is `super-kernel/skeleton`.
 

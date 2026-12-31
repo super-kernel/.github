@@ -64,7 +64,6 @@ Project created in /path/to/my-app.
 | `src/Service/TestService.php` | `/index` 使用的服务。 |
 | `src/Aspect/TestAspect.php` | 一个在 `TestService::getA()` 前后记录日志的切面。 |
 | `src/Config/SwooleConfig.php`、`src/Config/SwooleServerConfig.php` | Swoole 设置以及 `127.0.0.1:9600` 上的 HTTP 监听器。 |
-| `src/Environment/ApplicationEnvironment.php` | 环境访问：先读取项目目录中的 `.env`，再读取进程环境。 |
 | `src/ExceptionHandler/Http/HttpServerExceptionHandler.php` | 把 HTTP 错误（例如未知路由）转换为带 `error` 字段的 JSON 响应。 |
 | `src/Process/TestProcess.php` | 一个后台进程示例，默认禁用。 |
 | `tests/` | PHPUnit 测试。 |
@@ -72,7 +71,7 @@ Project created in /path/to/my-app.
 | `composer.json` | SuperKernel 各包，以及 `src/` 下的 `Src\` 命名空间。 |
 | `skernel.json.dist` | SKERNEL 为项目运行的命令：`start`、`test`、`format` 和 `format:check`。 |
 
-项目要求 PHP `>=8.4.27 <8.5` 和 `ext-swoole >=6.2.3 <6.3`；SKERNEL 的受管 PHP 包含项目要求的所有扩展。
+项目要求 PHP `>=8.4.27 <8.5` 和 `ext-swoole >=6.2.3 <6.3`；SKERNEL 的受管 PHP 包含项目要求的所有扩展。项目没有自己的环境类：容器的环境把项目目录中的 `.env` 放在进程环境之下读取，见 [`super-kernel/environment`](../components/environment.md) 页面。
 
 继续之前，请把 `composer.json` 中的 `name` 改为你自己的包名，例如 `acme/my-app`：应用的控制台名称取自它，`skernel package` 也按它命名输出文件。在你修改之前，名称是 `super-kernel/skeleton`。
 

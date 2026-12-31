@@ -166,71 +166,9 @@ bool(false)
 
 ### Use the environment in an application
 
-`SuperKernel\Environment\Provider\EnvironmentProvider` carries `#[FactoryProvider(EnvironmentInterface::class)]` and supplies an environment over the process environment only. To read a `.env` file as well, the application declares its own `EnvironmentInterface` with `#[Provider(EnvironmentInterface::class)]`, which takes precedence over the factory provider, and puts the `.env` source below the process source.
+`SuperKernel\Environment\Provider\EnvironmentProvider` carries `#[FactoryProvider(EnvironmentInterface::class)]` and supplies the container's environment. It asks the process environment first, then the sources that an application or a package declares with `#[PropertySource]` and the `.env` file in the project directory, the higher `priority` first. The `.env` file has priority `0` and comes before declared sources of equal priority, which keep their discovery order; a missing `.env` file contributes nothing. A project therefore needs no code to read its `.env` file. A class marked `#[Provider(EnvironmentInterface::class)]` replaces the container's environment, and with it the declared sources and the `.env` file.
 
 The application reads the environment in its configuration sources: each typed value with its default, so that a missing property uses the default and an invalid one fails. Components then receive typed configuration, never raw properties.
-
-A project created from `super-kernel/skeleton` already has this provider, `src/Environment/ApplicationEnvironment.php`, which reads the project's `.env` file below the process environment. Keep it as the only one: a second `#[Provider(EnvironmentInterface::class)]` breaks the container, and its first lookup fails with `Provider SuperKernel\Environment\Contract\EnvironmentInterface is declared by both <class> and <class>.` In a project without it, save the same class under that path:
-
-```php
-<?php
-
-declare(strict_types=1);
-
-namespace Src\Environment;
-
-use SuperKernel\Attribute\Provider;
-use SuperKernel\Environment\Contract\EnvironmentInterface;
-use SuperKernel\Environment\Environment;
-use SuperKernel\Environment\PropertySource\DotenvPropertySource;
-use SuperKernel\Environment\PropertySource\ProcessEnvironmentPropertySource;
-
-use function dirname;
-
-#[Provider(EnvironmentInterface::class)]
-final readonly class ApplicationEnvironment implements EnvironmentInterface
-{
-    private Environment $environment;
-
-    public function __construct()
-    {
-        $this->environment = new Environment([
-            new DotenvPropertySource(dirname(__DIR__, 2) . '/.env'),
-            new ProcessEnvironmentPropertySource(),
-        ]);
-    }
-
-    public function has(string $name): bool
-    {
-        return $this->environment->has($name);
-    }
-
-    public function get(string $name): string|int|float|bool|null
-    {
-        return $this->environment->get($name);
-    }
-
-    public function getString(string $name): ?string
-    {
-        return $this->environment->getString($name);
-    }
-
-    public function getInt(string $name): ?int
-    {
-        return $this->environment->getInt($name);
-    }
-
-    public function getFloat(string $name): ?float
-    {
-        return $this->environment->getFloat($name);
-    }
-
-    public function getBool(string $name): ?bool
-    {
-        return $this->environment->getBool($name);
-    }
-}
-```
 
 A configuration interface, saved as `src/Mail/MailConfig.php`:
 
@@ -314,11 +252,97 @@ skernel php bin/mail.php
 MAIL_PORT=465 skernel php bin/mail.php
 ```
 
-With the `.env` file above, it prints `smtp.example.com:2525`, then `smtp.example.com:465`; without the file, `localhost:25`.
+With the `.env` file above in the project directory, it prints `smtp.example.com:2525`, then `smtp.example.com:465`; without the file, `localhost:25`.
+
+To add a source, declare it. With the `.env` file of [Read a `.env` file](#read-a-env-file) in the project directory, save a local override beside it as `.env.local`:
+
+```dotenv
+MAIL_PORT=2526
+```
+
+Read `.env.local` before `.env` with a source of a higher priority. Save the class as `src/Environment/LocalDotenv.php`:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace Src\Environment;
+
+use SuperKernel\Contract\BasePathInterface;
+use SuperKernel\Environment\Attribute\PropertySource;
+use SuperKernel\Environment\Contract\PropertySourceInterface;
+use SuperKernel\Environment\PropertySource\DotenvPropertySource;
+
+#[PropertySource(priority: 10)]
+final readonly class LocalDotenv implements PropertySourceInterface
+{
+    private DotenvPropertySource $file;
+
+    public function __construct(BasePathInterface $basePath)
+    {
+        $this->file = new DotenvPropertySource($basePath . '/.env.local');
+    }
+
+    public function name(): string
+    {
+        return $this->file->name();
+    }
+
+    public function has(string $name): bool
+    {
+        return $this->file->has($name);
+    }
+
+    public function get(string $name): ?string
+    {
+        return $this->file->get($name);
+    }
+}
+```
+
+Read the environment from the container. Save the script as `bin/mail-settings.php`:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+use SuperKernel\Di\Provider\ContainerProvider;
+use SuperKernel\Environment\Contract\EnvironmentInterface;
+
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+$environment = new ContainerProvider()()->get(EnvironmentInterface::class);
+
+var_dump($environment->getString('mail.host'));
+var_dump($environment->getInt('mail.port'));
+```
+
+Build the project and run the script, then run it again with a process variable:
+
+```bash
+skernel build
+skernel php bin/mail-settings.php
+MAIL_HOST=mx.example.com skernel php bin/mail-settings.php
+```
+
+It prints:
+
+```text
+string(16) "smtp.example.com"
+int(2526)
+string(14) "mx.example.com"
+int(2526)
+```
+
+The process environment wins over every file, and `.env.local` over `.env` for the port.
 
 ### Write a property source
 
 A source implements `PropertySourceInterface`: `name()` returns a non-empty name for diagnostics, `has($name)` reports whether the source holds the property, also with a `null` value, and `get($name)` returns the raw `string`, `int`, `float`, `bool`, or `null`. `Environment` rejects anything in its list that is not a source with `InvalidPropertySourceException`.
+
+To add a source to the container's environment, mark the class with `#[SuperKernel\Environment\Attribute\PropertySource]`, whose `priority`, `0` by default, places it among the declared sources and the `.env` file, after the process environment. The container creates the class, so it receives its constructor dependencies, as `LocalDotenv` above receives `SuperKernel\Contract\BasePathInterface`. A source that needs `EnvironmentInterface` itself is a circular dependency, reported as `Circular dependency: SuperKernel\Environment\Contract\EnvironmentInterface -> <source> -> SuperKernel\Environment\Contract\EnvironmentInterface.` Run `skernel build` again after adding or changing a declared source, or start with `skernel run`, which builds first.
 
 ## Errors
 
@@ -338,12 +362,16 @@ Every exception of the package implements `SuperKernel\Environment\Exception\Env
 | An empty array source name (`InvalidPropertySourceException`) | `A property source name must not be empty.` |
 | An array source key that is not a string (`InvalidPropertySourceException`) | `Property source keys must be canonical strings; <type> provided.` |
 | An array source value that is not a scalar or `null` (`InvalidPropertySourceException`) | `Property source value for <name> must be scalar or null; <type> provided.` |
+| A class declared with `#[PropertySource]` that does not implement `PropertySourceInterface` (`InvalidPropertySourceException`) | `<class> declares #[SuperKernel\Environment\Attribute\PropertySource] but does not implement SuperKernel\Environment\Contract\PropertySourceInterface.` |
+
+A malformed `.env` file in the project directory, or a declared class that is not a source, fails the lookup of `EnvironmentInterface` with `Unable to invoke factory "SuperKernel\Environment\Provider\EnvironmentProvider" for container entry "SuperKernel\Environment\Contract\EnvironmentInterface".` Its previous exception is the `PropertySourceLoadingException` or the `InvalidPropertySourceException` above.
 
 ## Relation to other packages
 
-- [`super-kernel/attribute`](attribute.md) declares the `#[FactoryProvider]` Attribute on the provider; [`super-kernel/di`](di.md) creates the environment and lets an application `#[Provider]` take precedence.
+- [`super-kernel/attribute`](attribute.md) declares the `#[FactoryProvider]` Attribute on the provider; [`super-kernel/di`](di.md) creates the environment and each declared source, and lets an application `#[Provider]` replace it.
 - [`super-kernel/config`](config.md) sources read the environment and build the configuration objects that components receive.
-- [`super-kernel/metadata`](metadata.md) supplies `BasePathInterface`, the project directory where an application keeps its `.env` file.
+- [`super-kernel/contract`](contract.md) declares `BasePathInterface`, the project directory from which the provider reads the `.env` file; [`super-kernel/metadata`](metadata.md) supplies it in a container restored from `skernel build`.
+- [`super-kernel/testing`](testing.md) creates containers that hold no base path, so their environment reads no `.env` file.
 
 ## What not to do
 
@@ -352,5 +380,7 @@ Every exception of the package implements `SuperKernel\Environment\Exception\Env
 **Do not catch conversion errors to apply a default.** An explicit value of the wrong kind is a mistake in the deployment, reported as `Environment property <name> must be an integer; string provided.` Apply a default only to `null`, with `?? $default`, and let invalid values fail.
 
 **Do not expect a `.env` file to set environment variables.** `DotenvPropertySource` keeps its values to itself, so `getenv()` and code that reads `$_ENV` do not see them. Read properties through `EnvironmentInterface`.
+
+**Do not provide your own `EnvironmentInterface` to add a source.** A class marked `#[Provider(EnvironmentInterface::class)]` replaces the container's environment, and with it the `.env` file and every declared source. Declare the source with `#[PropertySource]` instead.
 
 **Do not read the environment inside components.** Components receive typed configuration; the application's configuration sources read the environment and choose defaults, so each component's values come from one place.
