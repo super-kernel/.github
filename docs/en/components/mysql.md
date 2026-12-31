@@ -249,7 +249,7 @@ The methods that run the query:
 | `delete()` | Deletes the rows; returns the number deleted. |
 | `toSql()`, `bindings()` | The SELECT that `get()` runs, with `?` placeholders, and its values. |
 
-`update()`, `increment()`, `decrement()`, and `delete()` without a condition raise `LogicException` before any statement unless `all()` is called. MySQL checks every unique key of the table for `upsert()`, so it names none. `chunkById()` and `lazyById()` order and limit the query themselves; `$column` may name its table, such as `orders.id`, and `$key` names the key in a row when it differs from the column's name. `upsert()` needs MySQL 8.0.19 or later, as it refers to the inserted row by an alias. That row has the same column names as the table, so an `Expression` in its update names the table's columns with the table, such as `customer_totals.total`; an unqualified name raises `MysqlQueryException` with MySQL error 1052.
+`update()`, `increment()`, `decrement()`, and `delete()` without a condition raise `LogicException` before any statement unless `all()` is called. MySQL checks every unique key of the table for `upsert()`, so it names none. `chunkById()` and `lazyById()` order and limit the query themselves; `$column` may name its table, such as `orders.id`, and `$key` names the key in a row when it differs from the column's name. `upsert()` needs MySQL 8.0.19 or later, as it refers to the inserted row by an alias. In an `Expression` of its update, an unqualified column is the row's current value, as in `update()`, and `new_<column>` is the value that the statement inserts for that column, each row its own, so `Expression::raw('total + new_total')` adds every row's inserted total. In a table that also has a column named `new_<column>`, MySQL refuses the ambiguous name; write `superkernel_row.new_<column>` there.
 
 The examples below also use these tables:
 
@@ -391,7 +391,7 @@ final readonly class OrderWriter
             $database->table('customers')->where('id', $customerId)->increment('orders');
             $database->table('customer_totals')->upsert(
                 [['customer_id' => $customerId, 'total' => $amount]],
-                ['total' => Expression::raw('customer_totals.total + ?', [$amount])],
+                ['total' => Expression::raw('total + new_total')],
             );
 
             return $orderId;

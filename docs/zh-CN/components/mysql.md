@@ -249,7 +249,7 @@ $open->where('customer_id', 7); // The result is dropped: $open is unchanged.
 | `delete()` | 删除这些行；返回删除的行数。 |
 | `toSql()`、`bindings()` | `get()` 运行的 SELECT（带 `?` 占位符）及其值。 |
 
-不带条件的 `update()`、`increment()`、`decrement()` 和 `delete()` 会在执行任何语句之前抛出 `LogicException`，除非调用了 `all()`。对于 `upsert()`，MySQL 会检查数据表的每个唯一键，因此它不指定任何键。`chunkById()` 和 `lazyById()` 会自行对查询排序和限制；`$column` 可以带上数据表，例如 `orders.id`，当行中键的名称与列名不同时，由 `$key` 指定。`upsert()` 需要 MySQL 8.0.19 或更高版本，因为它通过别名引用插入的行。该行的列名与数据表相同，因此其更新中的 `Expression` 要用数据表限定数据表的列，例如 `customer_totals.total`；不加限定的名称会抛出 MySQL 错误为 1052 的 `MysqlQueryException`。
+不带条件的 `update()`、`increment()`、`decrement()` 和 `delete()` 会在执行任何语句之前抛出 `LogicException`，除非调用了 `all()`。对于 `upsert()`，MySQL 会检查数据表的每个唯一键，因此它不指定任何键。`chunkById()` 和 `lazyById()` 会自行对查询排序和限制；`$column` 可以带上数据表，例如 `orders.id`，当行中键的名称与列名不同时，由 `$key` 指定。`upsert()` 需要 MySQL 8.0.19 或更高版本，因为它通过别名引用插入的行。在其更新的 `Expression` 中，不加限定的列是该行的当前值，与 `update()` 中相同；`new_<column>` 是语句为该列插入的值，每一行各用自己的值，因此 `Expression::raw('total + new_total')` 会加上每一行插入的 total。如果表中也有名为 `new_<column>` 的列，MySQL 会拒绝这个有歧义的名称；此时请写成 `superkernel_row.new_<column>`。
 
 下面的示例还会用到这些数据表：
 
@@ -391,7 +391,7 @@ final readonly class OrderWriter
             $database->table('customers')->where('id', $customerId)->increment('orders');
             $database->table('customer_totals')->upsert(
                 [['customer_id' => $customerId, 'total' => $amount]],
-                ['total' => Expression::raw('customer_totals.total + ?', [$amount])],
+                ['total' => Expression::raw('total + new_total')],
             );
 
             return $orderId;
