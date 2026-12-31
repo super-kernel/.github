@@ -8,60 +8,37 @@
 
 ## 用途
 
-`super-kernel/orm` 用注解把普通的类映射到数据表，并通过 `EntityManager` 把它们作为实体读取和写入。它运行在 [`super-kernel/mysql`](mysql.md) 之上：实体使用它的配置条目和连接池，以及协程中其条目的 `Database`，因此会参与它的事务。它支持的唯一数据库是 MySQL 8.0.19 或更高版本。
+`super-kernel/orm` 用注解把普通的类映射到数据表，并通过 `EntityManager`、实体查询和仓储把它们作为实体读取和写入。它运行在 [`super-kernel/mysql`](mysql.md) 之上：实体使用它的配置条目和连接池，以及协程中其条目的 `Database`，因此会参与它的事务。在一个协程中，每个数据行只有一个实体对象，更新只写入发生变化的列。它支持的唯一数据库是 MySQL 8.0.19 或更高版本。
 
 用 `composer require super-kernel/orm` 安装它，这也会安装 `super-kernel/mysql`，并按 mysql 页面的[声明连接](mysql.md#声明连接)一节声明连接。`EntityManager` 是从构建元数据中找到的：安装本包后请重新运行 `skernel build`，或者用会先构建的 `skernel run` 启动。实体类不需要构建，因为映射会在首次使用该类时从类中读取。
 
-本包不提供实体之间的关联、延迟加载、复合主键、实体之间的继承、标识映射、变更跟踪、Active Record 基类或静态代理：每次读取都返回新的对象，更新会写入每一列。数据库结构迁移由 [`super-kernel/mysql-migration`](mysql-migration.md) 执行。
+本包不提供 MySQL 以外的数据库、实体之间的关联、延迟加载、复合主键、实体之间的继承、通过实体查询更新或删除多行、推迟写入的工作单元、Active Record 基类或静态代理：每次写入都立即执行。数据库结构迁移由 [`super-kernel/mysql-migration`](mysql-migration.md) 执行。
 
 ## 能力
 
 ### 映射实体
 
-实体是普通的类，由 `SuperKernel\Orm\Attribute` 的三个注解映射：
+实体是普通的类，由 `SuperKernel\Orm\Attribute` 的注解映射：
 
 | 注解 | 目标 | 含义 |
 | --- | --- | --- |
-| `#[Table('name', connection: 'item')]` | 类 | 数据表，以及持有它的数据库所属的条目；不指定 `connection` 时为默认条目。 |
-| `#[Column('name')]` | 属性 | 映射的列；未给出名称时，列名与属性名相同。 |
+| `#[Table('name', connection: 'item')]` | 类 | 数据表，写作 `name` 或 `schema.name`，以及持有它的数据库所属的条目；不指定 `connection` 时为默认条目。 |
+| `#[Column('name', type: ColumnTypeClass::class)]` | 属性 | 映射的列；未给出名称时，列名与属性名相同；`type` 指定[列类型](#列类型)时由它转换。 |
 | `#[Id(generated: true)]` | 属性 | 主键列，它同样需要 `#[Column]`；`generated: false` 声明一个不由 MySQL 生成的主键。 |
+| `#[CreatedAt]` | 属性 | 不持有日期时由 `insert()` 设置的日期列；见[时间戳](#时间戳)。 |
+| `#[UpdatedAt]` | 属性 | 不持有日期时由 `insert()` 设置、并由每次写入其他列的更新设置的日期列。 |
 
-列属性只有一个声明类型：`int`、`float`、`string`、`bool`、对应 JSON 列的 `array`、`DateTimeImmutable` 或 `DateTimeInterface`，或者一个回退枚举，每种都可以为可空类型。生成型主键是默认值为 `null` 或没有默认值的 `int` 或 `string`。映射在首次使用该类时读取并检查，无效的映射会抛出 `SuperKernel\Orm\Exception\EntityMappingException`，不存在的类或未声明 `#[Table]` 的类也是如此。
+没有列类型的列属性只有一个声明类型：`int`、`float`、`string`、`bool`、对应 JSON 列的 `array`、`DateTimeImmutable` 或 `DateTimeInterface`，或者一个回退枚举，每种都可以为可空类型。生成型主键是默认值为 `null` 或没有默认值的 `int` 或 `string`。映射在首次使用该类时读取并检查，无效的映射会抛出 `SuperKernel\Orm\Exception\EntityMappingException`，不存在的类或未声明 `#[Table]` 的类也是如此。
 
-### 读取和写入实体
-
-| `EntityManager` 的方法 | 作用 |
-| --- | --- |
-| `find($class, $id)` | 具有该主键的实体，或者 `null`。 |
-| `findOneBy($class, $criteria, $orderBy)` | 第一个匹配的实体，或者 `null`。 |
-| `findBy($class, $criteria, $orderBy, $limit, $offset)` | 所有匹配的实体。 |
-| `count($class, $criteria)` | 匹配的行数。 |
-| `query($class, $sql, $bindings)` | 由任意 SQL 的结果行构成的实体。 |
-| `insert($entity)` | 插入该行；为 `null` 或未初始化的生成型主键会获得 MySQL 的 AUTO_INCREMENT 值。 |
-| `update($entity)` | 更新具有该实体主键的行的每一列。 |
-| `save($entity)` | 插入生成型主键为 `null` 或未初始化的实体，其他实体则更新。 |
-| `delete($entity)` | 删除具有该实体主键的行。 |
-
-条件是以属性名为键的值：普通值用 `=` 匹配，`null` 用 `IS NULL` 匹配，列表用 `IN` 匹配，列表中的 `null` 也会匹配 `NULL`。每个值都必须与它的列相符，这样 MySQL 比较时不会做转换：整数列用 `int` 或其数字字符串，文本列用 `string` 或 `int`，此外还有 `bool`、`DateTimeInterface`，以及该属性枚举的成员或值；其他值会抛出 `InvalidArgumentException`。排序是以属性名为键的 `ASC` 或 `DESC`。JSON 列不能作为条件。
-
-实体在创建时不调用构造函数，只设置结果行中有对应列的属性。日期按数据库的时区读取，并且只接受精确的 `DATE`、`DATETIME` 和 `TIMESTAMP` 文本。`query()` 读出时缺少部分列的实体不能被更新，因为那样会覆盖它缺少的列。JSON 列映射为数组：对象成为关联数组，列表成为列表，因此空对象或键为从 `0` 开始的连续整数的对象会读成列表，超出 PHP 范围的整数会被拒绝。
-
-### 事务与失败
-
-实体操作使用协程中其条目的数据库，因此会参与该数据库的事务，实体与 [`super-kernel/mysql`](mysql.md) 的 SQL 或查询构造器一同提交或回滚。它们只能在协程中运行；在其他地方，它们会抛出 `super-kernel/mysql` 拒绝借出数据库时使用的 `SuperKernel\Pool\Exception\PoolException`。
-
-执行失败的语句会原样抛出 `super-kernel/mysql` 的 `SuperKernel\Mysql\Exception\MysqlQueryException`，带有它的 `sqlState` 和 `driverCode`，因此针对死锁的重试捕获的类型与使用 SQL 时相同。`EntityMappingException` 实现了 `SuperKernel\Orm\Exception\OrmExceptionInterface`，这是报告本包无法映射、读取或写入某个实体的异常所实现的接口；不相符的条件、排序、限制或偏移量会抛出 PHP 的 `InvalidArgumentException`。
-
-### 示例
-
-这些示例使用 mysql 页面中的 `customers` 数据表：
+本页的示例使用 mysql 页面中的数据表和一个 `tickets` 数据表：
 
 ```sql
 CREATE TABLE customers (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(80) NOT NULL, orders INT NOT NULL DEFAULT 0, joined_at DATETIME(6) NOT NULL);
 CREATE TABLE orders (id INT AUTO_INCREMENT PRIMARY KEY, customer_id INT NOT NULL, amount DECIMAL(10, 2) NOT NULL);
+CREATE TABLE tickets (id INT AUTO_INCREMENT PRIMARY KEY, subject VARCHAR(120) NOT NULL, contact VARCHAR(190) NOT NULL, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL);
 ```
 
-一个实体和使用它的服务，分别保存为 `src/Shop/Customer.php` 和 `src/Shop/CustomerDirectory.php`：
+两个实体映射它们，分别保存为 `src/Shop/Customer.php` 和 `src/Shop/Ticket.php`；`Ticket` 使用[列类型](#列类型)一节的列类型：
 
 ```php
 <?php
@@ -101,6 +78,305 @@ declare(strict_types=1);
 namespace Src\Shop;
 
 use DateTimeImmutable;
+use SuperKernel\Orm\Attribute\Column;
+use SuperKernel\Orm\Attribute\CreatedAt;
+use SuperKernel\Orm\Attribute\Id;
+use SuperKernel\Orm\Attribute\Table;
+use SuperKernel\Orm\Attribute\UpdatedAt;
+
+#[Table('tickets')]
+final class Ticket
+{
+    #[Id]
+    #[Column]
+    public ?int $id = null;
+
+    #[Column]
+    public string $subject;
+
+    #[Column(type: EmailAddressType::class)]
+    public EmailAddress $contact;
+
+    #[CreatedAt]
+    #[Column('created_at')]
+    public ?DateTimeImmutable $createdAt = null;
+
+    #[UpdatedAt]
+    #[Column('updated_at')]
+    public ?DateTimeImmutable $updatedAt = null;
+}
+```
+
+下面的代码片段在协程中运行，其中 `$entities` 是从容器取得的 `EntityManager`，`$database` 是通过 `MysqlFactory` 取得的、协程中默认条目的 `Database`。
+
+### 表名和列名
+
+实体的每条语句都由 `super-kernel/mysql` 的查询构造器写出，因此数据表是普通的 `name` 或 `schema.name`，列是由字母、数字、`_`、`$` 和非 ASCII 字符组成的普通名称。`#[Table('a.b')]` 指的是模式 `a` 中的数据表 `b`，因此实体可以通过它的条目读取同一服务器上另一个数据库的数据表。其他名称，例如 `#[Column('order count')]`，会在首次使用该类时、在任何语句执行之前抛出 `EntityMappingException`。一个对应 `shop_archive` 数据库中 `customers` 数据表、通过默认条目读取的实体，保存为 `src/Shop/ArchivedCustomer.php`：
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace Src\Shop;
+
+use SuperKernel\Orm\Attribute\Column;
+use SuperKernel\Orm\Attribute\Id;
+use SuperKernel\Orm\Attribute\Table;
+
+#[Table('shop_archive.customers')]
+final class ArchivedCustomer
+{
+    #[Id]
+    #[Column]
+    public ?int $id = null;
+
+    #[Column]
+    public string $name;
+}
+```
+
+```php
+$archived = $entities->findBy(ArchivedCustomer::class, [], ['id' => 'ASC'], 10);
+```
+
+### 列类型
+
+内置转换不覆盖其类型的属性，可以在 `#[Column(type: ...)]` 中指定一个实现 `SuperKernel\Orm\Contract\ColumnTypeInterface` 的类。容器会创建该类的一个实例，因此它可以通过构造函数接收服务。`toProperty()` 把列的值转换为属性的值，`toDatabase()` 把属性的值转换为要写入的值，`toCriterion()` 把条件转换为要比较的值，使 MySQL 不必先转换它。每个方法都会收到一个 `SuperKernel\Orm\ColumnContext`，其中有作为 `ReflectionProperty` 的 `property`、列名 `column`，以及实体的数据库交换日期所用的时区 `timeZone`。`null` 永远不会到达列类型：为 `null` 的列读入可空属性时为 `null`，为 `null` 的属性写入 `NULL`，为 `null` 的条件用 `IS NULL` 比较。列类型抛出的异常会原样传出。一个值对象及其列类型，分别保存为 `src/Shop/EmailAddress.php` 和 `src/Shop/EmailAddressType.php`：
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace Src\Shop;
+
+use InvalidArgumentException;
+
+final readonly class EmailAddress
+{
+    public function __construct(public string $value)
+    {
+        if (false === filter_var($value, FILTER_VALIDATE_EMAIL)) {
+            throw new InvalidArgumentException(sprintf('"%s" is no email address.', $value));
+        }
+    }
+}
+```
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace Src\Shop;
+
+use SuperKernel\Orm\ColumnContext;
+use SuperKernel\Orm\Contract\ColumnTypeInterface;
+
+/** Stores an email address in lower case, and compares criteria in lower case too. */
+final class EmailAddressType implements ColumnTypeInterface
+{
+    public function toProperty(mixed $value, ColumnContext $context): EmailAddress
+    {
+        return new EmailAddress($value);
+    }
+
+    public function toDatabase(mixed $value, ColumnContext $context): string
+    {
+        return strtolower($value->value);
+    }
+
+    public function toCriterion(mixed $value, ColumnContext $context): string
+    {
+        return strtolower($value instanceof EmailAddress ? $value->value : $value);
+    }
+}
+```
+
+这样 `Ticket::$contact` 读取和写入的是 `EmailAddress`，对它的条件可以是 `EmailAddress` 或字符串：
+
+```php
+$ticket = new Ticket();
+$ticket->subject = 'Invoice missing';
+$ticket->contact = new EmailAddress('Ada@Example.com');
+$entities->insert($ticket);
+
+$found = $entities->findOneBy(Ticket::class, ['contact' => 'ADA@example.com']);
+var_dump($found === $ticket); // bool(true): the coroutine's entity of the row
+echo $database->scalar('SELECT contact FROM tickets WHERE id = ?', [$ticket->id]), PHP_EOL; // ada@example.com
+```
+
+容器无法创建的类，或者没有实现该接口的类，会在首次使用实体时抛出 `EntityMappingException`。
+
+### 时间戳
+
+`#[CreatedAt]` 或 `#[UpdatedAt]` 属性同样需要 `#[Column]`，持有不带列类型的 `DateTimeImmutable` 或 `DateTimeInterface`，并且不是主键；一个类中每种最多一个，`UpdatedAt` 不能是只读的。两者都取实体所属条目时区中的当前整秒，每个 `DATETIME` 和 `TIMESTAMP` 列都能不经舍入地存储它。`insert()`，以及执行插入时的 `save()`，会设置每个为 `null` 或未初始化的时间戳。写入其他列的更新会设置 `UpdatedAt`，除非实体自己修改了它；什么都不写入的更新则保持它不变：
+
+```php
+$ticket = new Ticket();
+$ticket->subject = 'Refund';
+$ticket->contact = new EmailAddress('grace@example.com');
+$entities->save($ticket);                      // sets createdAt and updatedAt
+
+$ticket->subject = 'Refund for order 1042';
+$entities->save($ticket);                      // writes subject and updatedAt
+$entities->save($ticket);                      // nothing changed: no statement, updatedAt stays
+```
+
+### 读取和写入实体
+
+| `EntityManager` 的方法 | 作用 |
+| --- | --- |
+| `find($class, $id)` | 具有该主键的实体，或者 `null`；如果协程之前读取或写入过该行，则不执行语句，直接返回协程中该行的实体。 |
+| `findOrFail($class, $id)` | 具有该主键的实体，否则抛出 `EntityNotFoundException`。 |
+| `findOneBy($class, $criteria, $orderBy)` | 第一个匹配的实体，或者 `null`。 |
+| `findBy($class, $criteria, $orderBy, $limit, $offset)` | 所有匹配的实体。 |
+| `count($class, $criteria)` | 匹配的行数。 |
+| `query($class, $sql, $bindings)` | 由任意 SQL 的结果行构成的实体。 |
+| `from($class)` | 该类的[实体查询](#实体查询)。 |
+| `repository($class)` | 该类的[仓储](#仓储)。 |
+| `insert($entity)` | 插入该行；为 `null` 或未初始化的生成型主键会获得 MySQL 的 AUTO_INCREMENT 值。 |
+| `update($entity)` | 更新自实体被读取或写入以来发生变化的列；对既未被读取也未被写入的实体，更新每一列。 |
+| `save($entity)` | 更新被读取或写入过且有主键的实体；否则插入生成型主键为 `null` 或未初始化的实体，对生成型主键持有值的实体则更新每一列。 |
+| `delete($entity)` | 删除具有该实体主键的行，并忘记协程中该行的实体。 |
+| `refresh($entity)` | 重新读取实体的数据行，覆盖除持有值的只读属性之外的每个列属性，丢弃它的修改。 |
+| `detach($entity)` | 不再把该实体当作协程中其数据行的实体。 |
+| `clear($connection)` | 忘记协程中的实体：不带参数时忘记每个条目的实体，否则忘记 `Table` 指定该条目的实体。 |
+
+条件是以属性名为键的值：普通值用 `=` 匹配，`null` 用 `IS NULL` 匹配，列表用 `IN` 匹配，列表中的 `null` 也会匹配 `NULL`。每个值都必须与它的列相符，这样 MySQL 比较时不会做转换：整数列用 `int` 或其数字字符串，文本列用 `string` 或 `int`，此外还有 `bool`、`DateTimeInterface`、该属性枚举的成员或值，或者列类型能转换的值；其他值会抛出继承 PHP `InvalidArgumentException` 的 `SuperKernel\Orm\Exception\InvalidEntityArgumentException`。排序是以属性名为键的 `ASC` 或 `DESC`。JSON 列不能作为条件。
+
+实体在创建时不调用构造函数，只设置结果行中有对应列的属性。日期按数据库的时区读取，并且只接受精确的 `DATE`、`DATETIME` 和 `TIMESTAMP` 文本。`query()` 读出时缺少部分列的实体不会成为其数据行的对象，并且只更新发生变化的列。JSON 列映射为数组：对象成为关联数组，列表成为列表，因此空对象或键为从 `0` 开始的连续整数的对象会读成列表，超出 PHP 范围的整数会被拒绝。
+
+### 标识映射
+
+在一个协程中，每个条目为每个数据行保留一个对象。对协程读取或写入过的行调用 `find()` 不执行语句；每次读取，包括 `findBy()`、`query()` 和实体查询，都按原样返回该对象：它保留尚未保存的修改，并忽略此后 SQL 所做的修改。`refresh()` 重新读取该行，行已不存在时抛出 `EntityNotFoundException`。在 `lockForUpdate()` 或 `sharedLock()` 下的读取同样按原样返回协程中的对象，因此之前可能读取过该行的协程应在持有锁之后调用 `refresh()`。
+
+```php
+$customer = $entities->find(Customer::class, $id);
+var_dump($customer === $entities->find(Customer::class, $id)); // bool(true), without a second statement
+
+$customer->name = 'Ada L.';                                    // not saved
+$database->table('customers')->where('id', $id)->increment('orders');
+echo $entities->findOneBy(Customer::class, ['id' => $id])->name, PHP_EOL; // Ada L., as the object holds it
+
+$entities->refresh($customer);                                 // the stored name and the new orders count
+$entities->detach($customer);
+var_dump($customer === $entities->find(Customer::class, $id)); // bool(false): a new object
+```
+
+`detach()` 忘记一个实体，`clear()` 忘记协程的每个实体，`clear('archive')` 忘记 `Table` 指定条目 `archive` 的实体，长时间运行的协程可以这样释放内存。`delete()` 忘记该行的实体，无论传入的是哪个对象。其他每个协程，包括子协程，都有自己的对象。某个事务中如果有语句读取或写入了该条目的实体，那么该事务的回滚，包括回滚到保存点，会忘记协程中该条目的每个实体；这些对象保留它们的值和主键，它们的下一次更新会再次写入读取过的每一列，因为数据行的内容已无从得知。
+
+### 变更跟踪
+
+被读取或写入过的实体保留一份快照，记录它读取或写入过的列。`update()` 和 `save()` 写入值与快照不同的列、自默认值以来发生变化或此后才初始化的未读取列，但从不写入主键；没有列发生变化时不执行语句。日期按条目时区写出的文本比较，列类型按 `toDatabase()` 返回的值比较。在此期间被 SQL 修改的列会保留新值，除非实体也修改了它：
+
+```php
+$customer = $entities->find(Customer::class, $id);
+$database->table('customers')->where('id', $id)->increment('orders'); // another writer
+$customer->name = 'Grace H.';
+$entities->save($customer);    // UPDATE customers SET name = ? WHERE id = ?: orders keeps the increment
+$entities->save($customer);    // nothing changed: no statement
+```
+
+快照保存的是读取到的值，而不是数据行：把值改回读取到的值不算变化，即使在此期间 SQL 修改了该行。既未被读取也未被写入的实体，例如用 `new` 创建或反序列化得到的实体，会更新每一列，然后取得快照。
+
+### 实体查询
+
+`from($class)` 开始一个不可变的 `SuperKernel\Orm\EntityQuery`，它使用属性名而不是列名：每个方法都返回一个新的查询。`where()` 给出两个参数时用 `=` 比较，给出三个参数时用指定的运算符比较；给 `where()` 和 `orWhere()` 传入闭包时，闭包在它收到的查询上构建的条件会作为一个带括号的分组加入，闭包返回该查询。`whereNull()`、`whereNotNull()` 及其 `or` 形式、`whereIn()` 和 `whereNotIn()`（空列表分别不匹配任何行或匹配每一行），以及包含两端边界的 `whereBetween()`，接受与 `findBy()` 相同的条件。`whereRaw()` 和 `orWhereRaw()` 加入带绑定值的 SQL，其中写的是列名而不是属性名。与 `null` 的比较会被拒绝：请使用 `whereNull()`。`orderBy()`、`orderByDesc()`、`limit()` 和 `offset()` 决定结果，`lockForUpdate()` 和 `sharedLock()` 锁定读取的行，直到事务结束。
+
+`get()` 返回实体，`first()` 返回第一个实体或 `null`，`firstOrFail()` 返回第一个实体，否则抛出 `EntityNotFoundException`，`count()` 返回行数，`exists()` 返回是否存在匹配的行；`get()`、`count()` 和 `exists()` 会在任何语句执行之前拒绝没有限制的偏移量。`paginate($perPage, $page)` 用两条语句读取一页并统计所有行，返回带有 `items`、`total`、`perPage`、`page` 和 `lastPage()` 的 `SuperKernel\Orm\Page`，没有实体时 `lastPage()` 为 `1`；`Page` 不了解 URL 或请求。`paginate()` 自己限制查询，因此会拒绝带有 `limit()` 或 `offset()` 的查询。
+
+```php
+use SuperKernel\Mysql\Database;
+use SuperKernel\Orm\EntityQuery;
+
+$page = $entities->from(Customer::class)
+    ->where('orders', '>=', 1)
+    ->where(fn (EntityQuery $query) => $query->where('name', 'LIKE', 'A%')->orWhere('name', 'LIKE', 'G%'))
+    ->orderByDesc('orders')
+    ->orderBy('id')
+    ->paginate(20, 1);
+
+foreach ($page->items as $customer) {
+    echo $customer->name, PHP_EOL;
+}
+echo "Page {$page->page} of {$page->lastPage()}, {$page->total} customers", PHP_EOL;
+
+$database->transaction(function (Database $database) use ($entities, $id): void {
+    $customer = $entities->from(Customer::class)->where('id', $id)->lockForUpdate()->firstOrFail();
+    $entities->refresh($customer);  // the row as the lock holds it, even if the coroutine read it before
+    $customer->orders++;
+    $entities->save($customer);
+});
+```
+
+实体查询在 `from()` 构建它时取得协程的数据库，因此请在运行它的协程中构建它。本包不提供通过实体查询更新或删除多行；请用查询构造器编写这类语句。
+
+### 仓储
+
+`repository($class)` 返回该类的 `SuperKernel\Orm\Repository`，它读取该类的实体：`find()`、`findOrFail()`、`findOneBy()`、`findBy()`、`count()`，以及开始一个实体查询的 `query()`。写入仍然由 `EntityManager` 完成。该类是 final 的：应用的仓储接收 `EntityManager` 并持有它需要的仓储，保存为 `src/Shop/CustomerRepository.php`：
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace Src\Shop;
+
+use SuperKernel\Attribute\Provider;
+use SuperKernel\Orm\EntityManager;
+use SuperKernel\Orm\Repository;
+
+#[Provider(CustomerRepository::class)]
+final readonly class CustomerRepository
+{
+    /** @var Repository<Customer> */
+    private Repository $customers;
+
+    public function __construct(private EntityManager $entities)
+    {
+        $this->customers = $entities->repository(Customer::class);
+    }
+
+    public function named(string $name): ?Customer
+    {
+        return $this->customers->findOneBy(['name' => $name]);
+    }
+
+    /** @return list<Customer> */
+    public function regulars(int $minimumOrders): array
+    {
+        return $this->customers->query()->where('orders', '>=', $minimumOrders)->orderBy('name')->get();
+    }
+
+    public function save(Customer $customer): void
+    {
+        $this->entities->save($customer);
+    }
+}
+```
+
+仓储不持有数据库，因此容器在协程之间共享的服务可以保留它：每次调用都使用发起调用的协程的数据库。
+
+### 事务与失败
+
+实体操作使用协程中其条目的数据库，因此会参与该数据库的事务，实体与 [`super-kernel/mysql`](mysql.md) 的 SQL 或查询构造器一同提交或回滚。它们只能在协程中运行；在其他地方，它们会抛出 `super-kernel/mysql` 拒绝借出数据库时使用的 `SuperKernel\Pool\Exception\PoolException`。
+
+执行失败的语句会原样抛出 `super-kernel/mysql` 的 `SuperKernel\Mysql\Exception\MysqlQueryException`，带有它的 `sqlState` 和 `driverCode`，因此针对死锁的重试捕获的类型与使用 SQL 时相同。本包自己抛出的每个异常都实现 `SuperKernel\Orm\Exception\OrmExceptionInterface`：`EntityMappingException` 报告无法映射、读取或写入的实体，`EntityNotFoundException` 报告 `findOrFail()`、`firstOrFail()` 或 `refresh()` 没有找到的行，`InvalidEntityArgumentException` 报告被拒绝的参数，继承 PHP `LogicException` 的 `InvalidEntityQueryException` 报告无法写出的实体查询。[错误](#错误)一节列出了原样传出的异常。
+
+### 示例
+
+一个使用 `Customer` 的服务，保存为 `src/Shop/CustomerDirectory.php`：
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace Src\Shop;
+
+use DateTimeImmutable;
 use DomainException;
 use SuperKernel\Attribute\Provider;
 use SuperKernel\Mysql\Database;
@@ -131,6 +407,7 @@ final readonly class CustomerDirectory
             $customer = $this->register($name);
             $database->table('orders')->insert(['customer_id' => $customer->id, 'amount' => $amount]);
             $database->table('customers')->where('id', $customer->id)->increment('orders');
+            $this->entities->refresh($customer);
 
             return $customer;
         });
@@ -151,7 +428,7 @@ final readonly class CustomerDirectory
 }
 ```
 
-`registerWithOrder()` 在同一个事务中保存实体，并通过查询构造器写入订单，因此插入失败时客户也会被撤销。查询构造器递增的 `orders` 计数位于数据行中，而不在 `register()` 返回的 `Customer` 中；要看到它，请用 `find()` 重新读取该实体。
+`registerWithOrder()` 在同一个事务中保存实体，并通过查询构造器写入订单，因此插入失败时客户也会被撤销。查询构造器递增的是数据行中的 `orders`，而不是 `Customer` 对象中的，之后的 `find()` 会按原样返回该对象；`refresh()` 把计数读入其中。`rename()` 只写入 `name` 列。
 
 区分两类失败：
 
@@ -162,7 +439,7 @@ use SuperKernel\Orm\Exception\OrmExceptionInterface;
 try {
     $directory->rename($id, $name);
 } catch (OrmExceptionInterface $exception) {
-    // An entity that cannot be mapped, read, or written: a defect in the entity or in the code that uses it.
+    // An entity that cannot be mapped, read, or written, or a refused argument: a defect in the entity or in the code that uses it.
 } catch (MysqlQueryException $exception) {
     // A failing statement, such as a deadlock with SQLSTATE 40001, as with SQL.
 }
@@ -175,8 +452,11 @@ try {
 | 不存在的类，或未声明 `#[Table]` 的类 | `… is not an entity: Class "…" does not exist` 或 `… is not an entity: it declares no SuperKernel\Orm\Attribute\Table.` |
 | 抽象类、接口或枚举 | `… must be a concrete class to be an entity.` |
 | 名称为空的映射注解 | `… declares a mapping attribute with an invalid argument: Table name must be non-empty and contain no NUL bytes.`，连接名或列名同理 |
+| 不是普通名称的数据表或列 | `… maps the table "…", which is no plain name: use letters, digits, _, and $, with the schema before a dot if needed.` 或 `…::$… maps the column "…", which is no plain name: use letters, digits, _, and $.` |
 | 没有主键、两个主键，或没有列的主键 | `… marks no column as its id.`、`… marks more than one id.` 或 `…::$… marks an id without a column.` |
 | 其他类型的生成型主键，或默认值不为 `null` 的生成型主键 | `…::$… is a generated id, which must be an int or a string.` 或 `…::$… is a generated id, which must default to null or have no default.` |
+| 没有列、重复、类型不符的时间戳，或只读的 `UpdatedAt` | `…::$… marks a timestamp without a column.`、`… marks more than one SuperKernel\Orm\Attribute\CreatedAt.`（或 `UpdatedAt`）、`…::$… is a timestamp, which must be a DateTimeImmutable or DateTimeInterface column and no id.` 或 `…::$… is an UpdatedAt, which every update sets, so it cannot be readonly.` |
+| 不是 `ColumnTypeInterface` 或容器无法创建的列类型 | `…::$… names the column type …, which does not implement SuperKernel\Orm\Contract\ColumnTypeInterface.` 或 `…::$… names the column type …, which the container cannot create: …` |
 | 映射了两次的列 | `… maps the column … twice.` |
 | 静态、无类型、联合类型或不受支持类型的属性 | `…::$… is static and cannot be a column.`、`…::$… needs one declared type to be a column.` 或 `…::$… has the type …, which a column cannot hold; use int, float, string, bool, array, DateTimeImmutable, or a backed enum.` |
 | 指向不存在的列的条件或排序 | `… maps no column to a property named ….` |
@@ -184,32 +464,42 @@ try {
 | 属性无法接受的行值 | `The value of column … cannot be assigned to …::$….` |
 | 写入数据行时未初始化的属性 | `…::$… must be initialized before its row is written.` |
 | JSON 无法编码的数组 | `The value of …::$… cannot be encoded as JSON for column ….` |
-| 更新读出时缺少部分列的实体 | `The … was read without all of its columns, so updating it would overwrite the ones it lacks; read it with find() or findBy() first.` |
-| 更新或删除没有主键的实体 | `The … to update has no id.` 或 `The … to delete has no id.` |
-| 对主键不由 MySQL 生成的实体调用 `save()` | `… has an id that MySQL does not generate; use insert() or update() for it.` |
+| 更新、删除或刷新没有主键的实体 | `The … to update has no id.`、`The … to delete has no id.` 或 `The … to refresh has no id.` |
+| 对主键不由 MySQL 生成的新实体调用 `save()` | `… has an id that MySQL does not generate; use insert() or update() for it.` |
 | 插入时持有 `null` 的只读生成型主键 | `…::$… is a readonly generated id that already holds null; leave it uninitialized until insert().` |
 | 没有 AUTO_INCREMENT 的生成型主键，在该行插入之后 | `MySQL generated no AUTO_INCREMENT value for the … row; an id without AUTO_INCREMENT needs #[Id(generated: false)] and a value before insert().` |
-| 与列不相符的条件 | 例如 `The criterion for …::$id must be an int or its digits; string was given.`（`InvalidArgumentException`） |
-| 不是列表的 IN 条件 | `The IN criterion for … must be a list.`（`InvalidArgumentException`） |
-| 其他排序方向、负数限制，或没有限制的偏移量 | `An order direction must be ASC or DESC.`、`A limit must not be negative.` 或 `An offset needs a limit and must not be negative.`（`InvalidArgumentException`） |
+| `findOrFail()`、`firstOrFail()` 或 `refresh()` 没有找到行 | `No … has the id ….`、`No … matches the query.` 或 `The … to refresh no longer has its row.`（`EntityNotFoundException`） |
+| 与列不相符的条件 | 例如 `The criterion for …::$id must be an int or its digits; string was given.`（`InvalidEntityArgumentException`） |
+| 不是列表的 IN 条件 | `The IN criterion for … must be a list.`（`InvalidEntityArgumentException`） |
+| `findBy()` 中其他排序方向、负数限制，或没有限制的偏移量 | `An order direction must be ASC or DESC.`、`A limit must not be negative.` 或 `An offset needs a limit and must not be negative.`（`InvalidEntityArgumentException`） |
+| 实体查询中与 `null` 的比较，或 IN 列表中的 `null` | `A MySQL comparison with null matches no row; use whereNull() or whereNotNull() instead.` 或 `A MySQL IN condition never matches null; add whereNull() or orWhereNull() for it.`（`InvalidEntityArgumentException`） |
+| 实体查询中其他运算符、为 `null` 的边界，或不是列表的绑定值 | `A MySQL comparison operator must be one of =, <>, !=, <, <=, >, >=, <=>, LIKE, and NOT LIKE; … was given.`、`The bounds of a MySQL BETWEEN condition must not be null.` 或 `The bindings of a MySQL expression must be a list for its ? placeholders.`（`InvalidEntityArgumentException`） |
+| 不返回查询或不加入条件的条件闭包 | `A condition callback must return the query that it built.` 或 `A group of MySQL conditions must add at least one condition.`（`InvalidEntityArgumentException`） |
+| 实体查询中其他排序方向、负数限制或偏移量，或小于 1 的页 | `A MySQL order direction must be ASC or DESC.`、`A MySQL query limit must not be negative.`、`A MySQL query offset must not be negative.` 或 `A page size and a page number must be at least 1.`（`InvalidEntityArgumentException`） |
+| 总数为负，或页大小、页码小于 1 的 `Page` | `A page needs a total of at least 0, and a page size and number of at least 1.`（`InvalidEntityArgumentException`） |
+| `get()`、`count()` 或 `exists()` 中没有限制的偏移量，或在 `limit()`、`offset()` 之后调用 `paginate()` | `A MySQL query offset needs a limit.` 或 `paginate() limits the query itself; leave out limit() and offset().`（`InvalidEntityQueryException`） |
 | 在协程之外执行实体操作 | `MySQL connection acquisition requires an active Swoole coroutine.`（`super-kernel/pool` 的 `PoolException`） |
+| 在构建实体查询的协程之外的协程中，或在该协程结束之后运行它 | `The MySQL database belongs to another coroutine; get one in this coroutine from MysqlFactory.` 或 `The MySQL session has already finished.`（`super-kernel/mysql` 的 `LogicException`） |
 | 执行失败的语句 | [`super-kernel/mysql`](mysql.md#错误) 的异常，原样抛出（`MysqlQueryException`） |
 
-未标明类的消息属于 `SuperKernel\Orm\Exception\EntityMappingException`。
+未标明类的消息属于 `SuperKernel\Orm\Exception\EntityMappingException`。本包自己抛出的每个异常都实现 `OrmExceptionInterface`；实体查询会在任何语句执行之前报告被拒绝的参数或无法写出的查询，并在查询构造器先拒绝时把构造器的异常保留为前一个异常。数据库自己的拒绝会原样传出，与其他每个实体操作一样：协程之外的 `PoolException`，在另一个协程中或在其协程结束之后使用数据库时的 `LogicException`，`super-kernel/mysql` 对它无法发送的 `whereRaw()` 绑定值抛出的 `InvalidArgumentException`，以及语句执行失败时的 `MysqlQueryException`。列类型或条件闭包抛出的异常也会原样传出。
 
 ## 与其他包的关系
 
-- [`super-kernel/mysql`](mysql.md) 提供配置条目、连接池、协程中每个条目的 `Database` 及其事务；实体与 SQL 和查询构造器共享它们。
+- [`super-kernel/mysql`](mysql.md) 提供配置条目、连接池、协程中每个条目的 `Database` 及其事务，以及写出每条语句的查询构造器；实体与 SQL 和查询构造器共享它们。
 - [`super-kernel/mysql-migration`](mysql-migration.md) 执行创建和修改实体数据表的数据库结构迁移。
+- [`super-kernel/context`](context.md) 保存每个协程的标识映射。
 - [`super-kernel/reflector`](reflector.md) 反射实体类，每个进程一次。
-- [`super-kernel/di`](di.md) 向你的服务提供 `EntityManager`。
+- [`super-kernel/di`](di.md) 向你的服务提供 `EntityManager`，并创建列类型。
 
 ## 不要这样做
 
-**不要更新由部分 SQL 读出的实体。** `query()` 的列清单如果漏掉了映射的列，得到的实体不能被更新。请先用 `find()` 或 `findBy()` 读取该实体。
+**不要指望读取能看到 SQL 所做的修改。** 在一个协程中，每次读取都按原样返回它已持有的实体，因此修改数据行的 SQL 或查询构造器不会改变该对象。在这样的修改之后请 `refresh()` 它。
+
+**不要让长时间运行的协程永远持有它的实体。** 协程会持有它读取或写入的每个实体，直到协程结束。运行循环或处理大量任务的协程，在不再需要这些实体时应调用 `clear()`，或者对单个实体调用 `detach()`。
+
+**不要依靠把值改回读取到的值来恢复被 SQL 修改的数据行。** 快照保存的是读取到的值，因此再次设置它不算变化，什么也不会写入。请先 `refresh()` 该实体，或者用 SQL 写入该列。
 
 **不要依赖 JSON 对象的形状。** JSON 列映射为数组，因此空对象或键为 `0`、`1`……的对象会读成列表。形状重要时，请把该列映射到 `string` 属性并自行解码。
 
-**不要指望实体跟随它的数据行。** 每次读取都返回新的对象，修改数据行的 SQL 或查询构造器不会改变之前读出的实体。请重新读取它，因为 `update()` 和 `save()` 会写入每一列，从而恢复旧的值。
-
-**不要因为 `OrmExceptionInterface` 而重试。** 它报告的是无法映射、读取或写入的实体，重试只会重复它。与使用 SQL 时一样，只重试 SQLSTATE 为 `40001` 的 `MysqlQueryException`。
+**不要因为 `OrmExceptionInterface` 而重试。** 它报告的是无法映射、读取或写入的实体，或者本包拒绝的参数或查询，重试只会重复它。与使用 SQL 时一样，只重试 SQLSTATE 为 `40001` 的 `MysqlQueryException`。

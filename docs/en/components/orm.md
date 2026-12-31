@@ -8,60 +8,37 @@ Package: [`super-kernel/orm`](https://github.com/super-kernel/orm) · [Packagist
 
 ## Purpose
 
-`super-kernel/orm` maps plain classes to database tables with attributes and reads and writes them as entities through `EntityManager`. It runs on [`super-kernel/mysql`](mysql.md): entities use its configuration items and pools, and the coroutine's `Database` of their item, so they take part in its transactions. MySQL 8.0.19 or later is the only database it supports.
+`super-kernel/orm` maps plain classes to database tables with attributes and reads and writes them as entities through `EntityManager`, entity queries, and repositories. It runs on [`super-kernel/mysql`](mysql.md): entities use its configuration items and pools, and the coroutine's `Database` of their item, so they take part in its transactions. Within a coroutine each row has one entity object, and an update writes only the columns that changed. MySQL 8.0.19 or later is the only database it supports.
 
 Install it with `composer require super-kernel/orm`, which installs `super-kernel/mysql` as well, and declare the connections as the mysql page shows in [Declare connections](mysql.md#declare-connections). `EntityManager` is found in the build metadata: run `skernel build` again after installing the package, or start with `skernel run`, which builds first. Entity classes need no build, since a mapping is read from its class when the class is first used.
 
-Relations between entities, lazy loading, composite keys, inheritance between entities, an identity map, change tracking, an Active Record base class, and a static proxy are not provided: each read returns new objects, and an update writes every column. [`super-kernel/mysql-migration`](mysql-migration.md) applies schema migrations.
+Databases other than MySQL, relations between entities, lazy loading, composite keys, inheritance between entities, updates or deletes of many rows through an entity query, a unit of work that defers writes, an Active Record base class, and a static proxy are not provided: each write runs at once. [`super-kernel/mysql-migration`](mysql-migration.md) applies schema migrations.
 
 ## Capabilities
 
 ### Map entities
 
-Entities are plain classes that three attributes of `SuperKernel\Orm\Attribute` map:
+Entities are plain classes that the attributes of `SuperKernel\Orm\Attribute` map:
 
 | Attribute | Target | Meaning |
 | --- | --- | --- |
-| `#[Table('name', connection: 'item')]` | Class | The table, and the item whose database holds it; without `connection`, the default item. |
-| `#[Column('name')]` | Property | A mapped column, named after the property unless a name is given. |
+| `#[Table('name', connection: 'item')]` | Class | The table, as `name` or `schema.name`, and the item whose database holds it; without `connection`, the default item. |
+| `#[Column('name', type: ColumnTypeClass::class)]` | Property | A mapped column, named after the property unless a name is given, and converted by a [column type](#column-types) when `type` names one. |
 | `#[Id(generated: true)]` | Property | The id column, which also needs `#[Column]`; `generated: false` declares an id that MySQL does not generate. |
+| `#[CreatedAt]` | Property | The date column that `insert()` sets when it holds no date; see [Timestamps](#timestamps). |
+| `#[UpdatedAt]` | Property | The date column that `insert()` sets when it holds no date, and every update that writes another column. |
 
-A column property has one declared type: `int`, `float`, `string`, `bool`, `array` for a JSON column, `DateTimeImmutable` or `DateTimeInterface`, or a backed enum, each optionally nullable. A generated id is an `int` or a `string` that defaults to `null` or has no default. The mapping is read and checked when the class is first used, and an invalid one raises `SuperKernel\Orm\Exception\EntityMappingException`, as does a class that does not exist or declares no `#[Table]`.
+A column property without a column type has one declared type: `int`, `float`, `string`, `bool`, `array` for a JSON column, `DateTimeImmutable` or `DateTimeInterface`, or a backed enum, each optionally nullable. A generated id is an `int` or a `string` that defaults to `null` or has no default. The mapping is read and checked when the class is first used, and an invalid one raises `SuperKernel\Orm\Exception\EntityMappingException`, as does a class that does not exist or declares no `#[Table]`.
 
-### Read and write entities
-
-| Method of `EntityManager` | Effect |
-| --- | --- |
-| `find($class, $id)` | The entity with the id, or `null`. |
-| `findOneBy($class, $criteria, $orderBy)` | The first matching entity, or `null`. |
-| `findBy($class, $criteria, $orderBy, $limit, $offset)` | Every matching entity. |
-| `count($class, $criteria)` | The number of matching rows. |
-| `query($class, $sql, $bindings)` | Entities from the rows of any SQL. |
-| `insert($entity)` | Inserts the row; a generated id that is `null` or not initialized receives MySQL's AUTO_INCREMENT value. |
-| `update($entity)` | Updates every column of the row that has the entity's id. |
-| `save($entity)` | Inserts an entity whose generated id is `null` or not initialized, and updates any other. |
-| `delete($entity)` | Deletes the row that has the entity's id. |
-
-Criteria are values keyed by property name: a value matches with `=`, `null` with `IS NULL`, and a list with `IN`, in which a `null` matches `NULL` as well. Each value must suit its column, so that MySQL compares without converting: an `int` or its digits for an integer column, a `string` or an `int` for a text column, a `bool`, a `DateTimeInterface`, or a case or a value of the property's enum; anything else raises `InvalidArgumentException`. Orders are `ASC` or `DESC` keyed by property name. JSON columns cannot be criteria.
-
-Entities are created without their constructor, and only the properties whose columns the row holds are set. Dates are read in the database's time zone, and only exact `DATE`, `DATETIME`, and `TIMESTAMP` text is accepted. An entity that `query()` read from a row without all of its columns cannot be updated, because that would overwrite the columns it lacks. A JSON column maps to an array: objects become associative arrays and lists become lists, so an empty object, or one whose keys are consecutive integers from `0`, reads as a list, and an integer beyond PHP's range is refused.
-
-### Transactions and failures
-
-Entity operations use the coroutine's database of their item, so they take part in its transaction, and an entity and the SQL or the query builder of [`super-kernel/mysql`](mysql.md) commit or roll back together. They run only inside a coroutine; elsewhere they raise the `SuperKernel\Pool\Exception\PoolException` with which `super-kernel/mysql` refuses to lend a database.
-
-A failing statement raises `SuperKernel\Mysql\Exception\MysqlQueryException` of `super-kernel/mysql` unchanged, with its `sqlState` and `driverCode`, so a retry on a deadlock catches the same type as with SQL. `EntityMappingException` implements `SuperKernel\Orm\Exception\OrmExceptionInterface`, the interface of the exceptions that report an entity the package cannot map, read, or write; a criterion, an order, a limit, or an offset that does not suit raises PHP's `InvalidArgumentException`.
-
-### Example
-
-The examples use the `customers` table of the mysql page:
+The examples on this page use the tables of the mysql page and a `tickets` table:
 
 ```sql
 CREATE TABLE customers (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(80) NOT NULL, orders INT NOT NULL DEFAULT 0, joined_at DATETIME(6) NOT NULL);
 CREATE TABLE orders (id INT AUTO_INCREMENT PRIMARY KEY, customer_id INT NOT NULL, amount DECIMAL(10, 2) NOT NULL);
+CREATE TABLE tickets (id INT AUTO_INCREMENT PRIMARY KEY, subject VARCHAR(120) NOT NULL, contact VARCHAR(190) NOT NULL, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL);
 ```
 
-An entity and a service that uses it, saved as `src/Shop/Customer.php` and `src/Shop/CustomerDirectory.php`:
+Two entities map them, saved as `src/Shop/Customer.php` and `src/Shop/Ticket.php`; `Ticket` uses the column type of [Column types](#column-types):
 
 ```php
 <?php
@@ -101,6 +78,305 @@ declare(strict_types=1);
 namespace Src\Shop;
 
 use DateTimeImmutable;
+use SuperKernel\Orm\Attribute\Column;
+use SuperKernel\Orm\Attribute\CreatedAt;
+use SuperKernel\Orm\Attribute\Id;
+use SuperKernel\Orm\Attribute\Table;
+use SuperKernel\Orm\Attribute\UpdatedAt;
+
+#[Table('tickets')]
+final class Ticket
+{
+    #[Id]
+    #[Column]
+    public ?int $id = null;
+
+    #[Column]
+    public string $subject;
+
+    #[Column(type: EmailAddressType::class)]
+    public EmailAddress $contact;
+
+    #[CreatedAt]
+    #[Column('created_at')]
+    public ?DateTimeImmutable $createdAt = null;
+
+    #[UpdatedAt]
+    #[Column('updated_at')]
+    public ?DateTimeImmutable $updatedAt = null;
+}
+```
+
+The fragments below run inside a coroutine, with `$entities` the `EntityManager` from the container and `$database` the coroutine's `Database` of the default item from `MysqlFactory`.
+
+### Table and column names
+
+Every statement of an entity is written by the query builder of `super-kernel/mysql`, so a table is a plain `name` or `schema.name`, and a column a plain name of letters, digits, `_`, `$`, and non-ASCII characters. `#[Table('a.b')]` names the table `b` of the schema `a`, so an entity may read a table of another database on the same server through its item. Any other name, such as `#[Column('order count')]`, raises `EntityMappingException` when the class is first used, before any statement runs. An entity of the `customers` table of the `shop_archive` database, read through the default item, saved as `src/Shop/ArchivedCustomer.php`:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace Src\Shop;
+
+use SuperKernel\Orm\Attribute\Column;
+use SuperKernel\Orm\Attribute\Id;
+use SuperKernel\Orm\Attribute\Table;
+
+#[Table('shop_archive.customers')]
+final class ArchivedCustomer
+{
+    #[Id]
+    #[Column]
+    public ?int $id = null;
+
+    #[Column]
+    public string $name;
+}
+```
+
+```php
+$archived = $entities->findBy(ArchivedCustomer::class, [], ['id' => 'ASC'], 10);
+```
+
+### Column types
+
+A property of a type that the built-in conversions do not cover names a class implementing `SuperKernel\Orm\Contract\ColumnTypeInterface` in `#[Column(type: ...)]`. The container creates one instance of the class, so it may take services through its constructor. `toProperty()` converts the column's value into the property's, `toDatabase()` the property's value into the one to write, and `toCriterion()` a criterion into the value to compare, so that MySQL never converts it first. Each receives a `SuperKernel\Orm\ColumnContext` with the `property` as a `ReflectionProperty`, the `column` name, and the `timeZone` in which the entity's database exchanges dates. Null never reaches the type: a null column reads as null into a nullable property, a null property writes `NULL`, and a null criterion compares with `IS NULL`. Exceptions that the type throws pass unchanged. A value object and its column type, saved as `src/Shop/EmailAddress.php` and `src/Shop/EmailAddressType.php`:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace Src\Shop;
+
+use InvalidArgumentException;
+
+final readonly class EmailAddress
+{
+    public function __construct(public string $value)
+    {
+        if (false === filter_var($value, FILTER_VALIDATE_EMAIL)) {
+            throw new InvalidArgumentException(sprintf('"%s" is no email address.', $value));
+        }
+    }
+}
+```
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace Src\Shop;
+
+use SuperKernel\Orm\ColumnContext;
+use SuperKernel\Orm\Contract\ColumnTypeInterface;
+
+/** Stores an email address in lower case, and compares criteria in lower case too. */
+final class EmailAddressType implements ColumnTypeInterface
+{
+    public function toProperty(mixed $value, ColumnContext $context): EmailAddress
+    {
+        return new EmailAddress($value);
+    }
+
+    public function toDatabase(mixed $value, ColumnContext $context): string
+    {
+        return strtolower($value->value);
+    }
+
+    public function toCriterion(mixed $value, ColumnContext $context): string
+    {
+        return strtolower($value instanceof EmailAddress ? $value->value : $value);
+    }
+}
+```
+
+`Ticket::$contact` then reads and writes an `EmailAddress`, and a criterion on it may be an `EmailAddress` or a string:
+
+```php
+$ticket = new Ticket();
+$ticket->subject = 'Invoice missing';
+$ticket->contact = new EmailAddress('Ada@Example.com');
+$entities->insert($ticket);
+
+$found = $entities->findOneBy(Ticket::class, ['contact' => 'ADA@example.com']);
+var_dump($found === $ticket); // bool(true): the coroutine's entity of the row
+echo $database->scalar('SELECT contact FROM tickets WHERE id = ?', [$ticket->id]), PHP_EOL; // ada@example.com
+```
+
+A class that the container cannot create, or one that does not implement the interface, raises `EntityMappingException` when the entity is first used.
+
+### Timestamps
+
+A `#[CreatedAt]` or `#[UpdatedAt]` property also needs `#[Column]`, holds a `DateTimeImmutable` or `DateTimeInterface` without a column type, and is no id; a class has at most one of each, and an `UpdatedAt` cannot be readonly. Both take the current whole second in the time zone of the entity's item, which every `DATETIME` and `TIMESTAMP` column stores without rounding. `insert()`, and `save()` when it inserts, sets each that is null or not initialized. An update that writes another column sets `UpdatedAt` unless the entity changed it, and an update that writes nothing leaves it as it is:
+
+```php
+$ticket = new Ticket();
+$ticket->subject = 'Refund';
+$ticket->contact = new EmailAddress('grace@example.com');
+$entities->save($ticket);                      // sets createdAt and updatedAt
+
+$ticket->subject = 'Refund for order 1042';
+$entities->save($ticket);                      // writes subject and updatedAt
+$entities->save($ticket);                      // nothing changed: no statement, updatedAt stays
+```
+
+### Read and write entities
+
+| Method of `EntityManager` | Effect |
+| --- | --- |
+| `find($class, $id)` | The entity with the id, or `null`; the coroutine's entity of the row, without a statement, when it was read or written before. |
+| `findOrFail($class, $id)` | The entity with the id, or `EntityNotFoundException`. |
+| `findOneBy($class, $criteria, $orderBy)` | The first matching entity, or `null`. |
+| `findBy($class, $criteria, $orderBy, $limit, $offset)` | Every matching entity. |
+| `count($class, $criteria)` | The number of matching rows. |
+| `query($class, $sql, $bindings)` | Entities from the rows of any SQL. |
+| `from($class)` | An [entity query](#entity-queries) of the class. |
+| `repository($class)` | The [repository](#repositories) of the class. |
+| `insert($entity)` | Inserts the row; a generated id that is `null` or not initialized receives MySQL's AUTO_INCREMENT value. |
+| `update($entity)` | Updates the columns that changed since the entity was read or written, or every column of an entity that was neither. |
+| `save($entity)` | Updates an entity that was read or written and has an id; otherwise inserts one whose generated id is `null` or not initialized, and updates every column of one whose generated id holds a value. |
+| `delete($entity)` | Deletes the row that has the entity's id, and forgets the coroutine's entity of the row. |
+| `refresh($entity)` | Reads the entity's row again and overwrites every column property but a readonly one that holds a value, discarding its changes. |
+| `detach($entity)` | Forgets the entity as the coroutine's entity of its row. |
+| `clear($connection)` | Forgets the coroutine's entities: of every item without an argument, or those whose `Table` names the item. |
+
+Criteria are values keyed by property name: a value matches with `=`, `null` with `IS NULL`, and a list with `IN`, in which a `null` matches `NULL` as well. Each value must suit its column, so that MySQL compares without converting: an `int` or its digits for an integer column, a `string` or an `int` for a text column, a `bool`, a `DateTimeInterface`, a case or a value of the property's enum, or what a column type converts; anything else raises `SuperKernel\Orm\Exception\InvalidEntityArgumentException`, which extends PHP's `InvalidArgumentException`. Orders are `ASC` or `DESC` keyed by property name. JSON columns cannot be criteria.
+
+Entities are created without their constructor, and only the properties whose columns the row holds are set. Dates are read in the database's time zone, and only exact `DATE`, `DATETIME`, and `TIMESTAMP` text is accepted. An entity that `query()` read without all its columns does not become the object of its row, and updates only the columns that changed. A JSON column maps to an array: objects become associative arrays and lists become lists, so an empty object, or one whose keys are consecutive integers from `0`, reads as a list, and an integer beyond PHP's range is refused.
+
+### The identity map
+
+Within a coroutine, each item keeps one object per row. `find()` of a row that the coroutine read or wrote runs no statement, and every read, `findBy()`, `query()`, and entity queries included, returns that object as it is: it keeps changes not yet saved and ignores what SQL changed since. `refresh()` reads the row again, or raises `EntityNotFoundException` when it is gone. A read under `lockForUpdate()` or `sharedLock()` also returns the coroutine's object as it is, so a coroutine that may have read the row before calls `refresh()` once the lock is held.
+
+```php
+$customer = $entities->find(Customer::class, $id);
+var_dump($customer === $entities->find(Customer::class, $id)); // bool(true), without a second statement
+
+$customer->name = 'Ada L.';                                    // not saved
+$database->table('customers')->where('id', $id)->increment('orders');
+echo $entities->findOneBy(Customer::class, ['id' => $id])->name, PHP_EOL; // Ada L., as the object holds it
+
+$entities->refresh($customer);                                 // the stored name and the new orders count
+$entities->detach($customer);
+var_dump($customer === $entities->find(Customer::class, $id)); // bool(false): a new object
+```
+
+`detach()` forgets one entity, `clear()` every entity of the coroutine, and `clear('archive')` those whose `Table` names the item `archive`, as a long-running coroutine does to free memory. `delete()` forgets the row's entity, whichever object was passed. Every other coroutine, a child coroutine included, has its own objects. A rollback, also to a savepoint, of a transaction in which a statement read or wrote entities of the item forgets every entity of the item in the coroutine; their objects keep their values and ids, and their next update writes every column that they read, since what the row holds is no longer known.
+
+### Dirty tracking
+
+An entity that was read or written keeps a snapshot of the columns it read or wrote. `update()` and `save()` write a column whose value differs from that snapshot, an unread one that changed from its default or was initialized since, and never the id; when none changed, no statement runs. Dates compare by the text that the item's time zone writes, and column types by what `toDatabase()` returns. A column that SQL changed meanwhile keeps its new value unless the entity changed it too:
+
+```php
+$customer = $entities->find(Customer::class, $id);
+$database->table('customers')->where('id', $id)->increment('orders'); // another writer
+$customer->name = 'Grace H.';
+$entities->save($customer);    // UPDATE customers SET name = ? WHERE id = ?: orders keeps the increment
+$entities->save($customer);    // nothing changed: no statement
+```
+
+The snapshot holds the values read, not the row: a value set back to the one read is no change, even when SQL changed the row meanwhile. An entity that was neither read nor written, such as one created with `new` or unserialized, updates every column and then takes a snapshot.
+
+### Entity queries
+
+`from($class)` starts an immutable `SuperKernel\Orm\EntityQuery` that names properties instead of columns: each method returns a new query. `where()` compares with `=` given two arguments and with an operator given three, and `where()` and `orWhere()` given a closure add the conditions that it builds on the query it receives as one parenthesized group; the closure returns that query. `whereNull()`, `whereNotNull()`, their `or` forms, `whereIn()` and `whereNotIn()`, where an empty list matches no row or every row, and `whereBetween()` with both bounds included take the same criteria as `findBy()`. `whereRaw()` and `orWhereRaw()` add SQL with bindings, which names columns, not properties. A comparison with `null` is refused: use `whereNull()`. `orderBy()`, `orderByDesc()`, `limit()`, and `offset()` shape the result, and `lockForUpdate()` and `sharedLock()` lock the rows read until the transaction ends.
+
+`get()` returns the entities, `first()` the first or `null`, `firstOrFail()` the first or `EntityNotFoundException`, `count()` the number of rows, and `exists()` whether there is one; `get()`, `count()`, and `exists()` refuse an offset without a limit before any statement runs. `paginate($perPage, $page)` reads one page and counts all rows in two statements, and returns a `SuperKernel\Orm\Page` with `items`, `total`, `perPage`, `page`, and `lastPage()`, which is `1` when there is no entity; `Page` knows nothing of URLs or requests. `paginate()` limits the query itself, so it refuses a query with `limit()` or `offset()`.
+
+```php
+use SuperKernel\Mysql\Database;
+use SuperKernel\Orm\EntityQuery;
+
+$page = $entities->from(Customer::class)
+    ->where('orders', '>=', 1)
+    ->where(fn (EntityQuery $query) => $query->where('name', 'LIKE', 'A%')->orWhere('name', 'LIKE', 'G%'))
+    ->orderByDesc('orders')
+    ->orderBy('id')
+    ->paginate(20, 1);
+
+foreach ($page->items as $customer) {
+    echo $customer->name, PHP_EOL;
+}
+echo "Page {$page->page} of {$page->lastPage()}, {$page->total} customers", PHP_EOL;
+
+$database->transaction(function (Database $database) use ($entities, $id): void {
+    $customer = $entities->from(Customer::class)->where('id', $id)->lockForUpdate()->firstOrFail();
+    $entities->refresh($customer);  // the row as the lock holds it, even if the coroutine read it before
+    $customer->orders++;
+    $entities->save($customer);
+});
+```
+
+An entity query takes the coroutine's database when `from()` builds it, so build it in the coroutine that runs it. Updates or deletes of many rows through an entity query are not provided; write them with the query builder.
+
+### Repositories
+
+`repository($class)` returns the `SuperKernel\Orm\Repository` of the class, which reads entities of that class: `find()`, `findOrFail()`, `findOneBy()`, `findBy()`, `count()`, and `query()`, which starts an entity query. Writes stay on `EntityManager`. The class is final: an application repository takes `EntityManager` and keeps the repository it needs, saved as `src/Shop/CustomerRepository.php`:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace Src\Shop;
+
+use SuperKernel\Attribute\Provider;
+use SuperKernel\Orm\EntityManager;
+use SuperKernel\Orm\Repository;
+
+#[Provider(CustomerRepository::class)]
+final readonly class CustomerRepository
+{
+    /** @var Repository<Customer> */
+    private Repository $customers;
+
+    public function __construct(private EntityManager $entities)
+    {
+        $this->customers = $entities->repository(Customer::class);
+    }
+
+    public function named(string $name): ?Customer
+    {
+        return $this->customers->findOneBy(['name' => $name]);
+    }
+
+    /** @return list<Customer> */
+    public function regulars(int $minimumOrders): array
+    {
+        return $this->customers->query()->where('orders', '>=', $minimumOrders)->orderBy('name')->get();
+    }
+
+    public function save(Customer $customer): void
+    {
+        $this->entities->save($customer);
+    }
+}
+```
+
+The repository holds no database, so a service that the container shares between coroutines may keep it: each call uses the database of the coroutine that makes it.
+
+### Transactions and failures
+
+Entity operations use the coroutine's database of their item, so they take part in its transaction, and an entity and the SQL or the query builder of [`super-kernel/mysql`](mysql.md) commit or roll back together. They run only inside a coroutine; elsewhere they raise the `SuperKernel\Pool\Exception\PoolException` with which `super-kernel/mysql` refuses to lend a database.
+
+A failing statement raises `SuperKernel\Mysql\Exception\MysqlQueryException` of `super-kernel/mysql` unchanged, with its `sqlState` and `driverCode`, so a retry on a deadlock catches the same type as with SQL. Every exception that the package raises itself implements `SuperKernel\Orm\Exception\OrmExceptionInterface`: `EntityMappingException` for an entity that cannot be mapped, read, or written, `EntityNotFoundException` for a row that `findOrFail()`, `firstOrFail()`, or `refresh()` did not find, `InvalidEntityArgumentException` for a refused argument, and `InvalidEntityQueryException`, which extends PHP's `LogicException`, for an entity query that cannot be written. [Errors](#errors) lists what passes unchanged.
+
+### Example
+
+A service that uses `Customer`, saved as `src/Shop/CustomerDirectory.php`:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace Src\Shop;
+
+use DateTimeImmutable;
 use DomainException;
 use SuperKernel\Attribute\Provider;
 use SuperKernel\Mysql\Database;
@@ -131,6 +407,7 @@ final readonly class CustomerDirectory
             $customer = $this->register($name);
             $database->table('orders')->insert(['customer_id' => $customer->id, 'amount' => $amount]);
             $database->table('customers')->where('id', $customer->id)->increment('orders');
+            $this->entities->refresh($customer);
 
             return $customer;
         });
@@ -151,7 +428,7 @@ final readonly class CustomerDirectory
 }
 ```
 
-`registerWithOrder()` saves the entity and writes the order through the query builder in one transaction, so a failing insert also removes the customer. The `orders` count that the builder increments is in the row, not in the `Customer` that `register()` returned; read the entity again with `find()` to see it.
+`registerWithOrder()` saves the entity and writes the order through the query builder in one transaction, so a failing insert also removes the customer. The builder increments `orders` in the row, not in the `Customer` object, which a later `find()` returns as it is; `refresh()` reads the count into it. `rename()` writes only the `name` column.
 
 The two kinds of failure, told apart:
 
@@ -162,7 +439,7 @@ use SuperKernel\Orm\Exception\OrmExceptionInterface;
 try {
     $directory->rename($id, $name);
 } catch (OrmExceptionInterface $exception) {
-    // An entity that cannot be mapped, read, or written: a defect in the entity or in the code that uses it.
+    // An entity that cannot be mapped, read, or written, or a refused argument: a defect in the entity or in the code that uses it.
 } catch (MysqlQueryException $exception) {
     // A failing statement, such as a deadlock with SQLSTATE 40001, as with SQL.
 }
@@ -175,8 +452,11 @@ try {
 | A class that does not exist, or declares no `#[Table]` | `… is not an entity: Class "…" does not exist` or `… is not an entity: it declares no SuperKernel\Orm\Attribute\Table.` |
 | An abstract class, an interface, or an enum | `… must be a concrete class to be an entity.` |
 | A mapping attribute with an empty name | `… declares a mapping attribute with an invalid argument: Table name must be non-empty and contain no NUL bytes.`, and the same for a connection or a column name |
+| A table or a column that is no plain name | `… maps the table "…", which is no plain name: use letters, digits, _, and $, with the schema before a dot if needed.` or `…::$… maps the column "…", which is no plain name: use letters, digits, _, and $.` |
 | No id, two ids, or an id without a column | `… marks no column as its id.`, `… marks more than one id.`, or `…::$… marks an id without a column.` |
 | A generated id of another type, or with a default other than `null` | `…::$… is a generated id, which must be an int or a string.` or `…::$… is a generated id, which must default to null or have no default.` |
+| A timestamp without a column, twice, of another type, or a readonly `UpdatedAt` | `…::$… marks a timestamp without a column.`, `… marks more than one SuperKernel\Orm\Attribute\CreatedAt.` (or `UpdatedAt`), `…::$… is a timestamp, which must be a DateTimeImmutable or DateTimeInterface column and no id.`, or `…::$… is an UpdatedAt, which every update sets, so it cannot be readonly.` |
+| A column type that is no `ColumnTypeInterface`, or that the container cannot create | `…::$… names the column type …, which does not implement SuperKernel\Orm\Contract\ColumnTypeInterface.` or `…::$… names the column type …, which the container cannot create: …` |
 | A column mapped twice | `… maps the column … twice.` |
 | A static, untyped, union-typed, or unsupported property | `…::$… is static and cannot be a column.`, `…::$… needs one declared type to be a column.`, or `…::$… has the type …, which a column cannot hold; use int, float, string, bool, array, DateTimeImmutable, or a backed enum.` |
 | A criterion or an order that names no column | `… maps no column to a property named ….` |
@@ -184,32 +464,42 @@ try {
 | A row value that its property cannot take | `The value of column … cannot be assigned to …::$….` |
 | A property that is not initialized when its row is written | `…::$… must be initialized before its row is written.` |
 | An array that JSON cannot encode | `The value of …::$… cannot be encoded as JSON for column ….` |
-| An update of an entity read without all of its columns | `The … was read without all of its columns, so updating it would overwrite the ones it lacks; read it with find() or findBy() first.` |
-| An update or delete of an entity without an id | `The … to update has no id.` or `The … to delete has no id.` |
-| `save()` of an entity whose id MySQL does not generate | `… has an id that MySQL does not generate; use insert() or update() for it.` |
+| An update, delete, or refresh of an entity without an id | `The … to update has no id.`, `The … to delete has no id.`, or `The … to refresh has no id.` |
+| `save()` of a new entity whose id MySQL does not generate | `… has an id that MySQL does not generate; use insert() or update() for it.` |
 | A readonly generated id that holds `null` on insert | `…::$… is a readonly generated id that already holds null; leave it uninitialized until insert().` |
 | A generated id without AUTO_INCREMENT, after the row is inserted | `MySQL generated no AUTO_INCREMENT value for the … row; an id without AUTO_INCREMENT needs #[Id(generated: false)] and a value before insert().` |
-| A criterion that does not suit its column | Such as `The criterion for …::$id must be an int or its digits; string was given.` (`InvalidArgumentException`) |
-| An IN criterion that is no list | `The IN criterion for … must be a list.` (`InvalidArgumentException`) |
-| Another order direction, a negative limit, or an offset without a limit | `An order direction must be ASC or DESC.`, `A limit must not be negative.`, or `An offset needs a limit and must not be negative.` (`InvalidArgumentException`) |
+| `findOrFail()`, `firstOrFail()`, or `refresh()` without a row | `No … has the id ….`, `No … matches the query.`, or `The … to refresh no longer has its row.` (`EntityNotFoundException`) |
+| A criterion that does not suit its column | Such as `The criterion for …::$id must be an int or its digits; string was given.` (`InvalidEntityArgumentException`) |
+| An IN criterion that is no list | `The IN criterion for … must be a list.` (`InvalidEntityArgumentException`) |
+| Another order direction, a negative limit, or an offset without a limit in `findBy()` | `An order direction must be ASC or DESC.`, `A limit must not be negative.`, or `An offset needs a limit and must not be negative.` (`InvalidEntityArgumentException`) |
+| A comparison with `null`, or `null` in an IN list, in an entity query | `A MySQL comparison with null matches no row; use whereNull() or whereNotNull() instead.` or `A MySQL IN condition never matches null; add whereNull() or orWhereNull() for it.` (`InvalidEntityArgumentException`) |
+| Another operator, a `null` bound, or bindings that are no list in an entity query | `A MySQL comparison operator must be one of =, <>, !=, <, <=, >, >=, <=>, LIKE, and NOT LIKE; … was given.`, `The bounds of a MySQL BETWEEN condition must not be null.`, or `The bindings of a MySQL expression must be a list for its ? placeholders.` (`InvalidEntityArgumentException`) |
+| A condition closure that returns no query, or adds no condition | `A condition callback must return the query that it built.` or `A group of MySQL conditions must add at least one condition.` (`InvalidEntityArgumentException`) |
+| Another order direction, a negative limit or offset, or a page below 1 in an entity query | `A MySQL order direction must be ASC or DESC.`, `A MySQL query limit must not be negative.`, `A MySQL query offset must not be negative.`, or `A page size and a page number must be at least 1.` (`InvalidEntityArgumentException`) |
+| A `Page` with a negative total, or a page size or number below 1 | `A page needs a total of at least 0, and a page size and number of at least 1.` (`InvalidEntityArgumentException`) |
+| An offset without a limit in `get()`, `count()`, or `exists()`, or `paginate()` after `limit()` or `offset()` | `A MySQL query offset needs a limit.` or `paginate() limits the query itself; leave out limit() and offset().` (`InvalidEntityQueryException`) |
 | An entity operation outside a coroutine | `MySQL connection acquisition requires an active Swoole coroutine.` (`PoolException` of `super-kernel/pool`) |
+| An entity query run in another coroutine than the one that built it, or after that coroutine ended | `The MySQL database belongs to another coroutine; get one in this coroutine from MysqlFactory.` or `The MySQL session has already finished.` (`LogicException` of `super-kernel/mysql`) |
 | A failed statement | The exception of [`super-kernel/mysql`](mysql.md#errors), unchanged (`MysqlQueryException`) |
 
-Messages without a class are `SuperKernel\Orm\Exception\EntityMappingException`.
+Messages without a class are `SuperKernel\Orm\Exception\EntityMappingException`. Every exception that the package raises itself implements `OrmExceptionInterface`; an entity query reports a refused argument or a query it cannot write before any statement runs, and keeps the query builder's exception as the previous one where the builder refused first. The database's own refusals pass unchanged, as for every other entity operation: the `PoolException` outside a coroutine, the `LogicException` for a database used in another coroutine or after its coroutine ended, the `InvalidArgumentException` of `super-kernel/mysql` for a `whereRaw()` binding that it cannot send, and `MysqlQueryException` for a failing statement. What a column type or a condition closure throws passes unchanged too.
 
 ## Relation to other packages
 
-- [`super-kernel/mysql`](mysql.md) provides the configuration items, the pools, the coroutine's `Database` of each item, and its transactions; entities share them with SQL and the query builder.
+- [`super-kernel/mysql`](mysql.md) provides the configuration items, the pools, the coroutine's `Database` of each item, its transactions, and the query builder that writes every statement; entities share them with SQL and the query builder.
 - [`super-kernel/mysql-migration`](mysql-migration.md) applies the schema migrations that create and change the tables of entities.
+- [`super-kernel/context`](context.md) keeps each coroutine's identity map.
 - [`super-kernel/reflector`](reflector.md) reflects the entity classes, once per process.
-- [`super-kernel/di`](di.md) provides `EntityManager` to your services.
+- [`super-kernel/di`](di.md) provides `EntityManager` to your services and creates the column types.
 
 ## What not to do
 
-**Do not update an entity that partial SQL read.** `query()` with a column list that leaves out mapped columns gives entities that cannot be updated. Read the entity with `find()` or `findBy()` first.
+**Do not expect a read to show what SQL changed.** Within a coroutine every read returns the entity it already holds as it is, so SQL or the query builder that changes the row leaves that object as it was. `refresh()` it after such a change.
+
+**Do not keep a long-running coroutine's entities forever.** The coroutine holds every entity that it read or wrote until it ends. A coroutine that runs a loop or serves many jobs calls `clear()`, or `detach()` for one entity, when it no longer needs them.
+
+**Do not rely on a value set back to the one read to restore a row that SQL changed.** The snapshot holds the value read, so setting it again is no change and writes nothing. `refresh()` the entity first, or write the column with SQL.
 
 **Do not rely on the shape of JSON objects.** A JSON column maps to an array, so an empty object or one with keys `0`, `1`, … reads as a list. Map the column to a `string` property and decode it yourself when the shape matters.
 
-**Do not expect an entity to follow its row.** Each read returns a new object, and SQL or the query builder that changes the row leaves an entity that was read earlier as it was. Read it again, since `update()` and `save()` write every column and would restore the old values.
-
-**Do not retry on `OrmExceptionInterface`.** It reports an entity that cannot be mapped, read, or written, which a retry repeats. Retry only a `MysqlQueryException` with SQLSTATE `40001`, as with SQL.
+**Do not retry on `OrmExceptionInterface`.** It reports an entity that cannot be mapped, read, or written, or an argument or query that the package refuses, which a retry repeats. Retry only a `MysqlQueryException` with SQLSTATE `40001`, as with SQL.
