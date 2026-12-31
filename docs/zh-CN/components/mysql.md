@@ -10,7 +10,7 @@
 
 `super-kernel/mysql` 通过 PDO 和 pdo_mysql 把 SuperKernel 应用连接到 MySQL。应用声明一个或多个命名连接；本包校验它们，为每个连接维护一个 `super-kernel/pool` 连接池，并让每个协程针对每个连接名称持有一个 `Database`，其连接在协程结束时归还给连接池。服务器必须是 MySQL 8.0.19 或更高版本。
 
-应用可以用两种方式使用它，两者共享连接和事务：通过 `Database` 使用 SQL，可以手写带绑定值的 SQL，也可以由不可变的查询构造器构建；以及通过 `EntityManager` 使用由注解映射到数据表的实体类。事务通过保存点嵌套，并能在提交或回滚之后运行回调。本包不提供实体之间的关联、延迟加载、复合主键、读写分离或静态代理；数据库结构迁移由 [`super-kernel/mysql-migration`](mysql-migration.md) 执行。
+应用通过 `Database` 使用 SQL，可以手写带绑定值的 SQL，也可以由不可变的查询构造器构建；[`super-kernel/orm`](orm.md) 在同样的连接和事务之上把实体类映射到数据表。事务通过保存点嵌套，并能在提交或回滚之后运行回调。本包不提供读写分离或静态代理；数据库结构迁移由 [`super-kernel/mysql-migration`](mysql-migration.md) 执行。
 
 ## 能力
 
@@ -564,7 +564,7 @@ try {
 
 ### 语句超时
 
-不设限制时，语句等待 MySQL 的时间最长可达 PHP 的 `mysqlnd.net_read_timeout`，默认为一天，因此静默的服务器或永不结束的语句会让协程等待同样久。`statementTimeout` 限制一个条目的每条语句，包括查询构造器和 `EntityManager` 的语句；`timeout:` 为单次调用替换它，`timeout()` 则为查询构造器的单个查询替换它：
+不设限制时，语句等待 MySQL 的时间最长可达 PHP 的 `mysqlnd.net_read_timeout`，默认为一天，因此静默的服务器或永不结束的语句会让协程等待同样久。`statementTimeout` 限制一个条目的每条语句，包括查询构造器和 [`super-kernel/orm`](orm.md) 实体的语句；`timeout:` 为单次调用替换它，`timeout()` 则为查询构造器的单个查询替换它：
 
 ```php
 $config = new MysqlConfig(poolOption: $poolOption, database: 'shop', statementTimeout: 5.0);
@@ -582,112 +582,6 @@ $totals = $database->select('SELECT customer_id, SUM(amount) FROM orders GROUP B
 当事务之外的写入或提交超时时，服务器可能刚好在此之前完成了它，也可能没有收到 `KILL`，因此无法确定它是否已经生效。
 
 连接上第一条带超时的语句之前，会先执行一条查询连接 ID 的语句。如果要用 `SELECT ROW_COUNT()` 或 `SHOW WARNINGS` 之类的 SQL 查询前一条语句的情况，请给前一条语句也加上超时。
-
-### 实体
-
-实体是普通的类，由三个注解映射：
-
-| 注解 | 目标 | 含义 |
-| --- | --- | --- |
-| `#[Table('name', connection: 'item')]` | 类 | 数据表，以及持有它的数据库所属的条目；不指定 `connection` 时为默认条目。 |
-| `#[Column('name')]` | 属性 | 映射的列；未给出名称时，列名与属性名相同。 |
-| `#[Id(generated: true)]` | 属性 | 主键列，它同样需要 `#[Column]`；`generated: false` 声明一个不由 MySQL 生成的主键。 |
-
-列属性只有一个声明类型：`int`、`float`、`string`、`bool`、对应 JSON 列的 `array`、`DateTimeImmutable` 或 `DateTimeInterface`，或者一个回退枚举，每种都可以为可空类型。生成型主键是默认值为 `null` 或没有默认值的 `int` 或 `string`。映射在首次使用该类时读取并检查，无效的映射会抛出 `SuperKernel\Mysql\Exception\EntityMappingException`。
-
-| `EntityManager` 的方法 | 作用 |
-| --- | --- |
-| `find($class, $id)` | 具有该主键的实体，或者 `null`。 |
-| `findOneBy($class, $criteria, $orderBy)` | 第一个匹配的实体，或者 `null`。 |
-| `findBy($class, $criteria, $orderBy, $limit, $offset)` | 所有匹配的实体。 |
-| `count($class, $criteria)` | 匹配的行数。 |
-| `query($class, $sql, $bindings)` | 由任意 SQL 的结果行构成的实体。 |
-| `insert($entity)` | 插入该行；为 `null` 或未初始化的生成型主键会获得 MySQL 的 AUTO_INCREMENT 值。 |
-| `update($entity)` | 更新具有该实体主键的行的每一列。 |
-| `save($entity)` | 插入生成型主键为 `null` 或未初始化的实体，其他实体则更新。 |
-| `delete($entity)` | 删除具有该实体主键的行。 |
-
-条件是以属性名为键的值：普通值用 `=` 匹配，`null` 用 `IS NULL` 匹配，列表用 `IN` 匹配，列表中的 `null` 也会匹配 `NULL`。每个值都必须与它的列相符，这样 MySQL 比较时不会做转换：整数列用 `int` 或其数字字符串，文本列用 `string` 或 `int`，此外还有 `bool`、`DateTimeInterface`，以及该属性枚举的成员或值；其他值会抛出 `InvalidArgumentException`。排序是以属性名为键的 `ASC` 或 `DESC`。JSON 列不能作为条件。
-
-实体在创建时不调用构造函数，只设置结果行中有对应列的属性。日期按数据库的时区读取，并且只接受精确的 `DATE`、`DATETIME` 和 `TIMESTAMP` 文本。`query()` 读出时缺少部分列的实体不能被更新，因为那样会覆盖它缺少的列。JSON 列映射为数组：对象成为关联数组，列表成为列表，因此空对象或键为从 `0` 开始的连续整数的对象会读成列表，超出 PHP 范围的整数会被拒绝。
-
-实体操作使用协程中其条目的数据库，因此会参与该数据库的事务。
-
-一个实体以及使用它的服务，分别保存为 `src/Shop/Customer.php` 和 `src/Shop/CustomerDirectory.php`：
-
-```php
-<?php
-
-declare(strict_types=1);
-
-namespace Src\Shop;
-
-use DateTimeImmutable;
-use SuperKernel\Mysql\Attribute\Column;
-use SuperKernel\Mysql\Attribute\Id;
-use SuperKernel\Mysql\Attribute\Table;
-
-#[Table('customers')]
-final class Customer
-{
-    #[Id]
-    #[Column]
-    public ?int $id = null;
-
-    #[Column]
-    public string $name;
-
-    #[Column]
-    public int $orders = 0;
-
-    #[Column('joined_at')]
-    public DateTimeImmutable $joinedAt;
-}
-```
-
-```php
-<?php
-
-declare(strict_types=1);
-
-namespace Src\Shop;
-
-use DateTimeImmutable;
-use DomainException;
-use SuperKernel\Attribute\Provider;
-use SuperKernel\Mysql\EntityManager;
-
-#[Provider(CustomerDirectory::class)]
-final readonly class CustomerDirectory
-{
-    public function __construct(private EntityManager $entities)
-    {
-    }
-
-    public function register(string $name): Customer
-    {
-        $customer = new Customer();
-        $customer->name = $name;
-        $customer->joinedAt = new DateTimeImmutable();
-        $this->entities->save($customer);
-
-        return $customer;
-    }
-
-    /** @return list<Customer> */
-    public function busiest(int $limit): array
-    {
-        return $this->entities->findBy(Customer::class, [], ['orders' => 'DESC', 'id' => 'ASC'], $limit);
-    }
-
-    public function rename(int $id, string $name): void
-    {
-        $customer = $this->entities->find(Customer::class, $id) ?? throw new DomainException('No such customer.');
-        $customer->name = $name;
-        $this->entities->save($customer);
-    }
-}
-```
 
 ### 每个协程的连接
 
@@ -758,10 +652,6 @@ public function settings(): array
 | `afterRollBack` 回调失败 | `The MySQL transaction ended without a commit here, and 2 afterRollBack callbacks failed; the first failed with: …`（`TransactionCallbackException`，`committed` 为 false） |
 | `close()` 之后借用 | `The MySQL pool is closed.`（`LogicException`） |
 | 在其他进程或线程中使用连接池 | `A MySQL pool cannot be shared between processes or threads.`（`PoolException`） |
-| 无效的实体映射 | 例如 `… marks no column as its id.`（`EntityMappingException`） |
-| 与列不相符的条件 | 例如 `The criterion for …::$id must be an int or its digits; string was given.`（`InvalidArgumentException`） |
-| 属性无法接受的行值 | `The value of column … cannot be assigned to …`（`EntityMappingException`） |
-| 更新读出时缺少部分列的实体 | `The … was read without all of its columns, so updating it would overwrite the ones it lacks; read it with find() or findBy() first.`（`EntityMappingException`） |
 
 未标明类的消息属于 `SuperKernel\Mysql\Exception\InvalidMysqlConfigurationException`，会在创建连接池之前抛出。`SuperKernel\Mysql\Exception` 中的异常都实现了它的 `MysqlExceptionInterface`。
 
@@ -807,9 +697,10 @@ public function settings(): array
 
 - [`super-kernel/pool`](pool.md) 为每个条目提供连接池、`PoolOption`、容量、健康检查和维护策略。
 - [`super-kernel/config`](config.md) 找到 `#[Configuration]` 配置源，为条目命名并保留它们，并选出默认条目。
-- [`super-kernel/di`](di.md) 向你的服务提供 `MysqlFactory`、`EntityManager`、`MysqlPool` 和 `MysqlOptionLoader`。
+- [`super-kernel/di`](di.md) 向你的服务提供 `MysqlFactory`、`MysqlPool` 和 `MysqlOptionLoader`。
 - [`super-kernel/server`](server.md)、[`super-kernel/swoole`](swoole.md) 和 [`super-kernel/http-server`](http-server.md) 运行借用数据库的协程；服务器的设置会启用套接字钩子。
 - [`super-kernel/mysql-migration`](mysql-migration.md) 通过本包的条目执行数据库结构迁移。
+- [`super-kernel/orm`](orm.md) 在本包的条目、数据库和事务之上把实体类映射到数据表。
 
 ## 不要这样做
 
@@ -831,10 +722,6 @@ public function settings(): array
 
 **不要在让多个客户端共用服务器连接的代理之后设置语句超时。** 超时会终止服务器所报告的 ID 对应的连接，而到那时该连接可能正在为代理的另一个客户端服务。
 
-**不要更新由部分 SQL 读出的实体。** `query()` 的列清单如果漏掉了映射的列，得到的实体不能被更新。请先用 `find()` 或 `findBy()` 读取该实体。
-
 **不要在条目之间共享 `PoolOption` 或 `MysqlConnectionFactory`。** 这会被拒绝，消息为 `A pool option cannot be reused with another MySQL configuration item.` 请在每个条目方法中分别创建它们。
 
 **不要让借用了连接的协程一直存活。** 连接在其协程结束之前一直占用连接池的槽位，断开的连接在此之前也一直无法恢复。请在短命的协程中借用。
-
-**不要依赖 JSON 对象的形状。** JSON 列映射为数组，因此空对象或键为 `0`、`1`……的对象会读成列表。形状重要时，请把该列映射到 `string` 属性并自行解码。

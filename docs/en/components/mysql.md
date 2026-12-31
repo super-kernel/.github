@@ -10,7 +10,7 @@ Package: [`super-kernel/mysql`](https://github.com/super-kernel/mysql) · [Packa
 
 `super-kernel/mysql` connects SuperKernel applications to MySQL through PDO and pdo_mysql. The application declares one or more named connections; the package validates them, keeps one pool of `super-kernel/pool` per connection, and gives each coroutine one `Database` per connection name, whose connection returns to the pool when the coroutine ends. The server must be MySQL 8.0.19 or later.
 
-Applications use it in two ways that share connections and transactions: SQL through `Database`, written with bound values or built by an immutable query builder, and entity classes that attributes map to tables through `EntityManager`. Transactions nest through savepoints and run callbacks after their commit or rollback. Relations between entities, lazy loading, composite keys, read/write splitting, and a static proxy are not provided; [`super-kernel/mysql-migration`](mysql-migration.md) applies schema migrations.
+Applications use it with SQL through `Database`, written with bound values or built by an immutable query builder; [`super-kernel/orm`](orm.md) maps entity classes to tables on the same connections and transactions. Transactions nest through savepoints and run callbacks after their commit or rollback. Read/write splitting and a static proxy are not provided; [`super-kernel/mysql-migration`](mysql-migration.md) applies schema migrations.
 
 ## Capabilities
 
@@ -564,7 +564,7 @@ try {
 
 ### Statement timeouts
 
-Without a limit, a statement waits for MySQL up to PHP's `mysqlnd.net_read_timeout`, a day by default, so a silent server or an endless statement holds its coroutine that long. `statementTimeout` limits every statement of an item, including those of the query builder and of `EntityManager`; `timeout:` replaces it for one call, and `timeout()` for one query of the builder:
+Without a limit, a statement waits for MySQL up to PHP's `mysqlnd.net_read_timeout`, a day by default, so a silent server or an endless statement holds its coroutine that long. `statementTimeout` limits every statement of an item, including those of the query builder and of the entities of [`super-kernel/orm`](orm.md); `timeout:` replaces it for one call, and `timeout()` for one query of the builder:
 
 ```php
 $config = new MysqlConfig(poolOption: $poolOption, database: 'shop', statementTimeout: 5.0);
@@ -582,112 +582,6 @@ The first statement may take 5 seconds and the second 5 minutes, each from its p
 When a write outside a transaction, or a commit, times out, the server may have finished it just before, or may not have received the `KILL`, so whether it took effect is unknown.
 
 A connection's first statement with a timeout follows a query that asks for the connection's id. Pass a timeout to the earlier statement as well when SQL such as `SELECT ROW_COUNT()` or `SHOW WARNINGS` asks about it.
-
-### Entities
-
-Entities are plain classes that three attributes map:
-
-| Attribute | Target | Meaning |
-| --- | --- | --- |
-| `#[Table('name', connection: 'item')]` | Class | The table, and the item whose database holds it; without `connection`, the default item. |
-| `#[Column('name')]` | Property | A mapped column, named after the property unless a name is given. |
-| `#[Id(generated: true)]` | Property | The id column, which also needs `#[Column]`; `generated: false` declares an id that MySQL does not generate. |
-
-A column property has one declared type: `int`, `float`, `string`, `bool`, `array` for a JSON column, `DateTimeImmutable` or `DateTimeInterface`, or a backed enum, each optionally nullable. A generated id is an `int` or a `string` that defaults to `null` or has no default. The mapping is read and checked when the class is first used, and an invalid one raises `SuperKernel\Mysql\Exception\EntityMappingException`.
-
-| Method of `EntityManager` | Effect |
-| --- | --- |
-| `find($class, $id)` | The entity with the id, or `null`. |
-| `findOneBy($class, $criteria, $orderBy)` | The first matching entity, or `null`. |
-| `findBy($class, $criteria, $orderBy, $limit, $offset)` | Every matching entity. |
-| `count($class, $criteria)` | The number of matching rows. |
-| `query($class, $sql, $bindings)` | Entities from the rows of any SQL. |
-| `insert($entity)` | Inserts the row; a generated id that is `null` or not initialized receives MySQL's AUTO_INCREMENT value. |
-| `update($entity)` | Updates every column of the row that has the entity's id. |
-| `save($entity)` | Inserts an entity whose generated id is `null` or not initialized, and updates any other. |
-| `delete($entity)` | Deletes the row that has the entity's id. |
-
-Criteria are values keyed by property name: a value matches with `=`, `null` with `IS NULL`, and a list with `IN`, in which a `null` matches `NULL` as well. Each value must suit its column, so that MySQL compares without converting: an `int` or its digits for an integer column, a `string` or an `int` for a text column, a `bool`, a `DateTimeInterface`, or a case or a value of the property's enum; anything else raises `InvalidArgumentException`. Orders are `ASC` or `DESC` keyed by property name. JSON columns cannot be criteria.
-
-Entities are created without their constructor, and only the properties whose columns the row holds are set. Dates are read in the database's time zone, and only exact `DATE`, `DATETIME`, and `TIMESTAMP` text is accepted. An entity that `query()` read from a row without all of its columns cannot be updated, because that would overwrite the columns it lacks. A JSON column maps to an array: objects become associative arrays and lists become lists, so an empty object, or one whose keys are consecutive integers from `0`, reads as a list, and an integer beyond PHP's range is refused.
-
-Entity operations use the coroutine's database of their item, so they take part in its transaction.
-
-An entity and a service that uses it, saved as `src/Shop/Customer.php` and `src/Shop/CustomerDirectory.php`:
-
-```php
-<?php
-
-declare(strict_types=1);
-
-namespace Src\Shop;
-
-use DateTimeImmutable;
-use SuperKernel\Mysql\Attribute\Column;
-use SuperKernel\Mysql\Attribute\Id;
-use SuperKernel\Mysql\Attribute\Table;
-
-#[Table('customers')]
-final class Customer
-{
-    #[Id]
-    #[Column]
-    public ?int $id = null;
-
-    #[Column]
-    public string $name;
-
-    #[Column]
-    public int $orders = 0;
-
-    #[Column('joined_at')]
-    public DateTimeImmutable $joinedAt;
-}
-```
-
-```php
-<?php
-
-declare(strict_types=1);
-
-namespace Src\Shop;
-
-use DateTimeImmutable;
-use DomainException;
-use SuperKernel\Attribute\Provider;
-use SuperKernel\Mysql\EntityManager;
-
-#[Provider(CustomerDirectory::class)]
-final readonly class CustomerDirectory
-{
-    public function __construct(private EntityManager $entities)
-    {
-    }
-
-    public function register(string $name): Customer
-    {
-        $customer = new Customer();
-        $customer->name = $name;
-        $customer->joinedAt = new DateTimeImmutable();
-        $this->entities->save($customer);
-
-        return $customer;
-    }
-
-    /** @return list<Customer> */
-    public function busiest(int $limit): array
-    {
-        return $this->entities->findBy(Customer::class, [], ['orders' => 'DESC', 'id' => 'ASC'], $limit);
-    }
-
-    public function rename(int $id, string $name): void
-    {
-        $customer = $this->entities->find(Customer::class, $id) ?? throw new DomainException('No such customer.');
-        $customer->name = $name;
-        $this->entities->save($customer);
-    }
-}
-```
 
 ### Connections per coroutine
 
@@ -758,10 +652,6 @@ A pool belongs to the process and the thread that created it; using it from anot
 | An `afterRollBack` callback fails | `The MySQL transaction ended without a commit here, and 2 afterRollBack callbacks failed; the first failed with: …` (`TransactionCallbackException`, `committed` false) |
 | A borrow after `close()` | `The MySQL pool is closed.` (`LogicException`) |
 | A pool used from another process or thread | `A MySQL pool cannot be shared between processes or threads.` (`PoolException`) |
-| An invalid entity mapping | Such as `… marks no column as its id.` (`EntityMappingException`) |
-| A criterion that does not suit its column | Such as `The criterion for …::$id must be an int or its digits; string was given.` (`InvalidArgumentException`) |
-| A row value that its property cannot take | `The value of column … cannot be assigned to …` (`EntityMappingException`) |
-| An update of an entity read without all of its columns | `The … was read without all of its columns, so updating it would overwrite the ones it lacks; read it with find() or findBy() first.` (`EntityMappingException`) |
 
 Messages without a class are `SuperKernel\Mysql\Exception\InvalidMysqlConfigurationException`, raised before a pool is created. The exceptions of `SuperKernel\Mysql\Exception` implement its `MysqlExceptionInterface`.
 
@@ -807,9 +697,10 @@ The query builder refuses what it cannot write safely. Its messages without a cl
 
 - [`super-kernel/pool`](pool.md) provides the pools, `PoolOption`, the capacities, the health checks, and the maintenance policies of each item.
 - [`super-kernel/config`](config.md) finds the `#[Configuration]` source, names and keeps the items, and selects the default.
-- [`super-kernel/di`](di.md) provides `MysqlFactory`, `EntityManager`, `MysqlPool`, and `MysqlOptionLoader` to your services.
+- [`super-kernel/di`](di.md) provides `MysqlFactory`, `MysqlPool`, and `MysqlOptionLoader` to your services.
 - [`super-kernel/server`](server.md), [`super-kernel/swoole`](swoole.md), and [`super-kernel/http-server`](http-server.md) run the coroutines in which databases are borrowed; the server's settings enable the socket hooks.
 - [`super-kernel/mysql-migration`](mysql-migration.md) applies schema migrations through the items of this package.
+- [`super-kernel/orm`](orm.md) maps entity classes to tables on the items, databases, and transactions of this package.
 
 ## What not to do
 
@@ -831,10 +722,6 @@ The query builder refuses what it cannot write safely. Its messages without a cl
 
 **Do not set a statement timeout behind a proxy that shares server connections between its clients.** A timeout ends the connection whose id the server reported, which may serve another client of the proxy by then.
 
-**Do not update an entity that partial SQL read.** `query()` with a column list that leaves out mapped columns gives entities that cannot be updated. Read the entity with `find()` or `findBy()` first.
-
 **Do not share a `PoolOption` or a `MysqlConnectionFactory` between items.** It is refused with `A pool option cannot be reused with another MySQL configuration item.` Create both inside each item method.
 
 **Do not keep a coroutine alive with a borrowed connection.** A connection holds its pool slot until its coroutine ends, and a lost connection stays lost until then. Borrow in short-lived coroutines.
-
-**Do not rely on the shape of JSON objects.** A JSON column maps to an array, so an empty object or one with keys `0`, `1`, … reads as a list. Map the column to a `string` property and decode it yourself when the shape matters.
