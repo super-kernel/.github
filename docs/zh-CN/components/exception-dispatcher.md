@@ -8,7 +8,7 @@
 
 ## 用途
 
-`super-kernel/exception-dispatcher` 决定到达应用某个边界的异常由谁获知。边界（例如由 `super-kernel/framework` 运行的控制台命令）把异常交给 `SuperKernel\Contract\ExceptionDispatcherInterface`；本包调用为其类声明的每个处理器，并在它们都没有完成时通过标准输出日志记录器记录完整的异常。该日志记录器是 `SuperKernel\Contract\StdoutLoggerInterface` 的一个提供者，例如 `super-kernel/logger`；本包建议（suggest）但并不依赖该包，除非应用自己提供该接口，否则请用 `composer require super-kernel/logger` 安装它。
+`super-kernel/exception-dispatcher` 决定到达应用某个边界的异常由谁获知。边界（例如由 `super-kernel/framework` 运行的控制台命令）把异常交给 `SuperKernel\Contract\ExceptionDispatcherInterface`；本包调用为其类声明的每个处理器，并在它们都没有完成时通过标准输出日志记录器记录完整的异常。该日志记录器是 `super-kernel/logger` 提供的 `SuperKernel\Contract\StdoutLoggerInterface` 提供者，本包依赖该包；应用可以用自己的 `#[Provider]` 替换它。容器只以 `ExceptionDispatcherInterface` 的形式提供分发器；它的实现是本包内部的。
 
 本包只负责报告。接下来发生什么（例如退出状态、HTTP 响应或重试）由捕获异常的边界决定。它在容器就绪之后工作，不处理此前发生的任何失败。
 

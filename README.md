@@ -50,6 +50,7 @@ Each row leads to a component's page in this documentation and to its repository
 | Component | Repository | Purpose |
 | --- | --- | --- |
 | [di](docs/en/components/di.md) | [super-kernel/di](https://github.com/super-kernel/di) | The PSR-11 container that creates, injects, and shares the services classes declare with Attributes. |
+| [testing](docs/en/components/testing.md) | [super-kernel/testing](https://github.com/super-kernel/testing) | Containers built from chosen classes, for testing applications and packages without `skernel build`. |
 | [config](docs/en/components/config.md) | [super-kernel/config](https://github.com/super-kernel/config) | A registry of typed, lazily loaded configuration sources. |
 | [environment](docs/en/components/environment.md) | [super-kernel/environment](https://github.com/super-kernel/environment) | Ordered external property sources and strictly typed environment access. |
 | [contract](docs/en/components/contract.md) | [super-kernel/contract](https://github.com/super-kernel/contract) | The shared interfaces of applications, infrastructure, reflection, and events. |
