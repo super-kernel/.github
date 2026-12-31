@@ -166,71 +166,9 @@ bool(false)
 
 ### 在应用中使用环境
 
-`SuperKernel\Environment\Provider\EnvironmentProvider` 带有 `#[FactoryProvider(EnvironmentInterface::class)]`，提供一个只基于进程环境的环境。要同时读取 `.env` 文件，应用用 `#[Provider(EnvironmentInterface::class)]` 声明自己的 `EnvironmentInterface`，它优先于工厂提供者，并把 `.env` 来源放在进程来源之下。
+`SuperKernel\Environment\Provider\EnvironmentProvider` 带有 `#[FactoryProvider(EnvironmentInterface::class)]`，提供容器的环境。它首先询问进程环境，然后按 `priority` 从高到低询问应用或包用 `#[PropertySource]` 声明的来源以及项目目录中的 `.env` 文件。`.env` 文件的优先级为 `0`，排在优先级相同的已声明来源之前，这些来源保持它们被发现的顺序；缺失的 `.env` 文件不提供任何内容。因此项目不需要任何代码就能读取它的 `.env` 文件。带有 `#[Provider(EnvironmentInterface::class)]` 的类会替换容器的环境，已声明的来源和 `.env` 文件也随之不再生效。
 
 应用在它的配置来源中读取环境：每个类型化的值都配上默认值，使缺失的属性使用默认值，而无效的属性导致失败。随后各个组件接收类型化的配置，而从不接收原始属性。
-
-用 `super-kernel/skeleton` 创建的项目已经带有这个提供者，即 `src/Environment/ApplicationEnvironment.php`，它把项目的 `.env` 文件放在进程环境之下读取。请只保留这一个：再声明一个 `#[Provider(EnvironmentInterface::class)]` 会破坏容器，它的第一次查找会以 `Provider SuperKernel\Environment\Contract\EnvironmentInterface is declared by both <class> and <class>.` 失败。没有这个提供者的项目，把同一个类保存在该路径下：
-
-```php
-<?php
-
-declare(strict_types=1);
-
-namespace Src\Environment;
-
-use SuperKernel\Attribute\Provider;
-use SuperKernel\Environment\Contract\EnvironmentInterface;
-use SuperKernel\Environment\Environment;
-use SuperKernel\Environment\PropertySource\DotenvPropertySource;
-use SuperKernel\Environment\PropertySource\ProcessEnvironmentPropertySource;
-
-use function dirname;
-
-#[Provider(EnvironmentInterface::class)]
-final readonly class ApplicationEnvironment implements EnvironmentInterface
-{
-    private Environment $environment;
-
-    public function __construct()
-    {
-        $this->environment = new Environment([
-            new DotenvPropertySource(dirname(__DIR__, 2) . '/.env'),
-            new ProcessEnvironmentPropertySource(),
-        ]);
-    }
-
-    public function has(string $name): bool
-    {
-        return $this->environment->has($name);
-    }
-
-    public function get(string $name): string|int|float|bool|null
-    {
-        return $this->environment->get($name);
-    }
-
-    public function getString(string $name): ?string
-    {
-        return $this->environment->getString($name);
-    }
-
-    public function getInt(string $name): ?int
-    {
-        return $this->environment->getInt($name);
-    }
-
-    public function getFloat(string $name): ?float
-    {
-        return $this->environment->getFloat($name);
-    }
-
-    public function getBool(string $name): ?bool
-    {
-        return $this->environment->getBool($name);
-    }
-}
-```
 
 配置接口，保存为 `src/Mail/MailConfig.php`：
 
@@ -314,11 +252,97 @@ skernel php bin/mail.php
 MAIL_PORT=465 skernel php bin/mail.php
 ```
 
-有上面的 `.env` 文件时，它先打印 `smtp.example.com:2525`，再打印 `smtp.example.com:465`；没有该文件时，打印 `localhost:25`。
+项目目录中有上面的 `.env` 文件时，它先打印 `smtp.example.com:2525`，再打印 `smtp.example.com:465`；没有该文件时，打印 `localhost:25`。
+
+要添加来源，就声明它。项目目录中有[读取 `.env` 文件](#读取-env-文件)中的 `.env` 文件时，在它旁边保存一个本地覆盖文件 `.env.local`：
+
+```dotenv
+MAIL_PORT=2526
+```
+
+用一个优先级更高的来源在 `.env` 之前读取 `.env.local`。把这个类保存为 `src/Environment/LocalDotenv.php`：
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace Src\Environment;
+
+use SuperKernel\Contract\BasePathInterface;
+use SuperKernel\Environment\Attribute\PropertySource;
+use SuperKernel\Environment\Contract\PropertySourceInterface;
+use SuperKernel\Environment\PropertySource\DotenvPropertySource;
+
+#[PropertySource(priority: 10)]
+final readonly class LocalDotenv implements PropertySourceInterface
+{
+    private DotenvPropertySource $file;
+
+    public function __construct(BasePathInterface $basePath)
+    {
+        $this->file = new DotenvPropertySource($basePath . '/.env.local');
+    }
+
+    public function name(): string
+    {
+        return $this->file->name();
+    }
+
+    public function has(string $name): bool
+    {
+        return $this->file->has($name);
+    }
+
+    public function get(string $name): ?string
+    {
+        return $this->file->get($name);
+    }
+}
+```
+
+从容器中读取环境。把脚本保存为 `bin/mail-settings.php`：
+
+```php
+<?php
+
+declare(strict_types=1);
+
+use SuperKernel\Di\Provider\ContainerProvider;
+use SuperKernel\Environment\Contract\EnvironmentInterface;
+
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+$environment = new ContainerProvider()()->get(EnvironmentInterface::class);
+
+var_dump($environment->getString('mail.host'));
+var_dump($environment->getInt('mail.port'));
+```
+
+构建项目并运行脚本，然后带着一个进程变量再运行一次：
+
+```bash
+skernel build
+skernel php bin/mail-settings.php
+MAIL_HOST=mx.example.com skernel php bin/mail-settings.php
+```
+
+它会打印：
+
+```text
+string(16) "smtp.example.com"
+int(2526)
+string(14) "mx.example.com"
+int(2526)
+```
+
+进程环境优先于所有文件；对于端口，`.env.local` 优先于 `.env`。
 
 ### 编写属性来源
 
 来源实现 `PropertySourceInterface`：`name()` 返回一个用于诊断的非空名称，`has($name)` 报告该来源是否拥有该属性（即使其值为 `null`），`get($name)` 返回原始的 `string`、`int`、`float`、`bool` 或 `null`。`Environment` 会以 `InvalidPropertySourceException` 拒绝其列表中任何不是来源的条目。
+
+要把来源加入容器的环境，请给这个类标注 `#[SuperKernel\Environment\Attribute\PropertySource]`，它的 `priority`（默认为 `0`）决定它在已声明的来源和 `.env` 文件之间的位置，它们都排在进程环境之后。这个类由容器创建，因此会接收它的构造函数依赖，就像上面的 `LocalDotenv` 接收 `SuperKernel\Contract\BasePathInterface` 一样。需要 `EnvironmentInterface` 本身的来源是循环依赖，报告为 `Circular dependency: SuperKernel\Environment\Contract\EnvironmentInterface -> <source> -> SuperKernel\Environment\Contract\EnvironmentInterface.` 添加或修改已声明的来源之后，请重新运行 `skernel build`，或者用会先构建的 `skernel run` 启动。
 
 ## 错误
 
@@ -338,12 +362,16 @@ MAIL_PORT=465 skernel php bin/mail.php
 | 数组来源的名称为空（`InvalidPropertySourceException`） | `A property source name must not be empty.` |
 | 数组来源的键不是字符串（`InvalidPropertySourceException`） | `Property source keys must be canonical strings; <type> provided.` |
 | 数组来源的值不是标量或 `null`（`InvalidPropertySourceException`） | `Property source value for <name> must be scalar or null; <type> provided.` |
+| 用 `#[PropertySource]` 声明却没有实现 `PropertySourceInterface` 的类（`InvalidPropertySourceException`） | `<class> declares #[SuperKernel\Environment\Attribute\PropertySource] but does not implement SuperKernel\Environment\Contract\PropertySourceInterface.` |
+
+项目目录中格式错误的 `.env` 文件，或者不是来源的已声明类，会使对 `EnvironmentInterface` 的查找失败，消息为 `Unable to invoke factory "SuperKernel\Environment\Provider\EnvironmentProvider" for container entry "SuperKernel\Environment\Contract\EnvironmentInterface".` 它的前一个异常（previous）是 `PropertySourceLoadingException` 或上面的 `InvalidPropertySourceException`。
 
 ## 与其他包的关系
 
-- [`super-kernel/attribute`](attribute.md) 声明了提供者上的 `#[FactoryProvider]` 注解；[`super-kernel/di`](di.md) 创建环境，并让应用的 `#[Provider]` 优先。
+- [`super-kernel/attribute`](attribute.md) 声明了提供者上的 `#[FactoryProvider]` 注解；[`super-kernel/di`](di.md) 创建环境和每个已声明的来源，并让应用的 `#[Provider]` 替换它。
 - [`super-kernel/config`](config.md) 的配置来源读取环境，并构建组件接收的配置对象。
-- [`super-kernel/metadata`](metadata.md) 提供 `BasePathInterface`，即应用存放 `.env` 文件的项目目录。
+- [`super-kernel/contract`](contract.md) 声明 `BasePathInterface`，即提供者从中读取 `.env` 文件的项目目录；[`super-kernel/metadata`](metadata.md) 在从 `skernel build` 恢复的容器中提供它。
+- [`super-kernel/testing`](testing.md) 创建的容器不持有基础路径，因此它们的环境不读取 `.env` 文件。
 
 ## 不要这样做
 
@@ -352,5 +380,7 @@ MAIL_PORT=465 skernel php bin/mail.php
 **不要捕获转换错误来套用默认值。** 类型不对的显式值是部署中的错误，会被报告为 `Environment property <name> must be an integer; string provided.`。只对 `null` 用 `?? $default` 套用默认值，让无效的值失败。
 
 **不要期望 `.env` 文件会设置环境变量。** `DotenvPropertySource` 只自己保存这些值，因此 `getenv()` 和读取 `$_ENV` 的代码都看不到它们。请通过 `EnvironmentInterface` 读取属性。
+
+**不要为了添加来源而提供你自己的 `EnvironmentInterface`。** 带有 `#[Provider(EnvironmentInterface::class)]` 的类会替换容器的环境，`.env` 文件和所有已声明的来源也随之不再生效。请改用 `#[PropertySource]` 声明来源。
 
 **不要在组件内部读取环境。** 组件接收类型化的配置；由应用的配置来源读取环境并选择默认值，使每个组件的值都来自同一个地方。
