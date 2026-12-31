@@ -50,6 +50,7 @@
 | 组件 | 仓库 | 用途 |
 | --- | --- | --- |
 | [di](docs/zh-CN/components/di.md) | [super-kernel/di](https://github.com/super-kernel/di) | PSR-11 容器，创建、注入并共享类用注解声明的服务。 |
+| [testing](docs/zh-CN/components/testing.md) | [super-kernel/testing](https://github.com/super-kernel/testing) | 根据选定的类构建容器，用于在不运行 `skernel build` 的情况下测试应用和包。 |
 | [config](docs/zh-CN/components/config.md) | [super-kernel/config](https://github.com/super-kernel/config) | 带类型、延迟加载的配置源注册表。 |
 | [environment](docs/zh-CN/components/environment.md) | [super-kernel/environment](https://github.com/super-kernel/environment) | 有序的外部属性源和严格类型化的环境访问。 |
 | [contract](docs/zh-CN/components/contract.md) | [super-kernel/contract](https://github.com/super-kernel/contract) | 应用、基础设施、反射和事件的共享接口。 |

@@ -290,7 +290,7 @@ echo new ContainerProvider()()->get(MailSettings::class)->host, PHP_EOL;
 
 ### 定义器与解析器
 
-容器分两步把一个标识符转换为值。定义器（definer）把标识符转换为定义，即描述如何创建该值的对象；解析器（resolver）把定义转换为值。每一步中，容器按优先级从高到低询问已注册的实现，并使用第一个支持该标识符或定义的实现。优先级相同的实现保持它们被发现的顺序，因此请为每个扩展设置各自的优先级。
+容器分两步把一个标识符转换为值。定义器（definer）把标识符转换为定义，即描述如何创建该值的对象；解析器（resolver）把定义转换为值。每一步中，容器按优先级从高到低询问已注册的实现，并使用第一个支持该标识符或定义的实现。内置的定义器和解析器，以及 `#[Autowired]` 的处理器，是每个容器的一部分，无论它的收集器中有什么。优先级相同时，内置实现在前，其他实现按被发现的顺序排在后面，因此请为每个扩展设置各自的优先级。
 
 - `#[Definer(priority: N)]` 注册一个实现 `SuperKernel\Di\Contract\DefinerInterface` 的可实例化类。它的构造函数没有必需参数，或者恰好有一个必需参数，用于接收 `SuperKernel\Contract\AnnotationCollectorInterface`。内置定义器的优先级为 Provider `200`、FactoryProvider `100` 和 Class `0`。容器会记住每个标识符的定义，以及某个标识符没有定义，因此对每个容器而言，一个定义器对同一个标识符最多被询问一次。
 - `#[Resolver(priority: N)]` 注册一个实现 `SuperKernel\Di\Contract\ResolverInterface` 的类；容器用根容器创建它，其类型为 `SuperKernel\Contract\ContainerInterface`。内置解析器的优先级为 Factory `400`、Provider `300`、Class `200`、Property `100` 和 Method `0`；高于 `400` 的优先级排在它们所有之前。需要解析另一个定义的解析器把它交给从容器获得的 `SuperKernel\Di\Contract\ResolverFactoryInterface`，而不是直接交给另一个解析器。优先级只用于为定义选择解析器；它不决定构造函数注入或属性注入的顺序。
@@ -434,7 +434,7 @@ string(10) "production"
 
 ### 自行创建容器
 
-`new SuperKernel\Di\Container($collector, $entries)` 用任意 `SuperKernel\Contract\AnnotationCollectorInterface` 创建一个容器，这在测试中很有用。`$entries` 把标识符映射到已经存在的服务；容器保留它们，就像是它自己创建的一样。不是类名或接口名的标识符可以保存任何值，包括 `null`；类或接口标识符必须保存该类型的实例，否则构造函数会抛出 `ResolutionException`。
+`new SuperKernel\Di\Container($collector, $entries)` 用任意 `SuperKernel\Contract\AnnotationCollectorInterface` 创建一个容器，这在测试中很有用；[`super-kernel/testing`](testing.md) 根据测试指定的类构建这样的收集器和容器。没有 `SuperKernel\Contract\ReflectorInterface` 条目时，容器保留 `SuperKernel\Reflector\Provider\ReflectorProvider` 创建的反射器。`$entries` 把标识符映射到已经存在的服务；容器保留它们，就像是它自己创建的一样。不是类名或接口名的标识符可以保存任何值，包括 `null`；类或接口标识符必须保存该类型的实例，否则构造函数会抛出 `ResolutionException`。
 
 每个容器都保留以下标识符，它们优先于传入的条目：
 

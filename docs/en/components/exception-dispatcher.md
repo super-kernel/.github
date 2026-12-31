@@ -8,7 +8,7 @@ Package: [`super-kernel/exception-dispatcher`](https://github.com/super-kernel/e
 
 ## Purpose
 
-`super-kernel/exception-dispatcher` decides who hears about an exception that reaches one of the application's boundaries. A boundary, such as a console command run by `super-kernel/framework`, passes the throwable to `SuperKernel\Contract\ExceptionDispatcherInterface`; the package calls every handler declared for its class and, when none of them completes, records the complete exception through the stdout logger. That logger is a provider of `SuperKernel\Contract\StdoutLoggerInterface`, such as `super-kernel/logger`, which the package suggests but does not require; install it with `composer require super-kernel/logger` unless the application provides its own.
+`super-kernel/exception-dispatcher` decides who hears about an exception that reaches one of the application's boundaries. A boundary, such as a console command run by `super-kernel/framework`, passes the throwable to `SuperKernel\Contract\ExceptionDispatcherInterface`; the package calls every handler declared for its class and, when none of them completes, records the complete exception through the stdout logger. That logger is the provider of `SuperKernel\Contract\StdoutLoggerInterface` that `super-kernel/logger` supplies, which the package requires; an application may replace it with its own `#[Provider]`. The container provides the dispatcher only as `ExceptionDispatcherInterface`; its implementation is internal to the package.
 
 The package only reports. What happens next, such as an exit status, an HTTP response, or a retry, belongs to the boundary that caught the exception. It works once the container is ready and handles nothing that fails before.
 
