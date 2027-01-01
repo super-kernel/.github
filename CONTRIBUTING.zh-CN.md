@@ -27,7 +27,7 @@ composer format:check
 
 项目模板 `super-kernel/skeleton` 是一个 SuperKernel 项目，因此由 [SKERNEL](https://github.com/super-kernel-tools/skernel) 运行它的测试和格式检查：`skernel test` 和 `skernel format:check`，`skernel format` 则应用格式修正。
 
-SKERNEL 自己的 Composer 自动加载器是权威的（authoritative）：它只加载生成的类映射中的类。为 SKERNEL 添加类之后，请先在它的检出目录中运行 `composer dump-autoload`，再从源码运行它。
+SKERNEL 自己的 Composer 自动加载器是权威的（authoritative）：它只加载生成的类映射中的类。请像 SKERNEL 的 [README](https://github.com/super-kernel-tools/skernel/blob/main/README.zh-CN.md#从源码运行) 所示，用已安装的 SKERNEL 从源码运行它：`skernel run` 会先构建检出目录，重新生成这个自动加载器，所以你添加的类在下次运行时生效。它的测试套件不会构建检出目录：测试加载这个自动加载器，并通过 SKERNEL 的源码入口启动它，因此添加类之后，请先在检出目录中运行 `composer dump-autoload`，再运行测试。
 
 ## 受环境限制的测试
 

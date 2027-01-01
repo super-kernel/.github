@@ -27,7 +27,7 @@ composer format:check
 
 The project template, `super-kernel/skeleton`, is a SuperKernel project, so [SKERNEL](https://github.com/super-kernel-tools/skernel) runs its tests and its format check instead: `skernel test` and `skernel format:check`, and `skernel format` applies the formatting.
 
-SKERNEL's own Composer autoloader is authoritative: it loads only the classes of its generated class map. After adding a class to SKERNEL, run `composer dump-autoload` in its checkout before you run it from source.
+SKERNEL's own Composer autoloader is authoritative: it loads only the classes of its generated class map. Run SKERNEL from source with an installed SKERNEL, as its [README](https://github.com/super-kernel-tools/skernel#running-from-source) shows: `skernel run` builds the checkout first, which regenerates that autoloader, so a class that you add takes effect at the next run. Its test suite does not build the checkout: it loads that autoloader and starts SKERNEL through its source entry, so after adding a class, run `composer dump-autoload` in the checkout before you run the tests.
 
 ## Environment-gated tests
 

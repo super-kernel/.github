@@ -9,10 +9,10 @@
 ## 开始之前
 
 - 一台 Linux 或 macOS 机器。
-- 网络访问。没有预构建零件可用的受管 PHP 会在你的机器上构建，这需要构建工具：C 编译器、`perl`、`re2c`、`autoconf`、`automake`、`cmake`、`libtool` 和 `gettext`。SKERNEL 从不安装系统软件包；构建失败时，输出会指出缺少什么。
+- 网络访问。用预构建的零件链接受管 PHP 只需要联网，你的机器上除 SKERNEL 之外不需要任何程序。SKERNEL 按 php.ini、`SSL_CERT_FILE` 或 `SSL_CERT_DIR`、或系统的 CA 证书校验它的下载，系统没有任何 CA 证书时按它自带的 Mozilla 根证书校验；在 macOS 上，它从一个文件读取系统的 CA 证书，通常是 `/etc/ssl/cert.pem`，而不读取钥匙串。没有预构建零件可用的受管 PHP 会在你的机器上构建，这需要构建工具：C 编译器、`curl`、`perl`、`re2c`、`autoconf`、`automake`、`cmake`、`libtool` 和 `gettext`。SKERNEL 从不安装系统软件包；构建失败时，输出会指出缺少什么。
 - 不需要其他东西。SKERNEL 自带 Composer 2：你的机器上没有 Composer 时 `skernel new` 会使用它，修改依赖时 `skernel composer` 也使用它，因此你既不需要 Composer，也不需要 PHP。
 
-SKERNEL 用它自己的静态 PHP（受管 PHP）来构建、运行和打包项目，而不是使用系统上的 PHP。**在一台机器上，第一个需要受管 PHP 的命令会从零件仓库 [super-kernel-tools/parts](https://github.com/super-kernel-tools/parts) 下载预构建的零件，再用 [Zig](https://ziglang.org) 把它们链接成受管 PHP；Zig 由 SKERNEL 在这台机器上第一次链接时下载，只下载一次。** 如果零件仓库没有项目的 PHP 版本的零件，或者没有项目所需版本的某个扩展的零件，或者无法访问，受管 PHP 就改为从源码构建，这需要一段时间，也需要上面的构建工具；`skernel.json` 中设置了 `"prebuilt": false` 的项目从不访问零件仓库，它的受管 PHP 同样从源码构建。构建也会把编译出的目标文件保留为零件；之后这台机器上 PHP 版本相同、扩展又都在已有零件（无论是下载的还是构建留下的）中的受管 PHP，会在几秒内用这些零件链接出来，无需联网；零件何时可用，见 [SKERNEL 的 README](https://github.com/super-kernel-tools/skernel/blob/main/README.zh-CN.md#受管-php)。SKERNEL 把受管 PHP 保存在 `~/.skernel` 或 `SKERNEL_HOME` 指定的目录中（相对路径从 SKERNEL 启动时所在的目录算起），之后凡是需要相同 PHP 版本和扩展的命令都会复用它。
+SKERNEL 用它自己的静态 PHP（受管 PHP）来构建、运行和打包项目，而不是使用系统上的 PHP。**在一台机器上，第一个需要受管 PHP 的命令会从零件仓库 [super-kernel-tools/parts](https://github.com/super-kernel-tools/parts) 下载预构建的零件，再用 [Zig](https://ziglang.org) 把它们链接成受管 PHP；Zig 由 SKERNEL 在这台机器上第一次链接时从同一个零件仓库下载，只下载一次。** 如果零件仓库没有项目的 PHP 版本的零件，或者没有项目所需版本的某个扩展的零件，或者无法访问，受管 PHP 就改为从源码构建，这需要一段时间，也需要上面的构建工具；`skernel.json` 中设置了 `"prebuilt": false` 的项目不从零件仓库获取 PHP 的零件，它的受管 PHP 同样从源码构建，只有 Zig（Linux 上的构建也需要它）仍来自零件仓库。构建也会把编译出的目标文件保留为零件；之后这台机器上 PHP 版本相同、扩展又都在已有零件（无论是下载的还是构建留下的）中的受管 PHP，会在几秒内用这些零件链接出来，无需联网；零件何时可用，见 [SKERNEL 的 README](https://github.com/super-kernel-tools/skernel/blob/main/README.zh-CN.md#受管-php)。SKERNEL 把受管 PHP 保存在 `~/.skernel` 或 `SKERNEL_HOME` 指定的目录中（相对路径从 SKERNEL 启动时所在的目录算起），之后凡是需要相同 PHP 版本和扩展的命令都会复用它。
 
 ## 安装 SKERNEL
 
