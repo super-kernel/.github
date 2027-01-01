@@ -8,11 +8,11 @@ Package: [`super-kernel/orm`](https://github.com/super-kernel/orm) · [Packagist
 
 ## Purpose
 
-`super-kernel/orm` maps plain classes to database tables with attributes and reads and writes them as entities through `EntityManager`, entity queries, and repositories, or through the entities themselves when they extend `Model`, with their relations loaded eagerly. It runs on [`super-kernel/mysql`](mysql.md): entities use its configuration items and pools, and the coroutine's `Database` of their item, so they take part in its transactions. Within a coroutine each row has one entity object, and an update writes only the columns that changed. MySQL 8.0.19 or later is the only database it supports.
+`super-kernel/orm` maps plain classes to database tables with attributes and reads and writes them as entities through `EntityManager`, entity queries, and repositories, or through the entities themselves when they extend `Model`, with their relations loaded eagerly. It runs on [`super-kernel/mysql`](mysql.md): entities use its configuration items and pools, and the coroutine's `Database` of their item, so they take part in its transactions. Within a coroutine each row has one entity object, and an update writes only the columns that changed. Inserts, updates, and deletes dispatch PSR-14 [entity events](#entity-events) when the application has an event dispatcher. MySQL 8.0.19 or later is the only database it supports.
 
 Install it with `composer require super-kernel/orm`, which installs `super-kernel/mysql` as well, and declare the connections as the mysql page shows in [Declare connections](mysql.md#declare-connections). `EntityManager` is found in the build metadata: run `skernel build` again after installing the package, or start with `skernel run`, which builds first. Entity classes need no build, since a mapping is read from its class when the class is first used.
 
-Databases other than MySQL, lazy loading, many-to-many relations, saving related entities with their owner, composite keys, inheritance between entities, updates or deletes of many rows through an entity query, and a unit of work that defers writes are not provided: each write runs at once. [`super-kernel/mysql-migration`](mysql-migration.md) applies schema migrations.
+Databases other than MySQL, lazy loading, many-to-many relations, saving related entities with their owner, composite keys, inheritance between entities, updates or deletes of many rows through an entity query, a unit of work that defers writes, and hooks in entity methods or observers registered on a class are not provided: each write runs at once, and its events reach PSR-14 listeners. [`super-kernel/mysql-migration`](mysql-migration.md) applies schema migrations.
 
 ## Capabilities
 
@@ -248,6 +248,7 @@ $entities->save($ticket);                      // nothing changed: no statement,
 | `isDirty($entity)` | Whether `update()` would write the entity, without a statement; see [Dirty tracking](#dirty-tracking). |
 | `clear($connection)` | Forgets the coroutine's entities: of every item without an argument, or those whose `Table` names the item. |
 | `transaction($class, $callback)` | Runs the callback in a transaction of the class's item; see [Transactions and failures](#transactions-and-failures). |
+| `withoutEvents($callback)` | Runs the callback with the entity events of its writes switched off in the coroutine; see [Entity events](#entity-events). |
 
 Criteria are values keyed by property name: a value matches with `=`, `null` with `IS NULL`, and a list with `IN`, in which a `null` matches `NULL` as well. Each value must suit its column, so that MySQL compares without converting: an `int` or its digits for an integer column, a `string` or an `int` for a text column, a `bool`, a `DateTimeInterface`, a case or a value of the property's enum, or what a column type converts; anything else raises `SuperKernel\Orm\Exception\InvalidEntityArgumentException`, which extends PHP's `InvalidArgumentException`. Orders are `ASC` or `DESC` keyed by property name. JSON columns cannot be criteria.
 
@@ -699,7 +700,7 @@ var_dump(Product::find($tea->id) === $tea);              // bool(true)
 
 Before any container exists, a call raises the exception of `ApplicationContext` unchanged: in a project that `skernel build` has not built, `SuperKernel\Context\Exception\ContainerInitializationException`, whose previous exception says what the build lacks, and without `super-kernel/di`, `SuperKernel\Context\Exception\ContainerNotSetException`; see [Errors](#errors). Call models in code that runs after start-up, or in a test that sets its container first.
 
-Every method of `Model` is public and `final`, so the `EntityManager` decides what each one does. `Model` therefore reserves the names of its sixteen methods: a model that declares a method of one of them, static or not, such as `save()` or `find()`, is refused by PHP with a fatal error such as `Cannot override final method SuperKernel\Orm\Model::save()`. Put what should happen around a write into a service that calls it.
+Every method of `Model` is public and `final`, so the `EntityManager` decides what each one does. `Model` therefore reserves the names of its sixteen methods: a model that declares a method of one of them, static or not, such as `save()` or `find()`, is refused by PHP with a fatal error such as `Cannot override final method SuperKernel\Orm\Model::save()`. Put what should happen around a write into a listener of its [entity events](#entity-events), or into a service that calls it.
 
 ### Transactions and failures
 
@@ -730,7 +731,200 @@ echo $database->scalar('SELECT stock FROM products WHERE id = ?', [$tea->id]), P
 var_dump($tea->isDirty());                               // bool(true): the rollback undid its write
 ```
 
-A failing statement raises `SuperKernel\Mysql\Exception\MysqlQueryException` of `super-kernel/mysql` unchanged, with its `sqlState` and `driverCode`, so a retry on a deadlock catches the same type as with SQL. Every exception that the package raises itself implements `SuperKernel\Orm\Exception\OrmExceptionInterface`: `EntityMappingException` for an entity that cannot be mapped, read, or written, `EntityNotFoundException` for a row that `findOrFail()`, `firstOrFail()`, or `refresh()` did not find, `InvalidEntityArgumentException` for a refused argument, and `InvalidEntityQueryException`, which extends PHP's `LogicException`, for an entity query that cannot be written. [Errors](#errors) lists what passes unchanged.
+A failing statement raises `SuperKernel\Mysql\Exception\MysqlQueryException` of `super-kernel/mysql` unchanged, with its `sqlState` and `driverCode`, so a retry on a deadlock catches the same type as with SQL. Every exception that the package raises itself implements `SuperKernel\Orm\Exception\OrmExceptionInterface`: `EntityMappingException` for an entity that cannot be mapped, read, or written, `EntityNotFoundException` for a row that `findOrFail()`, `firstOrFail()`, or `refresh()` did not find, `InvalidEntityArgumentException` for a refused argument, `InvalidEntityQueryException`, which extends PHP's `LogicException`, for an entity query that cannot be written, and `OperationVetoedException`, which extends PHP's `RuntimeException`, for a write that a listener [vetoed](#veto-a-write). [Errors](#errors) lists what passes unchanged.
+
+### Entity events
+
+When the container that creates the `EntityManager` provides PSR-14's `Psr\EventDispatcher\EventDispatcherInterface`, as [`super-kernel/event-dispatcher`](event-dispatcher.md) does, every `insert()`, `update()`, `delete()`, and `save()` dispatches events of `SuperKernel\Orm\Event`, from `EntityManager` and `Model` calls alike. Without a dispatcher they dispatch nothing. Install the dispatcher, which an application created from `super-kernel/skeleton` already requires:
+
+```bash
+composer require super-kernel/event-dispatcher
+```
+
+The container decides once, when it creates the `EntityManager`, whether its writes dispatch events, so run `skernel build` again after installing or removing the dispatcher, as after adding, removing, or changing a listener.
+
+| Event | Dispatched | A listener may |
+| --- | --- | --- |
+| `EntityInserting` | First in `insert()`, before it checks the entity or sets its timestamps | Set properties, which the insert then checks and writes, or veto the insert |
+| `EntityUpdating` | Once `update()` found columns to write, before it sets `UpdatedAt` | Change more properties, which the update then writes too, or veto the update |
+| `EntityDeleting` | Before the delete's statement | Veto the delete |
+| `EntityInserted` | Once the inserted row is committed; the entity holds its id | React to the stored row |
+| `EntityUpdated` | Once the updated row is committed | React to the stored row |
+| `EntityDeleted` | Once the delete is committed, also when no row had the id; the entity keeps its values and id | React to the removed row |
+
+Each event holds the `entity`, the same object that the operation was given. `EntityUpdating` and `EntityUpdated` also hold `changedProperties`, a list of property names in the order the entity declares them, never the id: `EntityUpdating` names the properties whose columns the update found to write before its listeners ran, without an `UpdatedAt` that the update sets itself, and `EntityUpdated` those whose columns it wrote, `UpdatedAt` included when it set it. No event holds the values that the row held before. An update or a delete of an entity without an id raises `EntityMappingException` before any event, and an update that finds nothing to write runs no statement and dispatches no event.
+
+The six events extend the abstract `SuperKernel\Orm\Event\EntityEvent`, and the three before a statement extend the abstract `SuperKernel\Orm\Event\VetoableEntityEvent`, which implements PSR-14's `StoppableEventInterface`. A dispatcher matches a listener of a class to its subclasses, so a listener of `EntityEvent` receives all six, as an audit log needs, and a listener of `VetoableEntityEvent` the three before every write, as a guard needs. Their constructors are public, so a test can create an event and pass it to a listener's `process()`.
+
+A listener is a class declared with `#[Listener]` that implements `SuperKernel\Contract\ListenerInterface`, as [`super-kernel/event-dispatcher`](event-dispatcher.md#declare-a-listener) describes. It receives the listed events of every entity class, so it checks the entity's class. A listener of three events, saved as `src/Shop/CustomerAudit.php`:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace Src\Shop;
+
+use SuperKernel\Attribute\Listener;
+use SuperKernel\Contract\ListenerInterface;
+use SuperKernel\Orm\Event\EntityDeleting;
+use SuperKernel\Orm\Event\EntityInserted;
+use SuperKernel\Orm\Event\EntityUpdating;
+
+#[Listener]
+final readonly class CustomerAudit implements ListenerInterface
+{
+    public function listen(): array
+    {
+        return [
+            EntityInserted::class,
+            EntityUpdating::class,
+            EntityDeleting::class,
+        ];
+    }
+
+    /**
+     * @psalm-param EntityInserted|EntityUpdating|EntityDeleting $event
+     */
+    public function process(object $event): void
+    {
+        $customer = $event->entity;
+
+        if (!$customer instanceof Customer) {
+            return;
+        }
+
+        if ($event instanceof EntityInserted) {
+            echo "Inserted {$customer->name}", PHP_EOL;
+        } elseif ($event instanceof EntityUpdating) {
+            echo 'Updating ', implode(', ', $event->changedProperties), " of {$customer->name}", PHP_EOL;
+        } elseif ($customer->orders > 0) {
+            $event->veto('Customers with orders are kept.');
+        }
+    }
+}
+```
+
+`listen()` names the events, and the `@psalm-param` of `process()` names their union, which the dispatcher guarantees. A script that inserts, updates, and deletes a customer in the `customers` table of [Map entities](#map-entities), saved as `bin/customer-events.php`:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+use Src\Shop\Customer;
+use SuperKernel\Context\ApplicationContext;
+use SuperKernel\Mysql\Pool\MysqlPool;
+use SuperKernel\Orm\EntityManager;
+use SuperKernel\Orm\Exception\OperationVetoedException;
+
+use function Swoole\Coroutine\run;
+
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+run(static function (): void {
+    $container = ApplicationContext::getContainer();
+    $entities = $container->get(EntityManager::class);
+
+    $customer = new Customer();
+    $customer->name = 'Ada';
+    $customer->joinedAt = new DateTimeImmutable();
+    $entities->insert($customer);
+
+    $customer->name = 'Ada Lovelace';
+    $customer->orders = 1;
+    $entities->update($customer);
+
+    try {
+        $entities->delete($customer);
+    } catch (OperationVetoedException $exception) {
+        echo $exception->getMessage(), PHP_EOL;
+        echo $exception->event::class, PHP_EOL;
+    }
+
+    $container->get(MysqlPool::class)->close();
+});
+```
+
+Build the project and run the script:
+
+```bash
+skernel build
+skernel php bin/customer-events.php
+```
+
+It prints:
+
+```text
+Inserted Ada
+Updating name, orders of Ada Lovelace
+The delete of Src\Shop\Customer was vetoed: Customers with orders are kept.
+SuperKernel\Orm\Event\EntityDeleting
+```
+
+Outside a transaction, `EntityInserted` follows the insert at once, so `Inserted Ada` is printed before `insert()` returns.
+
+#### Veto a write
+
+`$event->veto($reason)` on `EntityInserting`, `EntityUpdating`, or `EntityDeleting` refuses the operation: the event stops, so no later listener receives it, and the operation raises `SuperKernel\Orm\Exception\OperationVetoedException` before any statement, so the row stays as it was. The message names the operation, the class, and the reason, such as `The delete of Src\Shop\Customer was vetoed: Customers with orders are kept.`, with `insert` or `update` for the other two. `$exception->event` is the vetoed event, with its `entity` and `vetoReason()`; a later veto keeps the first reason. The exception extends PHP's `RuntimeException` and implements `OrmExceptionInterface`. The entity keeps its values: a vetoed insert leaves a generated id as it was, and a vetoed update leaves the changes that it did not write, so the entity stays dirty. The operation checks the reason itself after dispatching, so a write is refused even by a dispatcher that ignores stopped events. Any other exception that a listener of these three events throws passes unchanged, and no statement runs.
+
+#### When events are dispatched
+
+The statement writes the entity as the listeners of its `...ing` event left it. `EntityInserting` comes before the insert checks the entity or sets `CreatedAt` and `UpdatedAt`, so a listener may set a property that is not initialized yet. After `EntityUpdating`, the update finds the changed columns again, so the same statement writes a property that a listener changed, and `UpdatedAt` is set after that; when the listeners set every change back, no statement runs and no `EntityUpdated` follows.
+
+`EntityInserted`, `EntityUpdated`, and `EntityDeleted` are dispatched once the write is committed: after the outermost commit of the transaction of the entity's item, or at once after the statement outside a transaction. They are never dispatched after a rollback, also a rollback to a savepoint: a write in a savepoint that is rolled back dispatches nothing, even when the enclosing transaction commits.
+
+```php
+$entities->transaction(Customer::class, function () use ($entities): void {
+    $grace = new Customer();
+    $grace->name = 'Grace';
+    $grace->joinedAt = new DateTimeImmutable();
+    $entities->insert($grace);
+    echo 'Grace is inserted, not committed', PHP_EOL;
+});                                                      // the commit prints "Inserted Grace"
+
+try {
+    $entities->transaction(Customer::class, function () use ($entities): void {
+        $alan = new Customer();
+        $alan->name = 'Alan';
+        $alan->joinedAt = new DateTimeImmutable();
+        $entities->insert($alan);
+
+        throw new RuntimeException('Not now');
+    });
+} catch (RuntimeException) {
+}                                                        // prints nothing: no EntityInserted after a rollback
+```
+
+A listener of these three events runs after the write committed, so its failure cannot undo the write. It is raised as `SuperKernel\Mysql\Exception\TransactionCallbackException` with `committed` true, whose previous exception is what the listener threw, as [`super-kernel/mysql`](mysql.md#transactions) describes for every `afterCommit` callback: by the write itself outside a transaction, and by the commit, such as the `transaction()` call that commits, inside one. It is no `MysqlQueryException`, so a retry on a deadlock never runs a committed write again. Around the insert of a new `$customer`:
+
+```php
+use SuperKernel\Mysql\Exception\TransactionCallbackException;
+
+try {
+    $entities->insert($customer);
+} catch (TransactionCallbackException $exception) {
+    var_dump($exception->committed);                     // bool(true): the row stands, so do not insert it again
+    echo $exception->getPrevious()->getMessage(), PHP_EOL; // what the failing listener threw
+}
+```
+
+`save()` has no events of its own: it dispatches those of the insert or the update that it runs. A `Model` call dispatches the events of the `EntityManager` method that it calls.
+
+#### Switch events off
+
+`withoutEvents($callback)` runs the callback with the events of this `EntityManager` switched off in the coroutine, and returns the callback's result. The writes that the callback runs dispatch no event, neither before their statement nor after their commit, also when their transaction commits after the callback returned, as a bulk import needs:
+
+```php
+$entities->withoutEvents(function () use ($entities): void {
+    $imported = new Customer();
+    $imported->name = 'Imported';
+    $imported->joinedAt = new DateTimeImmutable();
+    $entities->insert($imported);                        // prints nothing, now or at a later commit
+});
+```
+
+Whether a write dispatches is decided when it runs: a write before the callback whose transaction commits inside it still dispatches its event. Calls nest, and the events stay off until the outermost call returns or throws. A coroutine that the callback starts has a context of its own, so its writes dispatch their events. `Model` has no `withoutEvents()`; call it on the `EntityManager`.
 
 ### Example
 
@@ -860,11 +1054,13 @@ try {
 | A relation read before it is loaded | `Typed property …::$… must not be accessed before initialization` (PHP's `Error`) |
 | A model call before any container exists | `Unable to initialize the application container through SuperKernel\Di\Provider\ContainerProvider.` (`ContainerInitializationException` of `super-kernel/context`) or `The application context has no container. Call ApplicationContext::setContainer() or install super-kernel/di.` (`ContainerNotSetException`) |
 | A `transaction()` callback that commits or rolls back a transaction that it did not begin, or leaves one open | `A transaction() callback must commit or roll back the transactions it begins, and no other.` (`LogicException` of `super-kernel/mysql`) |
+| A listener that vetoes an insert, update, or delete | `The insert of … was vetoed: …`, `The update of … was vetoed: …`, or `The delete of … was vetoed: …` (`OperationVetoedException`) |
+| A listener of `EntityInserted`, `EntityUpdated`, or `EntityDeleted` that fails | `The MySQL transaction committed, but 1 afterCommit callback failed; the first failed with: …` (`TransactionCallbackException` of `super-kernel/mysql`, `committed` true) |
 | An entity operation outside a coroutine | `MySQL connection acquisition requires an active Swoole coroutine.` (`PoolException` of `super-kernel/pool`) |
 | An entity query run in another coroutine than the one that built it, or after that coroutine ended | `The MySQL database belongs to another coroutine; get one in this coroutine from MysqlFactory.` or `The MySQL session has already finished.` (`LogicException` of `super-kernel/mysql`) |
 | A failed statement | The exception of [`super-kernel/mysql`](mysql.md#errors), unchanged (`MysqlQueryException`) |
 
-Messages without a class are `SuperKernel\Orm\Exception\EntityMappingException`. Every exception that the package raises itself implements `OrmExceptionInterface`; an entity query reports a refused argument or a query it cannot write before any statement runs, and keeps the query builder's exception as the previous one where the builder refused first. The database's own refusals pass unchanged, as for every other entity operation: the `PoolException` outside a coroutine, the `LogicException` for a database used in another coroutine or after its coroutine ended, the `InvalidArgumentException` of `super-kernel/mysql` for a `whereRaw()` binding that it cannot send, and `MysqlQueryException` for a failing statement. What a column type, a condition closure, or a relation constraint throws passes unchanged too, and the statements that load relations raise `MysqlQueryException` unchanged like every other.
+Messages without a class are `SuperKernel\Orm\Exception\EntityMappingException`. Every exception that the package raises itself implements `OrmExceptionInterface`; an entity query reports a refused argument or a query it cannot write before any statement runs, and keeps the query builder's exception as the previous one where the builder refused first. The database's own refusals pass unchanged, as for every other entity operation: the `PoolException` outside a coroutine, the `LogicException` for a database used in another coroutine or after its coroutine ended, the `InvalidArgumentException` of `super-kernel/mysql` for a `whereRaw()` binding that it cannot send, and `MysqlQueryException` for a failing statement. What a column type, a condition closure, a relation constraint, or a listener of an event before a statement throws passes unchanged too, and the statements that load relations raise `MysqlQueryException` unchanged like every other.
 
 ## Relation to other packages
 
@@ -873,6 +1069,7 @@ Messages without a class are `SuperKernel\Orm\Exception\EntityMappingException`.
 - [`super-kernel/context`](context.md) keeps each coroutine's identity map, and its `ApplicationContext` holds the container from which each `Model` call takes the `EntityManager`.
 - [`super-kernel/reflector`](reflector.md) reflects the entity classes, once per process.
 - [`super-kernel/di`](di.md) provides `EntityManager` to your services and creates the column types.
+- [`super-kernel/event-dispatcher`](event-dispatcher.md) dispatches the entity events to the listeners declared with `#[Listener]`; any PSR-14 dispatcher that the container provides does.
 
 ## What not to do
 
@@ -892,10 +1089,18 @@ Messages without a class are `SuperKernel\Orm\Exception\EntityMappingException`.
 
 **Do not expect saving an entity to save its related entities.** No write cascades: save each related entity yourself, with the foreign key that relates it.
 
-**Do not declare a method that `Model` reserves.** Its methods are final, so a model that declares `save()`, `find()`, or another of their names, static or not, is refused by PHP with a fatal error. Give your own methods other names, or put the logic into a service.
+**Do not declare a method that `Model` reserves.** Its methods are final, so a model that declares `save()`, `find()`, or another of their names, static or not, is refused by PHP with a fatal error. Give your own methods other names, or put the logic into a listener of its entity events or a service.
 
 **Do not pass SQL to `Model::query()`.** A model's `query()` takes no argument and starts an entity query of its class, while `EntityManager::query($class, $sql, $bindings)` runs SQL. Use the `EntityManager` for raw SQL.
 
 **Do not let a test's container outlive the test.** `ApplicationContext::setContainer()` replaces the process's container, and every later model call takes its `EntityManager` from it. Run a test that sets a container in its own PHP process with `#[RunInSeparateProcess]` and `#[PreserveGlobalState(false)]`.
+
+**Do not expect an `...ed` event inside the transaction.** `EntityInserted`, `EntityUpdated`, and `EntityDeleted` wait for the outermost commit, so the rest of the transaction runs before them, and a rollback drops them. Do what must happen inside the transaction in the code that writes, or in a listener of the event before the statement.
+
+**Do not write the same entity again from an `EntityUpdating` listener.** The update that dispatched the event writes the entity as the listener leaves it, while a nested `update()` or `save()` of the entity dispatches `EntityUpdating` to the same listener again before the first statement runs. Change the entity's properties instead.
+
+**Do not expect `withoutEvents()` to cover a coroutine started inside it.** A child coroutine has a context of its own, so its writes dispatch their events. Call `withoutEvents()` inside the child coroutine as well.
+
+**Do not catch only `MysqlQueryException` around a write whose committed listener may fail.** The failure of a listener of `EntityInserted`, `EntityUpdated`, or `EntityDeleted` arrives as `TransactionCallbackException` after the write committed, and passes such a catch. Catch it as well, and do not write again when its `committed` is true.
 
 **Do not retry on `OrmExceptionInterface`.** It reports an entity that cannot be mapped, read, or written, or an argument or query that the package refuses, which a retry repeats. Retry only a `MysqlQueryException` with SQLSTATE `40001`, as with SQL.

@@ -8,11 +8,11 @@
 
 ## 用途
 
-`super-kernel/orm` 用注解把普通的类映射到数据表，并通过 `EntityManager`、实体查询和仓储，或者在实体继承 `Model` 时通过实体本身，把它们作为实体读取和写入，它们的关联以预加载方式加载。它运行在 [`super-kernel/mysql`](mysql.md) 之上：实体使用它的配置条目和连接池，以及协程中其条目的 `Database`，因此会参与它的事务。在一个协程中，每个数据行只有一个实体对象，更新只写入发生变化的列。它支持的唯一数据库是 MySQL 8.0.19 或更高版本。
+`super-kernel/orm` 用注解把普通的类映射到数据表，并通过 `EntityManager`、实体查询和仓储，或者在实体继承 `Model` 时通过实体本身，把它们作为实体读取和写入，它们的关联以预加载方式加载。它运行在 [`super-kernel/mysql`](mysql.md) 之上：实体使用它的配置条目和连接池，以及协程中其条目的 `Database`，因此会参与它的事务。在一个协程中，每个数据行只有一个实体对象，更新只写入发生变化的列。应用拥有事件分发器时，插入、更新和删除会分发 PSR-14 [实体事件](#实体事件)。它支持的唯一数据库是 MySQL 8.0.19 或更高版本。
 
 用 `composer require super-kernel/orm` 安装它，这也会安装 `super-kernel/mysql`，并按 mysql 页面的[声明连接](mysql.md#声明连接)一节声明连接。`EntityManager` 是从构建元数据中找到的：安装本包后请重新运行 `skernel build`，或者用会先构建的 `skernel run` 启动。实体类不需要构建，因为映射会在首次使用该类时从类中读取。
 
-本包不提供 MySQL 以外的数据库、延迟加载、多对多关联、随所属实体一起保存关联实体、复合键、实体之间的继承、通过实体查询更新或删除多行，或推迟写入的工作单元：每次写入都立即执行。数据库结构迁移由 [`super-kernel/mysql-migration`](mysql-migration.md) 执行。
+本包不提供 MySQL 以外的数据库、延迟加载、多对多关联、随所属实体一起保存关联实体、复合键、实体之间的继承、通过实体查询更新或删除多行、推迟写入的工作单元，或实体方法中的钩子和在类上注册的观察者：每次写入都立即执行，它的事件交给 PSR-14 监听器。数据库结构迁移由 [`super-kernel/mysql-migration`](mysql-migration.md) 执行。
 
 ## 能力
 
@@ -248,6 +248,7 @@ $entities->save($ticket);                      // nothing changed: no statement,
 | `isDirty($entity)` | `update()` 是否会写入该实体，不执行语句；见[变更跟踪](#变更跟踪)。 |
 | `clear($connection)` | 忘记协程中的实体：不带参数时忘记每个条目的实体，否则忘记 `Table` 指定该条目的实体。 |
 | `transaction($class, $callback)` | 在该类的条目的事务中运行回调；见[事务与失败](#事务与失败)。 |
+| `withoutEvents($callback)` | 运行回调，并在协程中关闭其写入的实体事件；见[实体事件](#实体事件)。 |
 
 条件是以属性名为键的值：普通值用 `=` 匹配，`null` 用 `IS NULL` 匹配，列表用 `IN` 匹配，列表中的 `null` 也会匹配 `NULL`。每个值都必须与它的列相符，这样 MySQL 比较时不会做转换：整数列用 `int` 或其数字字符串，文本列用 `string` 或 `int`，此外还有 `bool`、`DateTimeInterface`、该属性枚举的成员或值，或者列类型能转换的值；其他值会抛出继承 PHP `InvalidArgumentException` 的 `SuperKernel\Orm\Exception\InvalidEntityArgumentException`。排序是以属性名为键的 `ASC` 或 `DESC`。JSON 列不能作为条件。
 
@@ -699,7 +700,7 @@ var_dump(Product::find($tea->id) === $tea);              // bool(true)
 
 在任何容器存在之前，调用会原样抛出 `ApplicationContext` 的异常：在 `skernel build` 尚未构建的项目中，抛出 `SuperKernel\Context\Exception\ContainerInitializationException`，它的前一个异常说明构建缺少什么；没有 `super-kernel/di` 时，抛出 `SuperKernel\Context\Exception\ContainerNotSetException`；见[错误](#错误)。请在启动之后运行的代码中，或在先设置了容器的测试中调用模型。
 
-`Model` 的每个方法都是公共的 `final` 方法，因此由 `EntityManager` 决定每个方法做什么。`Model` 因此保留了它十六个方法的名称：声明了其中某个名称的方法（无论静态与否，例如 `save()` 或 `find()`）的模型会被 PHP 以致命错误拒绝，例如 `Cannot override final method SuperKernel\Orm\Model::save()`。请把写入前后要做的事放进调用它的服务中。
+`Model` 的每个方法都是公共的 `final` 方法，因此由 `EntityManager` 决定每个方法做什么。`Model` 因此保留了它十六个方法的名称：声明了其中某个名称的方法（无论静态与否，例如 `save()` 或 `find()`）的模型会被 PHP 以致命错误拒绝，例如 `Cannot override final method SuperKernel\Orm\Model::save()`。请把写入前后要做的事放进它的[实体事件](#实体事件)的监听器中，或放进调用它的服务中。
 
 ### 事务与失败
 
@@ -730,7 +731,200 @@ echo $database->scalar('SELECT stock FROM products WHERE id = ?', [$tea->id]), P
 var_dump($tea->isDirty());                               // bool(true): the rollback undid its write
 ```
 
-执行失败的语句会原样抛出 `super-kernel/mysql` 的 `SuperKernel\Mysql\Exception\MysqlQueryException`，带有它的 `sqlState` 和 `driverCode`，因此针对死锁的重试捕获的类型与使用 SQL 时相同。本包自己抛出的每个异常都实现 `SuperKernel\Orm\Exception\OrmExceptionInterface`：`EntityMappingException` 报告无法映射、读取或写入的实体，`EntityNotFoundException` 报告 `findOrFail()`、`firstOrFail()` 或 `refresh()` 没有找到的行，`InvalidEntityArgumentException` 报告被拒绝的参数，继承 PHP `LogicException` 的 `InvalidEntityQueryException` 报告无法写出的实体查询。[错误](#错误)一节列出了原样传出的异常。
+执行失败的语句会原样抛出 `super-kernel/mysql` 的 `SuperKernel\Mysql\Exception\MysqlQueryException`，带有它的 `sqlState` 和 `driverCode`，因此针对死锁的重试捕获的类型与使用 SQL 时相同。本包自己抛出的每个异常都实现 `SuperKernel\Orm\Exception\OrmExceptionInterface`：`EntityMappingException` 报告无法映射、读取或写入的实体，`EntityNotFoundException` 报告 `findOrFail()`、`firstOrFail()` 或 `refresh()` 没有找到的行，`InvalidEntityArgumentException` 报告被拒绝的参数，继承 PHP `LogicException` 的 `InvalidEntityQueryException` 报告无法写出的实体查询，继承 PHP `RuntimeException` 的 `OperationVetoedException` 报告被监听器[否决](#否决写入)的写入。[错误](#错误)一节列出了原样传出的异常。
+
+### 实体事件
+
+当创建 `EntityManager` 的容器提供 PSR-14 的 `Psr\EventDispatcher\EventDispatcherInterface` 时（[`super-kernel/event-dispatcher`](event-dispatcher.md) 即提供它），每次 `insert()`、`update()`、`delete()` 和 `save()` 都会分发 `SuperKernel\Orm\Event` 的事件，`EntityManager` 调用与 `Model` 调用都是如此。没有分发器时，它们不分发任何事件。请安装分发器；从 `super-kernel/skeleton` 创建的应用已经依赖它：
+
+```bash
+composer require super-kernel/event-dispatcher
+```
+
+容器只在创建 `EntityManager` 时决定一次它的写入是否分发事件，因此安装或移除分发器之后，与添加、移除或修改监听器之后一样，请重新运行 `skernel build`。
+
+| 事件 | 分发时机 | 监听器可以 |
+| --- | --- | --- |
+| `EntityInserting` | `insert()` 的第一步，在它检查实体或设置时间戳之前 | 设置属性，插入随后检查并写入它们，或否决插入 |
+| `EntityUpdating` | `update()` 找到待写入的列之后、设置 `UpdatedAt` 之前 | 修改更多属性，更新随后也写入它们，或否决更新 |
+| `EntityDeleting` | 删除语句之前 | 否决删除 |
+| `EntityInserted` | 插入的行提交之后；实体已持有其主键 | 响应已保存的行 |
+| `EntityUpdated` | 更新的行提交之后 | 响应已保存的行 |
+| `EntityDeleted` | 删除提交之后，没有行具有该主键时也是如此；实体保留它的值和主键 | 响应已删除的行 |
+
+每个事件都持有 `entity`，即传给该操作的同一个对象。`EntityUpdating` 和 `EntityUpdated` 还持有 `changedProperties`，它是按实体声明顺序排列的属性名列表，从不包含主键：`EntityUpdating` 列出更新在其监听器运行之前找到待写入列的属性，不包含更新自己设置的 `UpdatedAt`；`EntityUpdated` 列出它写入了列的属性，更新设置了 `UpdatedAt` 时也包括它。没有事件持有该行之前的值。对没有主键的实体进行更新或删除，会在任何事件之前抛出 `EntityMappingException`；找不到待写入内容的更新不执行语句，也不分发事件。
+
+这六个事件继承抽象类 `SuperKernel\Orm\Event\EntityEvent`，三个语句前事件继承抽象类 `SuperKernel\Orm\Event\VetoableEntityEvent`，它实现 PSR-14 的 `StoppableEventInterface`。分发器会把某个类的监听器匹配到它的子类，因此 `EntityEvent` 的监听器会收到全部六个事件，正如审计日志所需；`VetoableEntityEvent` 的监听器会收到每次写入之前的三个事件，正如守卫所需。它们的构造函数是公共的，因此测试可以创建事件并把它传给监听器的 `process()`。
+
+监听器是用 `#[Listener]` 声明并实现 `SuperKernel\Contract\ListenerInterface` 的类，如 [`super-kernel/event-dispatcher`](event-dispatcher.md#声明监听器) 所述。它会收到每个实体类的所列事件，因此要检查实体的类。一个监听三个事件的监听器，保存为 `src/Shop/CustomerAudit.php`：
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace Src\Shop;
+
+use SuperKernel\Attribute\Listener;
+use SuperKernel\Contract\ListenerInterface;
+use SuperKernel\Orm\Event\EntityDeleting;
+use SuperKernel\Orm\Event\EntityInserted;
+use SuperKernel\Orm\Event\EntityUpdating;
+
+#[Listener]
+final readonly class CustomerAudit implements ListenerInterface
+{
+    public function listen(): array
+    {
+        return [
+            EntityInserted::class,
+            EntityUpdating::class,
+            EntityDeleting::class,
+        ];
+    }
+
+    /**
+     * @psalm-param EntityInserted|EntityUpdating|EntityDeleting $event
+     */
+    public function process(object $event): void
+    {
+        $customer = $event->entity;
+
+        if (!$customer instanceof Customer) {
+            return;
+        }
+
+        if ($event instanceof EntityInserted) {
+            echo "Inserted {$customer->name}", PHP_EOL;
+        } elseif ($event instanceof EntityUpdating) {
+            echo 'Updating ', implode(', ', $event->changedProperties), " of {$customer->name}", PHP_EOL;
+        } elseif ($customer->orders > 0) {
+            $event->veto('Customers with orders are kept.');
+        }
+    }
+}
+```
+
+`listen()` 列出这些事件，`process()` 的 `@psalm-param` 写出它们的联合类型，这由分发器保证。一个在[映射实体](#映射实体)的 `customers` 表中插入、更新并删除客户的脚本，保存为 `bin/customer-events.php`：
+
+```php
+<?php
+
+declare(strict_types=1);
+
+use Src\Shop\Customer;
+use SuperKernel\Context\ApplicationContext;
+use SuperKernel\Mysql\Pool\MysqlPool;
+use SuperKernel\Orm\EntityManager;
+use SuperKernel\Orm\Exception\OperationVetoedException;
+
+use function Swoole\Coroutine\run;
+
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+run(static function (): void {
+    $container = ApplicationContext::getContainer();
+    $entities = $container->get(EntityManager::class);
+
+    $customer = new Customer();
+    $customer->name = 'Ada';
+    $customer->joinedAt = new DateTimeImmutable();
+    $entities->insert($customer);
+
+    $customer->name = 'Ada Lovelace';
+    $customer->orders = 1;
+    $entities->update($customer);
+
+    try {
+        $entities->delete($customer);
+    } catch (OperationVetoedException $exception) {
+        echo $exception->getMessage(), PHP_EOL;
+        echo $exception->event::class, PHP_EOL;
+    }
+
+    $container->get(MysqlPool::class)->close();
+});
+```
+
+构建项目并运行脚本：
+
+```bash
+skernel build
+skernel php bin/customer-events.php
+```
+
+它会打印：
+
+```text
+Inserted Ada
+Updating name, orders of Ada Lovelace
+The delete of Src\Shop\Customer was vetoed: Customers with orders are kept.
+SuperKernel\Orm\Event\EntityDeleting
+```
+
+在事务之外，`EntityInserted` 紧随插入立即分发，因此 `Inserted Ada` 在 `insert()` 返回之前就已打印。
+
+#### 否决写入
+
+在 `EntityInserting`、`EntityUpdating` 或 `EntityDeleting` 上调用 `$event->veto($reason)` 会拒绝该操作：事件停止传播，之后的监听器不会再收到它，操作在任何语句之前抛出 `SuperKernel\Orm\Exception\OperationVetoedException`，因此该行保持原样。消息写出操作、类和理由，例如 `The delete of Src\Shop\Customer was vetoed: Customers with orders are kept.`，另外两个事件分别写作 `insert` 或 `update`。`$exception->event` 是被否决的事件，带有它的 `entity` 和 `vetoReason()`；之后的否决保留第一个理由。该异常继承 PHP 的 `RuntimeException` 并实现 `OrmExceptionInterface`。实体保留它的值：被否决的插入让生成的主键保持原样，被否决的更新留下它未写入的变更，因此实体仍是脏的。操作在分发之后自己检查理由，因此即使分发器忽略已停止的事件，写入也会被拒绝。这三个事件的监听器抛出的其他异常会原样传出，且不执行任何语句。
+
+#### 事件何时分发
+
+语句按其 `...ing` 事件的监听器留下的样子写入实体。`EntityInserting` 在插入检查实体或设置 `CreatedAt` 和 `UpdatedAt` 之前分发，因此监听器可以设置尚未初始化的属性。`EntityUpdating` 之后，更新会再次查找变化的列，因此同一条语句会写入监听器修改的属性，之后才设置 `UpdatedAt`；监听器把每个变更都改回原值时，不执行语句，也不会随后分发 `EntityUpdated`。
+
+`EntityInserted`、`EntityUpdated` 和 `EntityDeleted` 在写入提交之后分发：在实体所属条目事务的最外层提交之后，事务之外则在语句之后立即分发。回滚之后（包括回滚到保存点）从不分发它们：在被回滚的保存点中进行的写入不分发任何事件，即使外层事务提交也是如此。
+
+```php
+$entities->transaction(Customer::class, function () use ($entities): void {
+    $grace = new Customer();
+    $grace->name = 'Grace';
+    $grace->joinedAt = new DateTimeImmutable();
+    $entities->insert($grace);
+    echo 'Grace is inserted, not committed', PHP_EOL;
+});                                                      // the commit prints "Inserted Grace"
+
+try {
+    $entities->transaction(Customer::class, function () use ($entities): void {
+        $alan = new Customer();
+        $alan->name = 'Alan';
+        $alan->joinedAt = new DateTimeImmutable();
+        $entities->insert($alan);
+
+        throw new RuntimeException('Not now');
+    });
+} catch (RuntimeException) {
+}                                                        // prints nothing: no EntityInserted after a rollback
+```
+
+这三个事件的监听器在写入提交之后运行，因此它的失败无法撤销写入。失败会作为 `committed` 为 true 的 `SuperKernel\Mysql\Exception\TransactionCallbackException` 抛出，它的前一个异常就是监听器抛出的异常，与 [`super-kernel/mysql`](mysql.md#事务) 对每个 `afterCommit` 回调的描述相同：在事务之外由写入本身抛出，在事务之中由提交抛出，例如执行提交的 `transaction()` 调用。它不是 `MysqlQueryException`，因此针对死锁的重试绝不会再次执行已提交的写入。围绕一个新 `$customer` 的插入：
+
+```php
+use SuperKernel\Mysql\Exception\TransactionCallbackException;
+
+try {
+    $entities->insert($customer);
+} catch (TransactionCallbackException $exception) {
+    var_dump($exception->committed);                     // bool(true): the row stands, so do not insert it again
+    echo $exception->getPrevious()->getMessage(), PHP_EOL; // what the failing listener threw
+}
+```
+
+`save()` 没有自己的事件：它分发它所执行的插入或更新的事件。`Model` 调用分发它所调用的 `EntityManager` 方法的事件。
+
+#### 关闭事件
+
+`withoutEvents($callback)` 运行回调，并在协程中关闭这个 `EntityManager` 的事件，然后返回回调的结果。回调执行的写入不分发任何事件，无论是在语句之前还是在提交之后，即使它们的事务在回调返回之后才提交也是如此，正如批量导入所需：
+
+```php
+$entities->withoutEvents(function () use ($entities): void {
+    $imported = new Customer();
+    $imported->name = 'Imported';
+    $imported->joinedAt = new DateTimeImmutable();
+    $entities->insert($imported);                        // prints nothing, now or at a later commit
+});
+```
+
+写入是否分发事件在它执行时决定：在回调之前执行、其事务在回调之中提交的写入仍会分发它的事件。调用可以嵌套，事件一直保持关闭，直到最外层调用返回或抛出异常。回调启动的协程有它自己的上下文，因此它的写入会分发它们的事件。`Model` 没有 `withoutEvents()`；请在 `EntityManager` 上调用它。
 
 ### 示例
 
@@ -860,11 +1054,13 @@ try {
 | 在加载之前读取的关联 | `Typed property …::$… must not be accessed before initialization`（PHP 的 `Error`） |
 | 在任何容器存在之前调用模型 | `Unable to initialize the application container through SuperKernel\Di\Provider\ContainerProvider.`（`super-kernel/context` 的 `ContainerInitializationException`）或 `The application context has no container. Call ApplicationContext::setContainer() or install super-kernel/di.`（`ContainerNotSetException`） |
 | `transaction()` 的回调提交或回滚了不是它开始的事务，或者留下未结束的事务 | `A transaction() callback must commit or roll back the transactions it begins, and no other.`（`super-kernel/mysql` 的 `LogicException`） |
+| 监听器否决插入、更新或删除 | `The insert of … was vetoed: …`、`The update of … was vetoed: …` 或 `The delete of … was vetoed: …`（`OperationVetoedException`） |
+| `EntityInserted`、`EntityUpdated` 或 `EntityDeleted` 的监听器失败 | `The MySQL transaction committed, but 1 afterCommit callback failed; the first failed with: …`（`super-kernel/mysql` 的 `TransactionCallbackException`，`committed` 为 true） |
 | 在协程之外执行实体操作 | `MySQL connection acquisition requires an active Swoole coroutine.`（`super-kernel/pool` 的 `PoolException`） |
 | 在构建实体查询的协程之外的协程中，或在该协程结束之后运行它 | `The MySQL database belongs to another coroutine; get one in this coroutine from MysqlFactory.` 或 `The MySQL session has already finished.`（`super-kernel/mysql` 的 `LogicException`） |
 | 执行失败的语句 | [`super-kernel/mysql`](mysql.md#错误) 的异常，原样抛出（`MysqlQueryException`） |
 
-未标明类的消息属于 `SuperKernel\Orm\Exception\EntityMappingException`。本包自己抛出的每个异常都实现 `OrmExceptionInterface`；实体查询会在任何语句执行之前报告被拒绝的参数或无法写出的查询，并在查询构造器先拒绝时把构造器的异常保留为前一个异常。数据库自己的拒绝会原样传出，与其他每个实体操作一样：协程之外的 `PoolException`，在另一个协程中或在其协程结束之后使用数据库时的 `LogicException`，`super-kernel/mysql` 对它无法发送的 `whereRaw()` 绑定值抛出的 `InvalidArgumentException`，以及语句执行失败时的 `MysqlQueryException`。列类型、条件闭包或关联约束抛出的异常也会原样传出，加载关联的语句与其他语句一样原样抛出 `MysqlQueryException`。
+未标明类的消息属于 `SuperKernel\Orm\Exception\EntityMappingException`。本包自己抛出的每个异常都实现 `OrmExceptionInterface`；实体查询会在任何语句执行之前报告被拒绝的参数或无法写出的查询，并在查询构造器先拒绝时把构造器的异常保留为前一个异常。数据库自己的拒绝会原样传出，与其他每个实体操作一样：协程之外的 `PoolException`，在另一个协程中或在其协程结束之后使用数据库时的 `LogicException`，`super-kernel/mysql` 对它无法发送的 `whereRaw()` 绑定值抛出的 `InvalidArgumentException`，以及语句执行失败时的 `MysqlQueryException`。列类型、条件闭包、关联约束或语句前事件的监听器抛出的异常也会原样传出，加载关联的语句与其他语句一样原样抛出 `MysqlQueryException`。
 
 ## 与其他包的关系
 
@@ -873,6 +1069,7 @@ try {
 - [`super-kernel/context`](context.md) 保存每个协程的标识映射，它的 `ApplicationContext` 持有容器，每次 `Model` 调用都从中取得 `EntityManager`。
 - [`super-kernel/reflector`](reflector.md) 反射实体类，每个进程一次。
 - [`super-kernel/di`](di.md) 向你的服务提供 `EntityManager`，并创建列类型。
+- [`super-kernel/event-dispatcher`](event-dispatcher.md) 把实体事件分发给用 `#[Listener]` 声明的监听器；容器提供的任何 PSR-14 分发器都可以。
 
 ## 不要这样做
 
@@ -892,10 +1089,18 @@ try {
 
 **不要指望保存一个实体会保存它的关联实体。** 写入从不级联：请自行保存每个关联实体，并让它带上关联它的外键。
 
-**不要声明 `Model` 保留的方法。** 它的方法是 final 方法，因此声明了 `save()`、`find()` 或其他同名方法（无论静态与否）的模型会被 PHP 以致命错误拒绝。请给你自己的方法取其他名称，或者把逻辑放进服务中。
+**不要声明 `Model` 保留的方法。** 它的方法是 final 方法，因此声明了 `save()`、`find()` 或其他同名方法（无论静态与否）的模型会被 PHP 以致命错误拒绝。请给你自己的方法取其他名称，或者把逻辑放进它的实体事件的监听器或服务中。
 
 **不要把 SQL 传给 `Model::query()`。** 模型的 `query()` 不接受参数，它开始其类的实体查询，而 `EntityManager::query($class, $sql, $bindings)` 执行 SQL。原生 SQL 请使用 `EntityManager`。
 
 **不要让测试的容器比测试活得更久。** `ApplicationContext::setContainer()` 会替换进程的容器，之后的每次模型调用都从它取得 `EntityManager`。请用 `#[RunInSeparateProcess]` 和 `#[PreserveGlobalState(false)]` 让设置容器的测试在自己的 PHP 进程中运行。
+
+**不要指望在事务之中收到 `...ed` 事件。** `EntityInserted`、`EntityUpdated` 和 `EntityDeleted` 会等待最外层提交，因此事务的其余部分先于它们运行，回滚则会丢弃它们。必须在事务之中发生的事，请放在执行写入的代码中，或放在语句前事件的监听器中。
+
+**不要在 `EntityUpdating` 的监听器中再次写入同一个实体。** 分发该事件的更新会按监听器留下的样子写入实体，而对该实体嵌套调用 `update()` 或 `save()` 会在第一条语句执行之前再次把 `EntityUpdating` 分发给同一个监听器。请改为修改实体的属性。
+
+**不要指望 `withoutEvents()` 覆盖在其中启动的协程。** 子协程有它自己的上下文，因此它的写入会分发它们的事件。请在子协程中也调用 `withoutEvents()`。
+
+**不要在提交后的监听器可能失败的写入周围只捕获 `MysqlQueryException`。** `EntityInserted`、`EntityUpdated` 或 `EntityDeleted` 的监听器失败时，会在写入提交之后以 `TransactionCallbackException` 的形式到达，并越过这样的捕获。请同时捕获它，并在它的 `committed` 为 true 时不要再次写入。
 
 **不要因为 `OrmExceptionInterface` 而重试。** 它报告的是无法映射、读取或写入的实体，或者本包拒绝的参数或查询，重试只会重复它。与使用 SQL 时一样，只重试 SQLSTATE 为 `40001` 的 `MysqlQueryException`。
