@@ -16,7 +16,7 @@
 
 ### 在应用运行之前配置它
 
-`SuperKernel\Event\BeforeApplicationStart` 由 `super-kernel/framework` 在其 `ApplicationProvider` 创建应用时发布，即容器第一次解析 `SuperKernel\Contract\ApplicationInterface` 时。此时应用已经具有根包的名称和声明的版本，以及它的 Symfony 事件调度器。事件是同步发布的，发生在提供者返回应用之前；在应用的调用方调用 `run()` 之前，没有任何代码会调用它。
+`SuperKernel\Event\BeforeApplicationStart` 由 `super-kernel/framework` 在其 `ApplicationProvider` 创建应用时发布，即容器第一次解析 `SuperKernel\Contract\ApplicationInterface` 时。此时应用已经具有根包的名称和声明的版本，以及它的 Symfony 事件分发器。事件是同步发布的，发生在提供者返回应用之前；在应用的调用方调用 `run()` 之前，没有任何代码会调用它。
 
 `application()` 返回被创建的应用。它的类型是 `SuperKernel\Contract\ApplicationInterface`；使用 `super-kernel/framework` 时，该对象是一个 `Symfony\Component\Console\Application`，因此监听器在使用 Symfony 的设置方法之前先检查这个类。`super-kernel/command` 就是这样安装它的命令加载器的。
 

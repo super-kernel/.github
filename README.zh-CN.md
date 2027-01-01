@@ -90,8 +90,9 @@
 | 组件 | 仓库 | 用途 |
 | --- | --- | --- |
 | [logger](docs/zh-CN/components/logger.md) | [super-kernel/logger](https://github.com/super-kernel/logger) | 基于 Monolog 的 PSR-3 日志器工厂，以及具名的标准输出日志。 |
-| [mysql](docs/zh-CN/components/mysql.md) | [super-kernel/mysql](https://github.com/super-kernel/mysql) | MySQL 集成，支持 SQL 与实体。 |
+| [mysql](docs/zh-CN/components/mysql.md) | [super-kernel/mysql](https://github.com/super-kernel/mysql) | MySQL 集成，支持 SQL 与查询构造器。 |
 | [mysql-migration](docs/zh-CN/components/mysql-migration.md) | [super-kernel/mysql-migration](https://github.com/super-kernel/mysql-migration) | 通过控制台命令执行的 MySQL 数据库结构迁移。 |
+| [orm](docs/zh-CN/components/orm.md) | [super-kernel/orm](https://github.com/super-kernel/orm) | 映射到数据表的实体，基于 MySQL。 |
 | [redis](docs/zh-CN/components/redis.md) | [super-kernel/redis](https://github.com/super-kernel/redis) | Redis 集成。 |
 | [filesystem](docs/zh-CN/components/filesystem.md) | [super-kernel/filesystem](https://github.com/super-kernel/filesystem) | 生命周期安全的可读文件系统资源。 |
 

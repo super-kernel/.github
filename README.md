@@ -90,8 +90,9 @@ Each row leads to a component's page in this documentation and to its repository
 | Component | Repository | Purpose |
 | --- | --- | --- |
 | [logger](docs/en/components/logger.md) | [super-kernel/logger](https://github.com/super-kernel/logger) | PSR-3 logger factories backed by Monolog, and named stdout logging. |
-| [mysql](docs/en/components/mysql.md) | [super-kernel/mysql](https://github.com/super-kernel/mysql) | MySQL integration, with SQL and with entities. |
+| [mysql](docs/en/components/mysql.md) | [super-kernel/mysql](https://github.com/super-kernel/mysql) | MySQL integration, with SQL and a query builder. |
 | [mysql-migration](docs/en/components/mysql-migration.md) | [super-kernel/mysql-migration](https://github.com/super-kernel/mysql-migration) | MySQL schema migrations through console commands. |
+| [orm](docs/en/components/orm.md) | [super-kernel/orm](https://github.com/super-kernel/orm) | Entities mapped to database tables, on MySQL. |
 | [redis](docs/en/components/redis.md) | [super-kernel/redis](https://github.com/super-kernel/redis) | Redis integration. |
 | [filesystem](docs/en/components/filesystem.md) | [super-kernel/filesystem](https://github.com/super-kernel/filesystem) | Readable filesystem resources with a safe lifecycle. |
 
