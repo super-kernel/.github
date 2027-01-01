@@ -8,11 +8,11 @@ Package: [`super-kernel/orm`](https://github.com/super-kernel/orm) · [Packagist
 
 ## Purpose
 
-`super-kernel/orm` maps plain classes to database tables with attributes and reads and writes them as entities through `EntityManager`, entity queries, and repositories, with their relations loaded eagerly. It runs on [`super-kernel/mysql`](mysql.md): entities use its configuration items and pools, and the coroutine's `Database` of their item, so they take part in its transactions. Within a coroutine each row has one entity object, and an update writes only the columns that changed. MySQL 8.0.19 or later is the only database it supports.
+`super-kernel/orm` maps plain classes to database tables with attributes and reads and writes them as entities through `EntityManager`, entity queries, and repositories, or through the entities themselves when they extend `Model`, with their relations loaded eagerly. It runs on [`super-kernel/mysql`](mysql.md): entities use its configuration items and pools, and the coroutine's `Database` of their item, so they take part in its transactions. Within a coroutine each row has one entity object, and an update writes only the columns that changed. MySQL 8.0.19 or later is the only database it supports.
 
 Install it with `composer require super-kernel/orm`, which installs `super-kernel/mysql` as well, and declare the connections as the mysql page shows in [Declare connections](mysql.md#declare-connections). `EntityManager` is found in the build metadata: run `skernel build` again after installing the package, or start with `skernel run`, which builds first. Entity classes need no build, since a mapping is read from its class when the class is first used.
 
-Databases other than MySQL, lazy loading, many-to-many relations, saving related entities with their owner, composite keys, inheritance between entities, updates or deletes of many rows through an entity query, a unit of work that defers writes, an Active Record base class, and a static proxy are not provided: each write runs at once. [`super-kernel/mysql-migration`](mysql-migration.md) applies schema migrations.
+Databases other than MySQL, lazy loading, many-to-many relations, saving related entities with their owner, composite keys, inheritance between entities, updates or deletes of many rows through an entity query, and a unit of work that defers writes are not provided: each write runs at once. [`super-kernel/mysql-migration`](mysql-migration.md) applies schema migrations.
 
 ## Capabilities
 
@@ -245,7 +245,9 @@ $entities->save($ticket);                      // nothing changed: no statement,
 | `delete($entity)` | Deletes the row that has the entity's id, and forgets the coroutine's entity of the row. |
 | `refresh($entity)` | Reads the entity's row again and overwrites every column property but a readonly one that holds a value, discarding its changes. |
 | `detach($entity)` | Forgets the entity as the coroutine's entity of its row. |
+| `isDirty($entity)` | Whether `update()` would write the entity, without a statement; see [Dirty tracking](#dirty-tracking). |
 | `clear($connection)` | Forgets the coroutine's entities: of every item without an argument, or those whose `Table` names the item. |
+| `transaction($class, $callback)` | Runs the callback in a transaction of the class's item; see [Transactions and failures](#transactions-and-failures). |
 
 Criteria are values keyed by property name: a value matches with `=`, `null` with `IS NULL`, and a list with `IN`, in which a `null` matches `NULL` as well. Each value must suit its column, so that MySQL compares without converting: an `int` or its digits for an integer column, a `string` or an `int` for a text column, a `bool`, a `DateTimeInterface`, a case or a value of the property's enum, or what a column type converts; anything else raises `SuperKernel\Orm\Exception\InvalidEntityArgumentException`, which extends PHP's `InvalidArgumentException`. Orders are `ASC` or `DESC` keyed by property name. JSON columns cannot be criteria.
 
@@ -268,7 +270,7 @@ $entities->detach($customer);
 var_dump($customer === $entities->find(Customer::class, $id)); // bool(false): a new object
 ```
 
-`detach()` forgets one entity, `clear()` every entity of the coroutine, and `clear('archive')` those whose `Table` names the item `archive`, as a long-running coroutine does to free memory. `delete()` forgets the row's entity, whichever object was passed. Every other coroutine, a child coroutine included, has its own objects. A rollback, also to a savepoint, of a transaction in which a statement read or wrote entities of the item forgets every entity of the item in the coroutine; their objects keep their values and ids, and their next update writes every column that they read, since what the row holds is no longer known. A rollback of a transaction or savepoint in which no statement read or wrote entities of the item, such as one that ran only SQL, keeps them.
+`detach()` forgets one entity, `clear()` every entity of the coroutine, and `clear('archive')` those whose `Table` names the item `archive`, as a long-running coroutine does to free memory. `delete()` forgets the row's entity, whichever object was passed. Every other coroutine, a child coroutine included, has its own objects. A rollback, also to a savepoint, of a transaction in which the coroutine read rows of the item into entities, inserted or updated an entity of the item, or refreshed one forgets every entity of the item in the coroutine; their objects keep their values and ids, and their next update writes every column that they read, since what the row holds is no longer known. A rollback of a transaction or savepoint in which none of these ran keeps them, such as one that ran only SQL, reads that returned no row, or deletes: `delete()` forgets the entity of its row at once.
 
 Only an entity that holds its whole row becomes the object of its row. An entity that `query()` reads without all its columns, in a coroutine that holds no object of the row, stays apart from it, also after its writes: `update()` and `save()` write the columns that changed, and `find()` then reads the row into another object, which holds the row's values. It becomes the object of its row, in place of any other, once it holds every column: after `refresh()`, or once its writes have covered every column that it did not read.
 
@@ -298,6 +300,17 @@ $entities->save($customer);    // nothing changed: no statement
 ```
 
 The snapshot holds the values read, not the row: a value set back to the one read is no change, even when SQL changed the row meanwhile. An entity that was neither read nor written, such as one created with `new` or unserialized, updates every column and then takes a snapshot.
+
+`isDirty($entity)` tells, without a statement, whether `update()` would write the entity: it is `true` when a column changed since the entity was read or written, for an entity that was neither, such as a new one or one whose row `delete()` removed, and after a rollback undid its reads or writes, and `false` otherwise:
+
+```php
+$customer = $entities->find(Customer::class, $id);
+var_dump($entities->isDirty($customer));                 // bool(false)
+$customer->name = 'Grace Hopper';
+var_dump($entities->isDirty($customer));                 // bool(true): save() would write name
+$entities->save($customer);
+var_dump($entities->isDirty($customer), $entities->isDirty(new Customer())); // bool(false) and bool(true)
+```
 
 ### Entity queries
 
@@ -547,9 +560,175 @@ $order->customer = $entities->find(Customer::class, $customerId); // not the cus
 $entities->save($order);                           // InvalidEntityArgumentException, before any statement
 ```
 
+### Active Record with `Model`
+
+An entity that extends the abstract class `SuperKernel\Orm\Model` reads and writes itself: its static methods read entities of its class, and its instance methods write, refresh, or load the entity itself. Each one calls the `EntityManager` method of the same purpose with the class or the entity and passes its own arguments on unchanged, so a model shares the mapping, the coroutine's identity map, change tracking, relations, transactions, and exceptions with the `EntityManager` calls of this page, and everything above applies to it. `Model` declares no property, constant, or constructor: a model is mapped with `Table`, `Column`, and `Id` as any other entity, may be `final`, and is created with `new`.
+
+| Method of `Model` | Calls |
+| --- | --- |
+| static `find($id)`, `findOrFail($id)`, `findOneBy($criteria, $orderBy)`, `findBy($criteria, $orderBy, $limit, $offset)`, `count($criteria)` | The `EntityManager` method of the same name with the class. |
+| static `query()` | `from()` with the class: an [entity query](#entity-queries), not SQL. |
+| static `transaction($callback)` | `transaction()` with the class; see [Transactions and failures](#transactions-and-failures). |
+| `save()`, `insert()`, `update()`, `delete()`, `refresh()`, `detach()`, `isDirty()` | The `EntityManager` method of the same name with the entity. |
+| `load(...$relations)`, `isLoaded($relation)` | `load()` or `isLoaded()` with the entity. |
+
+Raw SQL, `repository()`, and `clear()` have no `Model` method: `EntityManager::query($class, $sql, $bindings)` turns the rows of any SQL into models, each the coroutine's object of its row.
+
+The examples of this section add two tables:
+
+```sql
+CREATE TABLE suppliers (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(80) NOT NULL);
+CREATE TABLE products (id INT AUTO_INCREMENT PRIMARY KEY, supplier_id INT NOT NULL, name VARCHAR(80) NOT NULL, stock INT NOT NULL DEFAULT 0);
+```
+
+A supplier and its products, saved as `src/Shop/Supplier.php`:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace Src\Shop;
+
+use SuperKernel\Orm\Attribute\Column;
+use SuperKernel\Orm\Attribute\HasMany;
+use SuperKernel\Orm\Attribute\Id;
+use SuperKernel\Orm\Attribute\Table;
+use SuperKernel\Orm\Model;
+
+#[Table('suppliers')]
+final class Supplier extends Model
+{
+    #[Id]
+    #[Column]
+    public ?int $id = null;
+
+    #[Column]
+    public string $name;
+
+    /** @var list<Product> */
+    #[HasMany(Product::class, foreignKey: 'supplierId')]
+    public array $products;
+}
+```
+
+A product of a supplier, saved as `src/Shop/Product.php`:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace Src\Shop;
+
+use SuperKernel\Orm\Attribute\BelongsTo;
+use SuperKernel\Orm\Attribute\Column;
+use SuperKernel\Orm\Attribute\Id;
+use SuperKernel\Orm\Attribute\Table;
+use SuperKernel\Orm\Model;
+
+#[Table('products')]
+final class Product extends Model
+{
+    #[Id]
+    #[Column]
+    public ?int $id = null;
+
+    #[Column('supplier_id')]
+    public int $supplierId;
+
+    #[Column]
+    public string $name;
+
+    #[Column]
+    public int $stock = 0;
+
+    #[BelongsTo(Supplier::class, foreignKey: 'supplierId')]
+    public ?Supplier $supplier;
+}
+```
+
+Both ways reach the same entities:
+
+```php
+$supplier = new Supplier();
+$supplier->name = 'Northwind';
+$supplier->save();                                       // as $entities->save($supplier)
+
+$tea = new Product();
+$tea->supplierId = $supplier->id;
+$tea->name = 'Tea';
+$tea->save();
+
+var_dump(Product::find($tea->id) === $entities->find(Product::class, $tea->id)); // bool(true): one identity map
+$tea->stock = 12;
+var_dump($tea->isDirty());                               // bool(true)
+$tea->save();                                            // UPDATE products SET stock = ? WHERE id = ?
+var_dump($tea->isDirty());                               // bool(false)
+echo Product::count(['supplierId' => $supplier->id]), PHP_EOL; // 1
+
+$suppliers = Supplier::query()->with('products')->orderBy('name')->get();
+echo $suppliers[0]->name, ': ', $suppliers[0]->products[0]->name, PHP_EOL; // Northwind: Tea
+
+var_dump($tea->isLoaded('supplier'));                    // bool(false)
+$tea->load('supplier');
+var_dump($tea->supplier === $supplier);                  // bool(true)
+
+[$low] = $entities->query(Product::class, 'SELECT * FROM products WHERE stock < ?', [20]); // raw SQL
+var_dump($low === $tea);                                 // bool(true)
+```
+
+`Model` keeps no state, static or not: each call takes the `EntityManager` from the container that `SuperKernel\Context\ApplicationContext` holds at that moment. A container set with `ApplicationContext::setContainer()`, as a test sets its own, therefore takes effect at the next call; it must provide the `EntityManager`, and the container's exception when it cannot passes unchanged. Since `setContainer()` replaces the process's container for every later call, run a test that sets one in its own PHP process, with PHPUnit's `#[RunInSeparateProcess]` and `#[PreserveGlobalState(false)]`, so that its container stays out of the other tests:
+
+```php
+use Psr\Container\ContainerExceptionInterface;
+use SuperKernel\Context\ApplicationContext;
+use SuperKernel\Testing\TestContainer;
+
+$application = ApplicationContext::getContainer();
+ApplicationContext::setContainer(TestContainer::create([])); // a container without the entity manager
+try {
+    Product::find($tea->id);
+} catch (ContainerExceptionInterface $exception) {
+    echo $exception::class, PHP_EOL;                     // SuperKernel\Di\Exception\ResolutionException
+}
+
+ApplicationContext::setContainer($application);          // the next call takes the application's again
+var_dump(Product::find($tea->id) === $tea);              // bool(true)
+```
+
+Before any container exists, a call raises the exception of `ApplicationContext` unchanged: in a project that `skernel build` has not built, `SuperKernel\Context\Exception\ContainerInitializationException`, whose previous exception says what the build lacks, and without `super-kernel/di`, `SuperKernel\Context\Exception\ContainerNotSetException`; see [Errors](#errors). Call models in code that runs after start-up, or in a test that sets its container first.
+
+Every method of `Model` is public and `final`, so the `EntityManager` decides what each one does. `Model` therefore reserves the names of its sixteen methods: a model that declares a method of one of them, static or not, such as `save()` or `find()`, is refused by PHP with a fatal error such as `Cannot override final method SuperKernel\Orm\Model::save()`. Put what should happen around a write into a service that calls it.
+
 ### Transactions and failures
 
 Entity operations use the coroutine's database of their item, so they take part in its transaction, and an entity and the SQL or the query builder of [`super-kernel/mysql`](mysql.md) commit or roll back together. They run only inside a coroutine; elsewhere they raise the `SuperKernel\Pool\Exception\PoolException` with which `super-kernel/mysql` refuses to lend a database.
+
+`Database::transaction()` of [`super-kernel/mysql`](mysql.md#transactions) runs a callback in a transaction and gives it the database. `EntityManager::transaction($class, $callback)` runs it in a transaction of the class's item, as its `Table` names it, on the coroutine's database of that item, and a model's `transaction($callback)` does the same for its class; neither gives the callback anything. Each behaves as `Database::transaction()` does: inside an active transaction it sets a savepoint, it commits when the callback returns and returns the callback's result, and it rolls back when the callback throws and lets the failure pass unchanged. A callback that commits or rolls back a transaction that it did not begin, or leaves one open, raises the `LogicException` of `super-kernel/mysql`. A class that is no valid entity raises `EntityMappingException` before any transaction begins.
+
+```php
+$orders = $entities->transaction(Customer::class, function () use ($entities, $id): int { // receives nothing
+    $customer = $entities->findOrFail(Customer::class, $id);
+    $customer->orders++;
+    $entities->save($customer);
+
+    return $customer->orders;
+});
+echo $orders, PHP_EOL;                                   // 1
+
+try {
+    Product::transaction(function () use ($tea): void {
+        $tea->stock = 0;
+        $tea->save();
+
+        throw new RuntimeException('Out of tea');
+    });
+} catch (RuntimeException) {
+}
+echo $database->scalar('SELECT stock FROM products WHERE id = ?', [$tea->id]), PHP_EOL; // 12: rolled back
+var_dump($tea->isDirty());                               // bool(true): the rollback undid its write
+```
 
 A failing statement raises `SuperKernel\Mysql\Exception\MysqlQueryException` of `super-kernel/mysql` unchanged, with its `sqlState` and `driverCode`, so a retry on a deadlock catches the same type as with SQL. Every exception that the package raises itself implements `SuperKernel\Orm\Exception\OrmExceptionInterface`: `EntityMappingException` for an entity that cannot be mapped, read, or written, `EntityNotFoundException` for a row that `findOrFail()`, `firstOrFail()`, or `refresh()` did not find, `InvalidEntityArgumentException` for a refused argument, and `InvalidEntityQueryException`, which extends PHP's `LogicException`, for an entity query that cannot be written. [Errors](#errors) lists what passes unchanged.
 
@@ -679,6 +858,8 @@ try {
 | A relation constraint with a limit or an offset | `A relation constraint cannot limit or offset the related entities, which would count across every owner.` (`InvalidEntityQueryException`) |
 | A write that leaves the foreign key unchanged while a loaded `BelongsTo` holds an entity, or null, that the key does not name | `…::$… holds a related entity, or null, that …::$… does not name; a relation writes no column, so set the foreign key to change it.` (`InvalidEntityArgumentException`) |
 | A relation read before it is loaded | `Typed property …::$… must not be accessed before initialization` (PHP's `Error`) |
+| A model call before any container exists | `Unable to initialize the application container through SuperKernel\Di\Provider\ContainerProvider.` (`ContainerInitializationException` of `super-kernel/context`) or `The application context has no container. Call ApplicationContext::setContainer() or install super-kernel/di.` (`ContainerNotSetException`) |
+| A `transaction()` callback that commits or rolls back a transaction that it did not begin, or leaves one open | `A transaction() callback must commit or roll back the transactions it begins, and no other.` (`LogicException` of `super-kernel/mysql`) |
 | An entity operation outside a coroutine | `MySQL connection acquisition requires an active Swoole coroutine.` (`PoolException` of `super-kernel/pool`) |
 | An entity query run in another coroutine than the one that built it, or after that coroutine ended | `The MySQL database belongs to another coroutine; get one in this coroutine from MysqlFactory.` or `The MySQL session has already finished.` (`LogicException` of `super-kernel/mysql`) |
 | A failed statement | The exception of [`super-kernel/mysql`](mysql.md#errors), unchanged (`MysqlQueryException`) |
@@ -689,7 +870,7 @@ Messages without a class are `SuperKernel\Orm\Exception\EntityMappingException`.
 
 - [`super-kernel/mysql`](mysql.md) provides the configuration items, the pools, the coroutine's `Database` of each item, its transactions, and the query builder that writes every statement; entities share them with SQL and the query builder.
 - [`super-kernel/mysql-migration`](mysql-migration.md) applies the schema migrations that create and change the tables of entities.
-- [`super-kernel/context`](context.md) keeps each coroutine's identity map.
+- [`super-kernel/context`](context.md) keeps each coroutine's identity map, and its `ApplicationContext` holds the container from which each `Model` call takes the `EntityManager`.
 - [`super-kernel/reflector`](reflector.md) reflects the entity classes, once per process.
 - [`super-kernel/di`](di.md) provides `EntityManager` to your services and creates the column types.
 
@@ -710,5 +891,11 @@ Messages without a class are `SuperKernel\Orm\Exception\EntityMappingException`.
 **Do not limit a relation constraint.** A limit or an offset would count the related rows of every entity together, so it is refused. Read the few related entities of one entity with an entity query of their class.
 
 **Do not expect saving an entity to save its related entities.** No write cascades: save each related entity yourself, with the foreign key that relates it.
+
+**Do not declare a method that `Model` reserves.** Its methods are final, so a model that declares `save()`, `find()`, or another of their names, static or not, is refused by PHP with a fatal error. Give your own methods other names, or put the logic into a service.
+
+**Do not pass SQL to `Model::query()`.** A model's `query()` takes no argument and starts an entity query of its class, while `EntityManager::query($class, $sql, $bindings)` runs SQL. Use the `EntityManager` for raw SQL.
+
+**Do not let a test's container outlive the test.** `ApplicationContext::setContainer()` replaces the process's container, and every later model call takes its `EntityManager` from it. Run a test that sets a container in its own PHP process with `#[RunInSeparateProcess]` and `#[PreserveGlobalState(false)]`.
 
 **Do not retry on `OrmExceptionInterface`.** It reports an entity that cannot be mapped, read, or written, or an argument or query that the package refuses, which a retry repeats. Retry only a `MysqlQueryException` with SQLSTATE `40001`, as with SQL.

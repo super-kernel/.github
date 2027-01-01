@@ -8,11 +8,11 @@
 
 ## 用途
 
-`super-kernel/orm` 用注解把普通的类映射到数据表，并通过 `EntityManager`、实体查询和仓储把它们作为实体读取和写入，它们的关联以预加载方式加载。它运行在 [`super-kernel/mysql`](mysql.md) 之上：实体使用它的配置条目和连接池，以及协程中其条目的 `Database`，因此会参与它的事务。在一个协程中，每个数据行只有一个实体对象，更新只写入发生变化的列。它支持的唯一数据库是 MySQL 8.0.19 或更高版本。
+`super-kernel/orm` 用注解把普通的类映射到数据表，并通过 `EntityManager`、实体查询和仓储，或者在实体继承 `Model` 时通过实体本身，把它们作为实体读取和写入，它们的关联以预加载方式加载。它运行在 [`super-kernel/mysql`](mysql.md) 之上：实体使用它的配置条目和连接池，以及协程中其条目的 `Database`，因此会参与它的事务。在一个协程中，每个数据行只有一个实体对象，更新只写入发生变化的列。它支持的唯一数据库是 MySQL 8.0.19 或更高版本。
 
 用 `composer require super-kernel/orm` 安装它，这也会安装 `super-kernel/mysql`，并按 mysql 页面的[声明连接](mysql.md#声明连接)一节声明连接。`EntityManager` 是从构建元数据中找到的：安装本包后请重新运行 `skernel build`，或者用会先构建的 `skernel run` 启动。实体类不需要构建，因为映射会在首次使用该类时从类中读取。
 
-本包不提供 MySQL 以外的数据库、延迟加载、多对多关联、随所属实体一起保存关联实体、复合键、实体之间的继承、通过实体查询更新或删除多行、推迟写入的工作单元、Active Record 基类或静态代理：每次写入都立即执行。数据库结构迁移由 [`super-kernel/mysql-migration`](mysql-migration.md) 执行。
+本包不提供 MySQL 以外的数据库、延迟加载、多对多关联、随所属实体一起保存关联实体、复合键、实体之间的继承、通过实体查询更新或删除多行，或推迟写入的工作单元：每次写入都立即执行。数据库结构迁移由 [`super-kernel/mysql-migration`](mysql-migration.md) 执行。
 
 ## 能力
 
@@ -245,7 +245,9 @@ $entities->save($ticket);                      // nothing changed: no statement,
 | `delete($entity)` | 删除具有该实体主键的行，并忘记协程中该行的实体。 |
 | `refresh($entity)` | 重新读取实体的数据行，覆盖除持有值的只读属性之外的每个列属性，丢弃它的修改。 |
 | `detach($entity)` | 不再把该实体当作协程中其数据行的实体。 |
+| `isDirty($entity)` | `update()` 是否会写入该实体，不执行语句；见[变更跟踪](#变更跟踪)。 |
 | `clear($connection)` | 忘记协程中的实体：不带参数时忘记每个条目的实体，否则忘记 `Table` 指定该条目的实体。 |
+| `transaction($class, $callback)` | 在该类的条目的事务中运行回调；见[事务与失败](#事务与失败)。 |
 
 条件是以属性名为键的值：普通值用 `=` 匹配，`null` 用 `IS NULL` 匹配，列表用 `IN` 匹配，列表中的 `null` 也会匹配 `NULL`。每个值都必须与它的列相符，这样 MySQL 比较时不会做转换：整数列用 `int` 或其数字字符串，文本列用 `string` 或 `int`，此外还有 `bool`、`DateTimeInterface`、该属性枚举的成员或值，或者列类型能转换的值；其他值会抛出继承 PHP `InvalidArgumentException` 的 `SuperKernel\Orm\Exception\InvalidEntityArgumentException`。排序是以属性名为键的 `ASC` 或 `DESC`。JSON 列不能作为条件。
 
@@ -268,7 +270,7 @@ $entities->detach($customer);
 var_dump($customer === $entities->find(Customer::class, $id)); // bool(false): a new object
 ```
 
-`detach()` 忘记一个实体，`clear()` 忘记协程的每个实体，`clear('archive')` 忘记 `Table` 指定条目 `archive` 的实体，长时间运行的协程可以这样释放内存。`delete()` 忘记该行的实体，无论传入的是哪个对象。其他每个协程，包括子协程，都有自己的对象。某个事务中如果有语句读取或写入了该条目的实体，那么该事务的回滚，包括回滚到保存点，会忘记协程中该条目的每个实体；这些对象保留它们的值和主键，它们的下一次更新会再次写入读取过的每一列，因为数据行的内容已无从得知。某个事务或保存点中如果没有语句读取或写入该条目的实体，例如只执行了 SQL，那么它的回滚会保留这些实体。
+`detach()` 忘记一个实体，`clear()` 忘记协程的每个实体，`clear('archive')` 忘记 `Table` 指定条目 `archive` 的实体，长时间运行的协程可以这样释放内存。`delete()` 忘记该行的实体，无论传入的是哪个对象。其他每个协程，包括子协程，都有自己的对象。某个事务中如果协程把该条目的数据行读取为实体、插入或更新了该条目的实体，或者刷新了其中一个，那么该事务的回滚，包括回滚到保存点，会忘记协程中该条目的每个实体；这些对象保留它们的值和主键，它们的下一次更新会再次写入读取过的每一列，因为数据行的内容已无从得知。某个事务或保存点中如果这些都没有发生，例如只执行了 SQL、读取没有返回数据行或者只执行了删除，那么它的回滚会保留这些实体：`delete()` 会立即忘记其数据行的实体。
 
 只有持有完整数据行的实体才会成为其数据行的对象。在没有持有该行对象的协程中，`query()` 读出时缺少部分列的实体与该行相互独立，写入之后也是如此：`update()` 和 `save()` 写入发生变化的列，随后 `find()` 会把该行读入另一个对象，该对象持有数据行的值。一旦它持有每一列，它就会取代其他对象，成为其数据行的对象：在 `refresh()` 之后，或者在它的写入覆盖了它未读取的每一列之后。
 
@@ -298,6 +300,17 @@ $entities->save($customer);    // nothing changed: no statement
 ```
 
 快照保存的是读取到的值，而不是数据行：把值改回读取到的值不算变化，即使在此期间 SQL 修改了该行。既未被读取也未被写入的实体，例如用 `new` 创建或反序列化得到的实体，会更新每一列，然后取得快照。
+
+`isDirty($entity)` 不执行语句，告诉你 `update()` 是否会写入该实体。以下情况下它为 `true`：实体自被读取或写入以来有列发生变化；实体既未被读取也未被写入，例如新实体，或其数据行已被 `delete()` 删除的实体；回滚撤销了它的读取或写入。其他情况下它为 `false`：
+
+```php
+$customer = $entities->find(Customer::class, $id);
+var_dump($entities->isDirty($customer));                 // bool(false)
+$customer->name = 'Grace Hopper';
+var_dump($entities->isDirty($customer));                 // bool(true): save() would write name
+$entities->save($customer);
+var_dump($entities->isDirty($customer), $entities->isDirty(new Customer())); // bool(false) and bool(true)
+```
 
 ### 实体查询
 
@@ -547,9 +560,175 @@ $order->customer = $entities->find(Customer::class, $customerId); // not the cus
 $entities->save($order);                           // InvalidEntityArgumentException, before any statement
 ```
 
+### 使用 `Model` 的 Active Record
+
+继承抽象类 `SuperKernel\Orm\Model` 的实体可以读取和写入自身：它的静态方法读取其类的实体，它的实例方法写入、刷新或加载该实体本身。每个方法都以该类或该实体调用 `EntityManager` 中用途相同的方法，并原样传递自己的参数，因此模型与本页的 `EntityManager` 调用共享映射、协程的标识映射、变更跟踪、关联、事务和异常，上文的一切都适用于它。`Model` 不声明属性、常量或构造函数：模型与其他实体一样用 `Table`、`Column` 和 `Id` 映射，可以是 `final` 类，并用 `new` 创建。
+
+| `Model` 的方法 | 调用 |
+| --- | --- |
+| 静态 `find($id)`、`findOrFail($id)`、`findOneBy($criteria, $orderBy)`、`findBy($criteria, $orderBy, $limit, $offset)`、`count($criteria)` | 以该类调用 `EntityManager` 的同名方法。 |
+| 静态 `query()` | 以该类调用 `from()`：一个[实体查询](#实体查询)，而不是 SQL。 |
+| 静态 `transaction($callback)` | 以该类调用 `transaction()`；见[事务与失败](#事务与失败)。 |
+| `save()`、`insert()`、`update()`、`delete()`、`refresh()`、`detach()`、`isDirty()` | 以该实体调用 `EntityManager` 的同名方法。 |
+| `load(...$relations)`、`isLoaded($relation)` | 以该实体调用 `load()` 或 `isLoaded()`。 |
+
+原生 SQL、`repository()` 和 `clear()` 没有对应的 `Model` 方法：`EntityManager::query($class, $sql, $bindings)` 把任意 SQL 的数据行转换为模型，每个模型都是协程中其数据行的对象。
+
+本节的示例增加两张表：
+
+```sql
+CREATE TABLE suppliers (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(80) NOT NULL);
+CREATE TABLE products (id INT AUTO_INCREMENT PRIMARY KEY, supplier_id INT NOT NULL, name VARCHAR(80) NOT NULL, stock INT NOT NULL DEFAULT 0);
+```
+
+供应商及其产品，保存为 `src/Shop/Supplier.php`：
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace Src\Shop;
+
+use SuperKernel\Orm\Attribute\Column;
+use SuperKernel\Orm\Attribute\HasMany;
+use SuperKernel\Orm\Attribute\Id;
+use SuperKernel\Orm\Attribute\Table;
+use SuperKernel\Orm\Model;
+
+#[Table('suppliers')]
+final class Supplier extends Model
+{
+    #[Id]
+    #[Column]
+    public ?int $id = null;
+
+    #[Column]
+    public string $name;
+
+    /** @var list<Product> */
+    #[HasMany(Product::class, foreignKey: 'supplierId')]
+    public array $products;
+}
+```
+
+供应商的产品，保存为 `src/Shop/Product.php`：
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace Src\Shop;
+
+use SuperKernel\Orm\Attribute\BelongsTo;
+use SuperKernel\Orm\Attribute\Column;
+use SuperKernel\Orm\Attribute\Id;
+use SuperKernel\Orm\Attribute\Table;
+use SuperKernel\Orm\Model;
+
+#[Table('products')]
+final class Product extends Model
+{
+    #[Id]
+    #[Column]
+    public ?int $id = null;
+
+    #[Column('supplier_id')]
+    public int $supplierId;
+
+    #[Column]
+    public string $name;
+
+    #[Column]
+    public int $stock = 0;
+
+    #[BelongsTo(Supplier::class, foreignKey: 'supplierId')]
+    public ?Supplier $supplier;
+}
+```
+
+两种方式得到的是同一批实体：
+
+```php
+$supplier = new Supplier();
+$supplier->name = 'Northwind';
+$supplier->save();                                       // as $entities->save($supplier)
+
+$tea = new Product();
+$tea->supplierId = $supplier->id;
+$tea->name = 'Tea';
+$tea->save();
+
+var_dump(Product::find($tea->id) === $entities->find(Product::class, $tea->id)); // bool(true): one identity map
+$tea->stock = 12;
+var_dump($tea->isDirty());                               // bool(true)
+$tea->save();                                            // UPDATE products SET stock = ? WHERE id = ?
+var_dump($tea->isDirty());                               // bool(false)
+echo Product::count(['supplierId' => $supplier->id]), PHP_EOL; // 1
+
+$suppliers = Supplier::query()->with('products')->orderBy('name')->get();
+echo $suppliers[0]->name, ': ', $suppliers[0]->products[0]->name, PHP_EOL; // Northwind: Tea
+
+var_dump($tea->isLoaded('supplier'));                    // bool(false)
+$tea->load('supplier');
+var_dump($tea->supplier === $supplier);                  // bool(true)
+
+[$low] = $entities->query(Product::class, 'SELECT * FROM products WHERE stock < ?', [20]); // raw SQL
+var_dump($low === $tea);                                 // bool(true)
+```
+
+`Model` 不保存任何状态，无论静态与否：每次调用都从 `SuperKernel\Context\ApplicationContext` 此刻持有的容器中取得 `EntityManager`。因此，用 `ApplicationContext::setContainer()` 设置的容器（例如测试设置自己的容器）会在下一次调用时生效；它必须能提供 `EntityManager`，无法提供时，容器的异常会原样传出。由于 `setContainer()` 会为之后的每次调用替换进程的容器，请用 PHPUnit 的 `#[RunInSeparateProcess]` 和 `#[PreserveGlobalState(false)]` 让设置容器的测试在自己的 PHP 进程中运行，使它的容器不影响其他测试：
+
+```php
+use Psr\Container\ContainerExceptionInterface;
+use SuperKernel\Context\ApplicationContext;
+use SuperKernel\Testing\TestContainer;
+
+$application = ApplicationContext::getContainer();
+ApplicationContext::setContainer(TestContainer::create([])); // a container without the entity manager
+try {
+    Product::find($tea->id);
+} catch (ContainerExceptionInterface $exception) {
+    echo $exception::class, PHP_EOL;                     // SuperKernel\Di\Exception\ResolutionException
+}
+
+ApplicationContext::setContainer($application);          // the next call takes the application's again
+var_dump(Product::find($tea->id) === $tea);              // bool(true)
+```
+
+在任何容器存在之前，调用会原样抛出 `ApplicationContext` 的异常：在 `skernel build` 尚未构建的项目中，抛出 `SuperKernel\Context\Exception\ContainerInitializationException`，它的前一个异常说明构建缺少什么；没有 `super-kernel/di` 时，抛出 `SuperKernel\Context\Exception\ContainerNotSetException`；见[错误](#错误)。请在启动之后运行的代码中，或在先设置了容器的测试中调用模型。
+
+`Model` 的每个方法都是公共的 `final` 方法，因此由 `EntityManager` 决定每个方法做什么。`Model` 因此保留了它十六个方法的名称：声明了其中某个名称的方法（无论静态与否，例如 `save()` 或 `find()`）的模型会被 PHP 以致命错误拒绝，例如 `Cannot override final method SuperKernel\Orm\Model::save()`。请把写入前后要做的事放进调用它的服务中。
+
 ### 事务与失败
 
 实体操作使用协程中其条目的数据库，因此会参与该数据库的事务，实体与 [`super-kernel/mysql`](mysql.md) 的 SQL 或查询构造器一同提交或回滚。它们只能在协程中运行；在其他地方，它们会抛出 `super-kernel/mysql` 拒绝借出数据库时使用的 `SuperKernel\Pool\Exception\PoolException`。
+
+[`super-kernel/mysql`](mysql.md#事务) 的 `Database::transaction()` 在事务中运行回调，并把数据库传给它。`EntityManager::transaction($class, $callback)` 在该类的条目（由它的 `Table` 指定）的事务中、在协程中该条目的数据库上运行回调，模型的 `transaction($callback)` 对其类做同样的事；两者都不向回调传递任何参数。它们的行为与 `Database::transaction()` 相同：在活动事务中设置保存点，回调返回时提交并返回回调的结果，回调抛出异常时回滚并原样传出该失败。回调提交或回滚了不是它开始的事务，或者留下未结束的事务时，会抛出 `super-kernel/mysql` 的 `LogicException`。不是有效实体的类会在任何事务开始之前抛出 `EntityMappingException`。
+
+```php
+$orders = $entities->transaction(Customer::class, function () use ($entities, $id): int { // receives nothing
+    $customer = $entities->findOrFail(Customer::class, $id);
+    $customer->orders++;
+    $entities->save($customer);
+
+    return $customer->orders;
+});
+echo $orders, PHP_EOL;                                   // 1
+
+try {
+    Product::transaction(function () use ($tea): void {
+        $tea->stock = 0;
+        $tea->save();
+
+        throw new RuntimeException('Out of tea');
+    });
+} catch (RuntimeException) {
+}
+echo $database->scalar('SELECT stock FROM products WHERE id = ?', [$tea->id]), PHP_EOL; // 12: rolled back
+var_dump($tea->isDirty());                               // bool(true): the rollback undid its write
+```
 
 执行失败的语句会原样抛出 `super-kernel/mysql` 的 `SuperKernel\Mysql\Exception\MysqlQueryException`，带有它的 `sqlState` 和 `driverCode`，因此针对死锁的重试捕获的类型与使用 SQL 时相同。本包自己抛出的每个异常都实现 `SuperKernel\Orm\Exception\OrmExceptionInterface`：`EntityMappingException` 报告无法映射、读取或写入的实体，`EntityNotFoundException` 报告 `findOrFail()`、`firstOrFail()` 或 `refresh()` 没有找到的行，`InvalidEntityArgumentException` 报告被拒绝的参数，继承 PHP `LogicException` 的 `InvalidEntityQueryException` 报告无法写出的实体查询。[错误](#错误)一节列出了原样传出的异常。
 
@@ -679,6 +858,8 @@ try {
 | 带 limit 或 offset 的关联约束 | `A relation constraint cannot limit or offset the related entities, which would count across every owner.`（`InvalidEntityQueryException`） |
 | 写入不改变外键，而已加载的 `BelongsTo` 持有该键不指向的实体或 null | `…::$… holds a related entity, or null, that …::$… does not name; a relation writes no column, so set the foreign key to change it.`（`InvalidEntityArgumentException`） |
 | 在加载之前读取的关联 | `Typed property …::$… must not be accessed before initialization`（PHP 的 `Error`） |
+| 在任何容器存在之前调用模型 | `Unable to initialize the application container through SuperKernel\Di\Provider\ContainerProvider.`（`super-kernel/context` 的 `ContainerInitializationException`）或 `The application context has no container. Call ApplicationContext::setContainer() or install super-kernel/di.`（`ContainerNotSetException`） |
+| `transaction()` 的回调提交或回滚了不是它开始的事务，或者留下未结束的事务 | `A transaction() callback must commit or roll back the transactions it begins, and no other.`（`super-kernel/mysql` 的 `LogicException`） |
 | 在协程之外执行实体操作 | `MySQL connection acquisition requires an active Swoole coroutine.`（`super-kernel/pool` 的 `PoolException`） |
 | 在构建实体查询的协程之外的协程中，或在该协程结束之后运行它 | `The MySQL database belongs to another coroutine; get one in this coroutine from MysqlFactory.` 或 `The MySQL session has already finished.`（`super-kernel/mysql` 的 `LogicException`） |
 | 执行失败的语句 | [`super-kernel/mysql`](mysql.md#错误) 的异常，原样抛出（`MysqlQueryException`） |
@@ -689,7 +870,7 @@ try {
 
 - [`super-kernel/mysql`](mysql.md) 提供配置条目、连接池、协程中每个条目的 `Database` 及其事务，以及写出每条语句的查询构造器；实体与 SQL 和查询构造器共享它们。
 - [`super-kernel/mysql-migration`](mysql-migration.md) 执行创建和修改实体数据表的数据库结构迁移。
-- [`super-kernel/context`](context.md) 保存每个协程的标识映射。
+- [`super-kernel/context`](context.md) 保存每个协程的标识映射，它的 `ApplicationContext` 持有容器，每次 `Model` 调用都从中取得 `EntityManager`。
 - [`super-kernel/reflector`](reflector.md) 反射实体类，每个进程一次。
 - [`super-kernel/di`](di.md) 向你的服务提供 `EntityManager`，并创建列类型。
 
@@ -710,5 +891,11 @@ try {
 **不要限制关联约束的行数。** limit 或 offset 会把每个实体的关联行合在一起计数，因此会被拒绝。只需要某个实体的少数关联实体时，请用该关联类的实体查询读取它们。
 
 **不要指望保存一个实体会保存它的关联实体。** 写入从不级联：请自行保存每个关联实体，并让它带上关联它的外键。
+
+**不要声明 `Model` 保留的方法。** 它的方法是 final 方法，因此声明了 `save()`、`find()` 或其他同名方法（无论静态与否）的模型会被 PHP 以致命错误拒绝。请给你自己的方法取其他名称，或者把逻辑放进服务中。
+
+**不要把 SQL 传给 `Model::query()`。** 模型的 `query()` 不接受参数，它开始其类的实体查询，而 `EntityManager::query($class, $sql, $bindings)` 执行 SQL。原生 SQL 请使用 `EntityManager`。
+
+**不要让测试的容器比测试活得更久。** `ApplicationContext::setContainer()` 会替换进程的容器，之后的每次模型调用都从它取得 `EntityManager`。请用 `#[RunInSeparateProcess]` 和 `#[PreserveGlobalState(false)]` 让设置容器的测试在自己的 PHP 进程中运行。
 
 **不要因为 `OrmExceptionInterface` 而重试。** 它报告的是无法映射、读取或写入的实体，或者本包拒绝的参数或查询，重试只会重复它。与使用 SQL 时一样，只重试 SQLSTATE 为 `40001` 的 `MysqlQueryException`。
