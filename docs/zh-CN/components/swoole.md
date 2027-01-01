@@ -24,7 +24,7 @@
 
 配置失败会在事件分发之前终止命令，即使没有任何内容会被挂载也是如此。每次运行应用时该命令只运行一次；主进程会拒绝第二次启动。
 
-`SuperKernel\Swoole\Runtime\ProcessRuntime` 不经过命令完成同样的事情：它在构造函数中接收 PSR-14 事件调度器和 `StdoutLoggerInterface` 日志记录器，`start(SwooleConfigInterface $config)` 创建新的 `MainProcess`、分发其事件并启动它。
+`SuperKernel\Swoole\Runtime\ProcessRuntime` 不经过命令完成同样的事情：它在构造函数中接收 PSR-14 事件分发器和 `StdoutLoggerInterface` 日志记录器，`start(SwooleConfigInterface $config)` 创建新的 `MainProcess`、分发其事件并启动它。
 
 其他包可以用 `super-kernel/command` 的 `#[Command]` 注解在 `swoole:` 下声明更多命令，例如 `swoole:watch`。本包不保留这个前缀；每个完整的命令名称和别名都必须唯一。
 
