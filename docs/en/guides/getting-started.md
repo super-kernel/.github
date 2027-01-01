@@ -34,7 +34,7 @@ brew install super-kernel-tools/tap/skernel
 
 That package manager then upgrades SKERNEL, and `self-update` says how instead of replacing it. The [SKERNEL README](https://github.com/super-kernel-tools/skernel#installation) gives the commands for apt and dnf, and shows how to verify a download with its build attestation.
 
-Then enable shell completion, so that Tab completes SKERNEL's commands and their options. In bash, add its line to `~/.bashrc` once and start a new shell; the [SKERNEL README](https://github.com/super-kernel-tools/skernel#shell-completion) gives the lines for zsh and fish:
+Then enable shell completion, so that Tab completes SKERNEL's commands and their options. A package or Homebrew installs completion itself, so this step is only for the standalone binary. In bash, add its line to `~/.bashrc` once and start a new shell; the [SKERNEL README](https://github.com/super-kernel-tools/skernel#shell-completion) gives the lines for zsh and fish, and what each shell needs to load the completion that a package or Homebrew installs:
 
 ```bash
 echo 'eval "$(skernel completion bash)"' >> ~/.bashrc
