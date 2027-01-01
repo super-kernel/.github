@@ -10,7 +10,7 @@
 
 `super-kernel/mysql` 通过 PDO 和 pdo_mysql 把 SuperKernel 应用连接到 MySQL。应用声明一个或多个命名连接；本包校验它们，为每个连接维护一个 `super-kernel/pool` 连接池，并让每个协程针对每个连接名称持有一个 `Database`，其连接在协程结束时归还给连接池。服务器必须是 MySQL 8.0.19 或更高版本。
 
-应用通过 `Database` 使用 SQL，可以手写带绑定值的 SQL，也可以由不可变的查询构造器构建；[`super-kernel/orm`](orm.md) 在同样的连接和事务之上把实体类映射到数据表。事务通过保存点嵌套，并能在提交或回滚之后运行回调。本包不提供读写分离或静态代理；数据库结构迁移由 [`super-kernel/mysql-migration`](mysql-migration.md) 执行。
+应用通过 `Database` 使用 SQL，可以手写带绑定值的 SQL，也可以由不可变的查询构造器构建；[`super-kernel/orm`](orm.md) 在同样的连接和事务之上把实体类映射到数据表。事务通过保存点嵌套，并能在提交或回滚之后运行回调；`RollbackScope` 会撤销测试在数据库上运行的一切。本包不提供读写分离或静态代理；数据库结构迁移由 [`super-kernel/mysql-migration`](mysql-migration.md) 执行。
 
 ## 能力
 
@@ -562,6 +562,169 @@ try {
 }
 ```
 
+### 回滚测试
+
+`SuperKernel\Mysql\Testing\RollbackScope` 撤销测试在协程数据库上运行的一切，包括被测代码提交的事务，可配合 PHPUnit、其他测试框架使用，也可不用测试框架。`RollbackScope::run($database, $callback)` 在任何其他事务之外开启一个事务，以数据库为参数运行回调，无论回调如何结束都回滚它运行过的一切，并返回回调的结果；回调失败时抛出的是回调的失败，即使回滚也失败了也是如此。`RollbackScope::begin($database)` 开启同样的作用域并返回它，它的 `rollBack()` 把它回滚。
+
+`Database` 属于它的协程，而 PHPUnit 在任何协程之外运行 `setUp()`、测试方法和 `tearDown()`。因此测试要在运行其主体的协程中开启和关闭作用域，例如 `Swoole\Coroutine\run()` 的协程，它同时也会启用套接字钩子。离开协程的异常会以致命错误结束进程，所以测试要保留失败，等 `run()` 返回之后再抛出，由 PHPUnit 报告。下面是对上文结账服务的测试，保存为 `tests/Shop/CheckoutTest.php`。它传入 `ConfirmationMailer` 的 mock，PHPUnit 可以为接口或非 final 的类创建 mock；`customers` 和 `orders` 数据表在测试运行之前已经存在，例如由 [`super-kernel/mysql-migration`](mysql-migration.md) 的迁移创建：
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace Src\Tests\Shop;
+
+use Closure;
+use DateTimeImmutable;
+use PHPUnit\Framework\TestCase;
+use Src\Shop\Checkout;
+use Src\Shop\ConfirmationMailer;
+use SuperKernel\Context\ApplicationContext;
+use SuperKernel\Mysql\Database;
+use SuperKernel\Mysql\Exception\MysqlQueryException;
+use SuperKernel\Mysql\Factory\MysqlFactory;
+use SuperKernel\Mysql\Testing\RollbackScope;
+use Throwable;
+
+use function Swoole\Coroutine\run;
+
+final class CheckoutTest extends TestCase
+{
+    /** @throws Throwable When the test fails */
+    public function testAnOrderIsCountedAndConfirmedOnceItCommits(): void
+    {
+        $sent = [];
+        $mailer = $this->createMock(ConfirmationMailer::class);
+        $mailer->expects(self::once())->method('sendConfirmation')->willReturnCallback(
+            static function (int $orderId) use (&$sent): void {
+                $sent[] = $orderId;
+            },
+        );
+
+        self::inCoroutine(static function () use ($mailer, &$sent): void {
+            $mysql = ApplicationContext::getContainer()->get(MysqlFactory::class);
+
+            RollbackScope::run($mysql->get(), static function (Database $database) use ($mysql, $mailer, &$sent): void {
+                $customerId = self::createCustomer($database);
+                $orderId = new Checkout($mysql, $mailer)->place($customerId, '19.90');
+
+                self::assertSame([$orderId], $sent);
+                self::assertFalse($database->inTransaction());
+                self::assertSame(1, $database->table('customers')->where('id', $customerId)->value('orders'));
+            });
+        });
+    }
+
+    /** @throws Throwable When the test fails */
+    public function testAFailedOrderSendsNoConfirmation(): void
+    {
+        $mailer = $this->createMock(ConfirmationMailer::class);
+        $mailer->expects(self::never())->method('sendConfirmation');
+
+        self::inCoroutine(static function () use ($mailer): void {
+            $mysql = ApplicationContext::getContainer()->get(MysqlFactory::class);
+            $database = $mysql->get();
+            $scope = RollbackScope::begin($database);
+
+            try {
+                $customerId = self::createCustomer($database);
+
+                try {
+                    new Checkout($mysql, $mailer)->place($customerId, 'nineteen');
+                    self::fail('An amount that is no number must fail.');
+                } catch (MysqlQueryException $exception) {
+                    self::assertSame(1366, $exception->driverCode);
+                }
+
+                self::assertSame(0, $database->table('customers')->where('id', $customerId)->value('orders'));
+            } finally {
+                $scope->rollBack();
+            }
+        });
+    }
+
+    private static function createCustomer(Database $database): int
+    {
+        return (int) $database->table('customers')->insertGetId([
+            'name'      => 'Ada',
+            'joined_at' => new DateTimeImmutable(),
+        ]);
+    }
+
+    /**
+     * Run the body in a coroutine with Swoole's socket hooks, and raise what failed in it once the coroutine ended.
+     *
+     * @param Closure(): void $body
+     *
+     * @throws Throwable When the body fails
+     */
+    private static function inCoroutine(Closure $body): void
+    {
+        $failure = null;
+
+        run(static function () use ($body, &$failure): void {
+            try {
+                $body();
+            } catch (Throwable $exception) {
+                $failure = $exception;
+            }
+        });
+
+        if (null !== $failure) {
+            throw $failure;
+        }
+    }
+}
+```
+
+运行测试；`skernel test` 会先构建项目，再在受管 PHP 上运行 PHPUnit：
+
+```bash
+skernel test -- tests/Shop/CheckoutTest.php
+```
+
+最后会打印：
+
+```text
+OK (2 tests, 7 assertions)
+```
+
+第一个测试在 `RollbackScope::run()` 中运行结账。对代码而言，结账的 `transaction()` 作为事务提交，因此它的 `afterCommit` 回调在这次提交时、在 `place()` 返回之前运行：确认邮件在作用域仍未结束时到达 mock。第二个测试用 `begin()` 开启作用域，并在 `finally` 中把它回滚，这样无论测试如何结束，作用域都会结束；失败的插入会回滚结账的 `transaction()`，这会丢弃它的 `afterCommit` 回调，而作用域继续。随后每个作用域都回滚客户和订单，因此测试之后数据表的内容与测试之前相同。
+
+在同一协程中通过 `MysqlFactory::get()`、`MysqlPool` 或 [`super-kernel/orm`](orm.md#回滚测试) 的实体获取同一条目数据库的代码，得到的是该作用域的 `Database`，并运行在作用域之内。它看不到作用域的事务，因此行为与生产环境中相同：
+
+- `inTransaction()` 为 `false`，`transactionLevel()` 为 `0`。`commit()` 和 `rollBack()` 会抛出 `LogicException`，消息为 `No MySQL transaction is active.`，与在事务之外相同，因此代码既不能提交也不能结束作用域。
+- 代码自己由 `transaction()` 或 `beginTransaction()` 开启的事务，是作用域事务中行为与事务一致的保存点：它们按生产环境中的层级和拒绝规则嵌套、提交和回滚，`transactionLevel()` 从 `1` 开始计数。
+- `afterCommit` 回调在代码最外层的事务提交时运行，在代码的事务之外则立即运行；释放内层层级时会把它的回调交给外层层级，与生产环境中相同。代码提交的内容此后只有作用域的连接看得到。
+- 代码回滚的层级会立即运行它的 `afterRollBack` 回调，并丢弃它的 `afterCommit` 回调。作用域的回滚也会撤销代码的提交，因此它会在仍未结束的事务的回调之后，运行在代码事务之外添加的、以及由其提交保留下来的 `afterRollBack` 回调，最内层的层级最先运行。
+- 协程结束时如果作用域仍未结束，它会像未结束的事务一样被回滚：连接被丢弃，`afterRollBack` 回调运行，它们的失败由连接池的下一次借用抛出。
+
+作用域以 `LogicException` 拒绝下列调用，并保持原样：
+
+| 情形 | 消息 |
+| --- | --- |
+| 在事务中调用 `begin()` 或 `run()` | `A rollback scope must begin outside a MySQL transaction.` |
+| 数据库上已有作用域时调用 `begin()` 或 `run()` | `A rollback scope is already open on this MySQL database.` |
+| 第二次调用 `rollBack()`，或在另一个作用域开始之后调用旧作用域的 `rollBack()` | `The rollback scope has already been rolled back.` |
+| 在代码的事务之外调用数据库的 `commit()` 或 `rollBack()` | `No MySQL transaction is active.` |
+| 在其他协程中调用 `begin()` 或 `rollBack()` | `The MySQL database belongs to another coroutine; get one in this coroutine from MysqlFactory.` |
+| 以协程已结束的 `Database` 调用 `begin()` | `The MySQL session has already finished.` |
+
+作用域中失败的语句照常抛出异常，作用域继续。`rollBack()` 用一条 `ROLLBACK` 回滚作用域的事务及其中代码仍未结束的每个事务，运行 `afterRollBack` 回调，并关闭作用域，即使它失败也是如此，除非调用它的是其他协程。然后它会抛出：
+
+- `MysqlQueryException`，当 MySQL 拒绝 `ROLLBACK` 或超过条目的时限时；此时协程结束时连接会被丢弃，因为事务在服务器上可能仍未结束；
+- SQLSTATE 为 `25000` 的 `MysqlQueryException`，消息为 `The MySQL server ended the rollback scope's transaction, such as on a deadlock or with a statement that commits implicitly; what the scope ran before an implicit commit stays committed.`，当服务器自己结束了作用域的事务时。在会隐式提交的语句（例如 `CREATE TABLE`）之后，作用域之后的语句就已经会抛出 SQLSTATE 为 `25000` 的 `The MySQL server ended the transaction, such as on a deadlock or an implicit commit; roll it back to where it began before running statements.`；
+- `committed` 为 false 并包含每个失败的 `TransactionCallbackException`，当 `afterRollBack` 回调失败时，例如 `The MySQL transaction ended without a commit here, and 2 afterRollBack callbacks failed; the first failed with: …`。
+
+前两种优先于回调的失败，回调无论如何都会运行。语句超时关闭了连接、从而回滚了一切之后，`rollBack()` 不会抛出它自己的异常。
+
+作用域有以下限制：
+
+- 其他协程和连接看不到作用域写入的内容，作用域也不会撤销它们写入的内容。子协程会得到它自己的数据库。
+- 作用域获取的锁会一直保持到它回滚为止：写入相同数据行的其他连接会等待，直到 `innodb_lock_wait_timeout` 以错误 `1205` 结束它的语句。
+- 会隐式提交的语句（例如 `CREATE TABLE` 或其他 DDL 语句）会提交作用域在它之前运行的内容，这些内容会留在数据库中。请在作用域开始之前创建数据表。
+
 ### 语句超时
 
 不设限制时，语句等待 MySQL 的时间最长可达 PHP 的 `mysqlnd.net_read_timeout`，默认为一天，因此静默的服务器或永不结束的语句会让协程等待同样久。`statementTimeout` 限制一个条目的每条语句，包括查询构造器和 [`super-kernel/orm`](orm.md) 实体的语句；`timeout:` 为单次调用替换它，`timeout()` 则为查询构造器的单个查询替换它：
@@ -648,6 +811,10 @@ public function settings(): array
 | 在服务器已结束的事务中继续工作 | `The MySQL server ended the transaction, such as on a deadlock or an implicit commit; roll it back to where it began before running statements.`（`MysqlQueryException`，SQLSTATE `25000`） |
 | 没有事务时提交或回滚 | `No MySQL transaction is active.`（`LogicException`） |
 | 不平衡的 `transaction()` 回调 | `A transaction() callback must commit or roll back the transactions it begins, and no other.`（`LogicException`） |
+| 在事务中开启回滚作用域 | `A rollback scope must begin outside a MySQL transaction.`（`LogicException`） |
+| 数据库上已有回滚作用域时再开启一个 | `A rollback scope is already open on this MySQL database.`（`LogicException`） |
+| 再次回滚回滚作用域，或在另一个作用域开始之后回滚它 | `The rollback scope has already been rolled back.`（`LogicException`） |
+| 回滚一个其事务已被服务器结束的作用域，例如在隐式提交之后 | `The MySQL server ended the rollback scope's transaction, such as on a deadlock or with a statement that commits implicitly; what the scope ran before an implicit commit stays committed.`（`MysqlQueryException`，SQLSTATE `25000`） |
 | `afterCommit` 回调失败 | `The MySQL transaction committed, but 1 afterCommit callback failed; the first failed with: …`（`TransactionCallbackException`，`committed` 为 true） |
 | `afterRollBack` 回调失败 | `The MySQL transaction ended without a commit here, and 2 afterRollBack callbacks failed; the first failed with: …`（`TransactionCallbackException`，`committed` 为 false） |
 | `close()` 之后借用 | `The MySQL pool is closed.`（`LogicException`） |
@@ -711,6 +878,14 @@ public function settings(): array
 **不要在事务中捕获死锁后继续该事务。** 服务器已经回滚了它；在它回滚到开始之处以前，它之后的语句都会被拒绝。请整体重试该事务。
 
 **不要因为任何离开事务的异常而重试事务。** 只重试 SQLSTATE 为 `40001` 的 `MysqlQueryException`。`TransactionCallbackException` 报告的是一个已经结束的事务的回调，`committed` 为 true 时，该事务已经写入了它的数据行。
+
+**不要在回滚作用域中创建数据表。** `CREATE TABLE` 与每一条会隐式提交的语句一样，会提交作用域在它之前运行的内容，这些内容随后会留在数据库中，而作用域之后的语句及其回滚都会抛出 SQLSTATE `25000`。请在作用域开始之前创建数据表，例如通过 [`super-kernel/mysql-migration`](mysql-migration.md) 的迁移。
+
+**不要在测试协程之外的 `setUp()` 中开启回滚作用域。** 作用域属于开启它的协程的 `Database`。在单独的协程中开启的作用域，例如在 `setUp()` 中的 `run()` 里开启的，会在该协程结束时被回滚，而测试的协程会得到另一个不在任何作用域中的 `Database`，它的写入会提交；在任何协程之外，`MysqlFactory::get()` 会抛出 `MySQL connection acquisition requires an active Swoole coroutine.` 请在运行测试主体的协程中开启和回滚作用域。
+
+**不要指望其他协程的连接能看到或撤销作用域的数据行。** 子协程，或者服务器处理的请求，会在另一个连接上得到它自己的数据库：它看不到作用域写入的内容，它的写入会提交，并且它会等待作用域锁定的数据行。请在作用域的协程中运行被测代码。
+
+**不要在回滚作用域中获取 `pdo()` 并以原生方式提交。** 原生提交会永久提交作用域的事务，作用域无法撤销它：如果之后没有语句，`rollBack()` 不会抛出任何异常，数据行会留下；之后的一条语句也会提交，而再之后的语句和回滚会抛出 SQLSTATE `25000`。请使用 `Database` 的事务，它们会成为作用域的保存点。
 
 **不要丢弃构建方法的返回值。** 单独调用 `$query->where(...)` 不会改变任何东西，以这种方式构建的更新或删除会因为没有 `all()` 而被拒绝。请保留返回值：`$query = $query->where(...)`。
 

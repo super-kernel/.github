@@ -926,6 +926,32 @@ $entities->withoutEvents(function () use ($entities): void {
 
 写入是否分发事件在它执行时决定：在回调之前执行、其事务在回调之中提交的写入仍会分发它的事件。调用可以嵌套，事件一直保持关闭，直到最外层调用返回或抛出异常。回调启动的协程有它自己的上下文，因此它的写入会分发它们的事件。`Model` 没有 `withoutEvents()`；请在 `EntityManager` 上调用它。
 
+### 回滚测试
+
+[`super-kernel/mysql`](mysql.md#回滚测试) 的 `RollbackScope` 会撤销测试中 `EntityManager` 调用写入的内容，因为这些调用运行在协程中其条目的数据库上：请在测试的协程中，在实体所属条目的数据库上开启作用域，例如对条目 `archive` 使用 `MysqlFactory` 的 `$mysql->get('archive')`。实体在作用域中的行为与生产环境中相同。`EntityInserted`、`EntityUpdated` 和 `EntityDeleted` 在代码的事务之外于写入之后立即分发，在事务之中于其最外层事务提交之后分发，代码的事务回滚之后则从不分发。如果作用域把该条目的数据行读取为实体、插入或更新了一个实体，或者刷新了一个实体，它的回滚会像[标识映射](#标识映射)中事务的回滚一样，忘记协程中该条目的每个实体，因此之后的读取会重新按数据行现在的内容找到它，或者找不到；这些对象保留它们的值和主键。下面围绕一个新客户，其中 `$database` 是协程中默认条目的数据库：
+
+```php
+use SuperKernel\Mysql\Testing\RollbackScope;
+
+$ada = new Customer();
+$ada->name = 'Ada';
+$ada->joinedAt = new DateTimeImmutable();
+
+RollbackScope::run($database, function () use ($entities, $ada): void {
+    $entities->insert($ada);                             // prints "Inserted Ada" at once, as outside a transaction
+
+    $entities->transaction(Customer::class, function () use ($entities): void {
+        $alan = new Customer();
+        $alan->name = 'Alan';
+        $alan->joinedAt = new DateTimeImmutable();
+        $entities->insert($alan);
+        echo 'Alan is inserted, not committed', PHP_EOL;
+    });                                                  // the commit prints "Inserted Alan"
+});                                                      // the scope's rollback undoes both inserts
+
+var_dump($entities->find(Customer::class, $ada->id));   // NULL: the row is gone, and so is its object
+```
+
 ### 示例
 
 一个使用 `Customer` 的服务，保存为 `src/Shop/CustomerDirectory.php`：

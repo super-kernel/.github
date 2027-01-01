@@ -10,7 +10,7 @@
 
 `super-kernel/mysql-migration` 按步骤修改 MySQL 数据库的结构，并且在每个环境中都以同样的方式进行。每一步是一个带版本号的 SQL 文件；命令按版本顺序执行数据库还没有执行过的文件，并把执行的每一条语句记录到该数据库的历史表中。
 
-本包只支持 MySQL 8.0 或更高版本，这些版本中修改数据库结构的 InnoDB 语句要么完整生效，要么完全不生效。迁移通过控制台命令执行，绝不会在服务启动时执行；本包没有回滚迁移：错误要用一个新的迁移来改正。
+本包只支持 MySQL 8.0.19 或更高版本，即 [`super-kernel/mysql`](mysql.md) 所要求的服务器；从 MySQL 8.0 起，修改数据库结构的 InnoDB 语句要么完整生效，要么完全不生效。迁移通过控制台命令执行，绝不会在服务启动时执行；本包没有回滚迁移：错误要用一个新的迁移来改正。
 
 ## 能力
 
@@ -266,7 +266,7 @@ $ skernel run mysql:migration:repair --not-applied
 | 未声明的 MySQL 条目 | `InvalidMysqlMigrationConfigurationException`：`The MySQL migration item names the MySQL item migration, which is not declared.` |
 | 没有指定数据库的 MySQL 条目 | `InvalidMysqlMigrationConfigurationException`：`The MySQL item migration names no database, which MySQL migrations need for their history table.` |
 | 目录不存在 | `SuperKernel\MysqlMigration\Exception\MysqlMigrationException`：`The migration directory /srv/app/migrations does not exist.` |
-| 低于 8.0 的 MySQL，或者 MariaDB | `MysqlMigrationException`：`MySQL migrations need MySQL 8.0 or later; the server reports 5.7.44.` |
+| 低于 8.0.19 的 MySQL，或者 MariaDB | `MysqlMigrationException`：`MySQL migrations need MySQL 8.0.19 or later; the server reports 8.0.18.` |
 | 在协程中运行命令 | `MysqlMigrationException`：`The MySQL migration commands need a coroutine scheduler of their own and cannot run in a coroutine.` |
 
 ## 与其他包的关系

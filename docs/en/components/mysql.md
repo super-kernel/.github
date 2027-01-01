@@ -10,7 +10,7 @@ Package: [`super-kernel/mysql`](https://github.com/super-kernel/mysql) · [Packa
 
 `super-kernel/mysql` connects SuperKernel applications to MySQL through PDO and pdo_mysql. The application declares one or more named connections; the package validates them, keeps one pool of `super-kernel/pool` per connection, and gives each coroutine one `Database` per connection name, whose connection returns to the pool when the coroutine ends. The server must be MySQL 8.0.19 or later.
 
-Applications use it with SQL through `Database`, written with bound values or built by an immutable query builder; [`super-kernel/orm`](orm.md) maps entity classes to tables on the same connections and transactions. Transactions nest through savepoints and run callbacks after their commit or rollback. Read/write splitting and a static proxy are not provided; [`super-kernel/mysql-migration`](mysql-migration.md) applies schema migrations.
+Applications use it with SQL through `Database`, written with bound values or built by an immutable query builder; [`super-kernel/orm`](orm.md) maps entity classes to tables on the same connections and transactions. Transactions nest through savepoints and run callbacks after their commit or rollback, and a `RollbackScope` undoes everything that a test runs on a database. Read/write splitting and a static proxy are not provided; [`super-kernel/mysql-migration`](mysql-migration.md) applies schema migrations.
 
 ## Capabilities
 
@@ -562,6 +562,169 @@ try {
 }
 ```
 
+### Rolling back tests
+
+`SuperKernel\Mysql\Testing\RollbackScope` undoes everything that a test runs on a coroutine's database, the transactions that the code under test commits included, with PHPUnit, another test framework, or none. `RollbackScope::run($database, $callback)` opens a transaction outside any other, runs the callback with the database, rolls back whatever it ran however the callback ends, and returns the callback's result; when the callback fails, its failure is raised, also when the rollback fails as well. `RollbackScope::begin($database)` opens the same scope and returns it, and its `rollBack()` rolls it back.
+
+A `Database` belongs to its coroutine, while PHPUnit runs `setUp()`, the test method, and `tearDown()` outside any coroutine. So a test opens and closes its scope inside the coroutine in which its body runs, such as the one of `Swoole\Coroutine\run()`, which also enables the socket hooks. An exception that leaves a coroutine ends the process with a fatal error, so the test keeps what failed and raises it once `run()` has returned, where PHPUnit reports it. A test of the checkout above, saved as `tests/Shop/CheckoutTest.php`. It passes a mock of `ConfirmationMailer`, which PHPUnit creates for an interface or a class that is not final, and the `customers` and `orders` tables exist before it runs, as the migrations of [`super-kernel/mysql-migration`](mysql-migration.md) create them:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace Src\Tests\Shop;
+
+use Closure;
+use DateTimeImmutable;
+use PHPUnit\Framework\TestCase;
+use Src\Shop\Checkout;
+use Src\Shop\ConfirmationMailer;
+use SuperKernel\Context\ApplicationContext;
+use SuperKernel\Mysql\Database;
+use SuperKernel\Mysql\Exception\MysqlQueryException;
+use SuperKernel\Mysql\Factory\MysqlFactory;
+use SuperKernel\Mysql\Testing\RollbackScope;
+use Throwable;
+
+use function Swoole\Coroutine\run;
+
+final class CheckoutTest extends TestCase
+{
+    /** @throws Throwable When the test fails */
+    public function testAnOrderIsCountedAndConfirmedOnceItCommits(): void
+    {
+        $sent = [];
+        $mailer = $this->createMock(ConfirmationMailer::class);
+        $mailer->expects(self::once())->method('sendConfirmation')->willReturnCallback(
+            static function (int $orderId) use (&$sent): void {
+                $sent[] = $orderId;
+            },
+        );
+
+        self::inCoroutine(static function () use ($mailer, &$sent): void {
+            $mysql = ApplicationContext::getContainer()->get(MysqlFactory::class);
+
+            RollbackScope::run($mysql->get(), static function (Database $database) use ($mysql, $mailer, &$sent): void {
+                $customerId = self::createCustomer($database);
+                $orderId = new Checkout($mysql, $mailer)->place($customerId, '19.90');
+
+                self::assertSame([$orderId], $sent);
+                self::assertFalse($database->inTransaction());
+                self::assertSame(1, $database->table('customers')->where('id', $customerId)->value('orders'));
+            });
+        });
+    }
+
+    /** @throws Throwable When the test fails */
+    public function testAFailedOrderSendsNoConfirmation(): void
+    {
+        $mailer = $this->createMock(ConfirmationMailer::class);
+        $mailer->expects(self::never())->method('sendConfirmation');
+
+        self::inCoroutine(static function () use ($mailer): void {
+            $mysql = ApplicationContext::getContainer()->get(MysqlFactory::class);
+            $database = $mysql->get();
+            $scope = RollbackScope::begin($database);
+
+            try {
+                $customerId = self::createCustomer($database);
+
+                try {
+                    new Checkout($mysql, $mailer)->place($customerId, 'nineteen');
+                    self::fail('An amount that is no number must fail.');
+                } catch (MysqlQueryException $exception) {
+                    self::assertSame(1366, $exception->driverCode);
+                }
+
+                self::assertSame(0, $database->table('customers')->where('id', $customerId)->value('orders'));
+            } finally {
+                $scope->rollBack();
+            }
+        });
+    }
+
+    private static function createCustomer(Database $database): int
+    {
+        return (int) $database->table('customers')->insertGetId([
+            'name'      => 'Ada',
+            'joined_at' => new DateTimeImmutable(),
+        ]);
+    }
+
+    /**
+     * Run the body in a coroutine with Swoole's socket hooks, and raise what failed in it once the coroutine ended.
+     *
+     * @param Closure(): void $body
+     *
+     * @throws Throwable When the body fails
+     */
+    private static function inCoroutine(Closure $body): void
+    {
+        $failure = null;
+
+        run(static function () use ($body, &$failure): void {
+            try {
+                $body();
+            } catch (Throwable $exception) {
+                $failure = $exception;
+            }
+        });
+
+        if (null !== $failure) {
+            throw $failure;
+        }
+    }
+}
+```
+
+Run the test; `skernel test` builds the project first and runs PHPUnit on the managed PHP:
+
+```bash
+skernel test -- tests/Shop/CheckoutTest.php
+```
+
+It ends with:
+
+```text
+OK (2 tests, 7 assertions)
+```
+
+The first test runs the checkout in `RollbackScope::run()`. The checkout's `transaction()` commits as a transaction for the code, so its `afterCommit` callbacks run at that commit, before `place()` returns: the confirmation reaches the mock while the scope is still open. The second test opens the scope with `begin()` and rolls it back in `finally`, so that the scope ends however the test ends; the failed insert rolls the checkout's `transaction()` back, which drops its `afterCommit` callbacks, and the scope goes on. Each scope then rolls back the customer and the order, so the tables hold after the tests what they held before.
+
+Code that gets the same item's database in the same coroutine, through `MysqlFactory::get()`, `MysqlPool`, or the entities of [`super-kernel/orm`](orm.md#rolling-back-tests), gets the scope's `Database` and runs inside the scope. It sees no transaction of the scope, so it behaves as in production:
+
+- `inTransaction()` is `false` and `transactionLevel()` is `0`. `commit()` and `rollBack()` raise `LogicException` with `No MySQL transaction is active.`, as outside a transaction, so the code can neither commit nor end the scope.
+- Its own transactions, from `transaction()` or `beginTransaction()`, are savepoints of the scope's transaction that behave as transactions: they nest, commit, and roll back with the levels and refusals of production, and `transactionLevel()` counts them from `1`.
+- An `afterCommit` callback runs when the outermost of the code's transactions commits, or at once outside them, and a released inner level hands its callbacks to the enclosing one, as in production. What the code committed is then visible to the scope's connection only.
+- A level that the code rolls back runs its `afterRollBack` callbacks at once and drops its `afterCommit` callbacks. The scope's rollback undoes the code's commits too, so it runs the `afterRollBack` callbacks that were added outside the code's transactions or kept by their commits, after those of the transactions still open, innermost level first.
+- A coroutine that ends with a scope open rolls it back as an open transaction: its connection is discarded and the `afterRollBack` callbacks run, and the pool's next borrow raises their failure.
+
+A scope refuses these calls with `LogicException` and stays as it was:
+
+| Situation | Message |
+| --- | --- |
+| `begin()` or `run()` inside a transaction | `A rollback scope must begin outside a MySQL transaction.` |
+| `begin()` or `run()` while a scope is open on the database | `A rollback scope is already open on this MySQL database.` |
+| A second `rollBack()`, or the `rollBack()` of a scope after another scope began | `The rollback scope has already been rolled back.` |
+| `commit()` or `rollBack()` of the database outside the code's transactions | `No MySQL transaction is active.` |
+| `begin()` or `rollBack()` in another coroutine | `The MySQL database belongs to another coroutine; get one in this coroutine from MysqlFactory.` |
+| `begin()` with a `Database` whose coroutine has ended | `The MySQL session has already finished.` |
+
+A failed statement inside the scope raises as always, and the scope goes on. `rollBack()` rolls back the scope's transaction with every transaction of the code still open in it, in one `ROLLBACK`, runs the `afterRollBack` callbacks, and closes the scope, also when it fails, unless another coroutine called it. Then it raises:
+
+- `MysqlQueryException` when MySQL refuses the `ROLLBACK` or takes longer than the item's timeout; the connection is then discarded when the coroutine ends, since the transaction may still be open at the server;
+- `MysqlQueryException` with SQLSTATE `25000` and `The MySQL server ended the rollback scope's transaction, such as on a deadlock or with a statement that commits implicitly; what the scope ran before an implicit commit stays committed.` when the server ended the scope's transaction itself. After a statement that commits implicitly, such as `CREATE TABLE`, the scope's further statements already raise `The MySQL server ended the transaction, such as on a deadlock or an implicit commit; roll it back to where it began before running statements.` with SQLSTATE `25000`;
+- `TransactionCallbackException` with `committed` false and every failure when `afterRollBack` callbacks fail, such as `The MySQL transaction ended without a commit here, and 2 afterRollBack callbacks failed; the first failed with: …`.
+
+The first two take precedence over the failures of callbacks, which run either way. After a statement timeout, which closed the connection and so rolled everything back, `rollBack()` raises nothing of its own.
+
+A scope has limits:
+
+- Other coroutines and connections do not see what the scope writes, and it does not undo what they write. A child coroutine gets a database of its own.
+- The locks that the scope takes stay held until it rolls back: another connection that writes the same rows waits, until `innodb_lock_wait_timeout` ends its statement with error `1205`.
+- A statement that commits implicitly, such as `CREATE TABLE` or another DDL statement, commits what the scope ran before it, and that stays in the database. Create tables before the scope begins.
+
 ### Statement timeouts
 
 Without a limit, a statement waits for MySQL up to PHP's `mysqlnd.net_read_timeout`, a day by default, so a silent server or an endless statement holds its coroutine that long. `statementTimeout` limits every statement of an item, including those of the query builder and of the entities of [`super-kernel/orm`](orm.md); `timeout:` replaces it for one call, and `timeout()` for one query of the builder:
@@ -648,6 +811,10 @@ A pool belongs to the process and the thread that created it; using it from anot
 | Work in a transaction that the server ended | `The MySQL server ended the transaction, such as on a deadlock or an implicit commit; roll it back to where it began before running statements.` (`MysqlQueryException`, SQLSTATE `25000`) |
 | A commit or rollback without a transaction | `No MySQL transaction is active.` (`LogicException`) |
 | An unbalanced `transaction()` callback | `A transaction() callback must commit or roll back the transactions it begins, and no other.` (`LogicException`) |
+| A rollback scope begun inside a transaction | `A rollback scope must begin outside a MySQL transaction.` (`LogicException`) |
+| A rollback scope begun while one is open on the database | `A rollback scope is already open on this MySQL database.` (`LogicException`) |
+| A rollback scope rolled back again, or after another scope began | `The rollback scope has already been rolled back.` (`LogicException`) |
+| The rollback of a scope whose transaction the server ended, as after an implicit commit | `The MySQL server ended the rollback scope's transaction, such as on a deadlock or with a statement that commits implicitly; what the scope ran before an implicit commit stays committed.` (`MysqlQueryException`, SQLSTATE `25000`) |
 | An `afterCommit` callback fails | `The MySQL transaction committed, but 1 afterCommit callback failed; the first failed with: …` (`TransactionCallbackException`, `committed` true) |
 | An `afterRollBack` callback fails | `The MySQL transaction ended without a commit here, and 2 afterRollBack callbacks failed; the first failed with: …` (`TransactionCallbackException`, `committed` false) |
 | A borrow after `close()` | `The MySQL pool is closed.` (`LogicException`) |
@@ -711,6 +878,14 @@ The query builder refuses what it cannot write safely. Its messages without a cl
 **Do not continue a transaction after catching a deadlock inside it.** The server has rolled it back; its further statements are refused until it is rolled back to where it began. Retry the whole transaction instead.
 
 **Do not retry a transaction on any exception that leaves it.** Retry only a `MysqlQueryException` with SQLSTATE `40001`. A `TransactionCallbackException` reports the callbacks of a transaction that has already ended, and with `committed` true it has written its rows.
+
+**Do not create tables inside a rollback scope.** `CREATE TABLE`, like every statement that commits implicitly, commits what the scope ran before it, which then stays in the database, and the scope's further statements and its rollback raise SQLSTATE `25000`. Create the tables before the scope begins, such as with the migrations of [`super-kernel/mysql-migration`](mysql-migration.md).
+
+**Do not open a rollback scope in `setUp()` outside the test's coroutine.** A scope belongs to the `Database` of the coroutine that began it. One begun in a coroutine of its own, such as a `run()` in `setUp()`, is rolled back when that coroutine ends, and the test's coroutine gets another `Database`, outside any scope, whose writes commit; outside any coroutine, `MysqlFactory::get()` raises `MySQL connection acquisition requires an active Swoole coroutine.` Open and roll back the scope in the coroutine in which the test's body runs.
+
+**Do not expect another coroutine's connection to see or undo the scope's rows.** A child coroutine, or a request that a server handles, gets a database of its own on another connection: it does not see what the scope wrote, its writes commit, and it waits for the rows that the scope locked. Run the code under test in the scope's coroutine.
+
+**Do not take `pdo()` and commit natively inside a rollback scope.** The native commit commits the scope's transaction for good, and the scope cannot undo it: without a statement after it, `rollBack()` raises nothing and the rows stay; a later statement commits as well, and the statements after it and the rollback raise SQLSTATE `25000`. Use the transactions of `Database`, which become savepoints of the scope.
 
 **Do not drop the result of a builder method.** `$query->where(...)` on its own changes nothing, and an update or a delete built that way is refused without `all()`. Keep the result: `$query = $query->where(...)`.
 

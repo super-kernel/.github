@@ -10,7 +10,7 @@ Package: [`super-kernel/mysql-migration`](https://github.com/super-kernel/mysql-
 
 `super-kernel/mysql-migration` changes the schema of a MySQL database step by step, the same way in every environment. Each step is a SQL file with a version; the commands apply the files that a database has not seen yet, in the order of their versions, and record every statement they apply in a history table of that database.
 
-The package serves MySQL 8.0 or later only, whose InnoDB statements that change the schema take effect completely or not at all. It applies migrations through console commands, never when a service starts, and it has no down migrations: a mistake is corrected with a new migration.
+The package serves MySQL 8.0.19 or later only, the server that [`super-kernel/mysql`](mysql.md) requires; from MySQL 8.0 on, InnoDB statements that change the schema take effect completely or not at all. It applies migrations through console commands, never when a service starts, and it has no down migrations: a mistake is corrected with a new migration.
 
 ## Capabilities
 
@@ -266,7 +266,7 @@ Failures before the comparison raise an exception that the console renders:
 | A MySQL item that is not declared | `InvalidMysqlMigrationConfigurationException`: `The MySQL migration item names the MySQL item migration, which is not declared.` |
 | A MySQL item without a database | `InvalidMysqlMigrationConfigurationException`: `The MySQL item migration names no database, which MySQL migrations need for their history table.` |
 | A missing directory | `SuperKernel\MysqlMigration\Exception\MysqlMigrationException`: `The migration directory /srv/app/migrations does not exist.` |
-| MySQL older than 8.0, or MariaDB | `MysqlMigrationException`: `MySQL migrations need MySQL 8.0 or later; the server reports 5.7.44.` |
+| MySQL older than 8.0.19, or MariaDB | `MysqlMigrationException`: `MySQL migrations need MySQL 8.0.19 or later; the server reports 8.0.18.` |
 | A command run inside a coroutine | `MysqlMigrationException`: `The MySQL migration commands need a coroutine scheduler of their own and cannot run in a coroutine.` |
 
 ## Relation to other packages

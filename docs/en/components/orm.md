@@ -926,6 +926,32 @@ $entities->withoutEvents(function () use ($entities): void {
 
 Whether a write dispatches is decided when it runs: a write before the callback whose transaction commits inside it still dispatches its event. Calls nest, and the events stay off until the outermost call returns or throws. A coroutine that the callback starts has a context of its own, so its writes dispatch their events. `Model` has no `withoutEvents()`; call it on the `EntityManager`.
 
+### Rolling back tests
+
+`RollbackScope` of [`super-kernel/mysql`](mysql.md#rolling-back-tests) undoes what `EntityManager` calls write in a test, since they run on the coroutine's database of their item: open the scope inside the test's coroutine on the database of the entities' item, such as `$mysql->get('archive')` of `MysqlFactory` for the item `archive`. The entities behave in the scope as in production. `EntityInserted`, `EntityUpdated`, and `EntityDeleted` are dispatched at once after a write outside the code's transactions, and after the commit of its outermost transaction inside one, never after a rollback of the code's. When the scope read rows of the item into entities, inserted or updated one, or refreshed one, its rollback forgets every entity of the item in the coroutine, as a rollback of a transaction does in [The identity map](#the-identity-map), so a later read finds the row as it is again, or finds none; the objects keep their values and ids. Around a new customer, where `$database` is the coroutine's database of the default item:
+
+```php
+use SuperKernel\Mysql\Testing\RollbackScope;
+
+$ada = new Customer();
+$ada->name = 'Ada';
+$ada->joinedAt = new DateTimeImmutable();
+
+RollbackScope::run($database, function () use ($entities, $ada): void {
+    $entities->insert($ada);                             // prints "Inserted Ada" at once, as outside a transaction
+
+    $entities->transaction(Customer::class, function () use ($entities): void {
+        $alan = new Customer();
+        $alan->name = 'Alan';
+        $alan->joinedAt = new DateTimeImmutable();
+        $entities->insert($alan);
+        echo 'Alan is inserted, not committed', PHP_EOL;
+    });                                                  // the commit prints "Inserted Alan"
+});                                                      // the scope's rollback undoes both inserts
+
+var_dump($entities->find(Customer::class, $ada->id));   // NULL: the row is gone, and so is its object
+```
+
 ### Example
 
 A service that uses `Customer`, saved as `src/Shop/CustomerDirectory.php`:
