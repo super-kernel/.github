@@ -34,7 +34,7 @@ brew install super-kernel-tools/tap/skernel
 
 这样安装的 SKERNEL 由相应的包管理器升级，`self-update` 不会替换它，而是说明如何升级。apt 和 dnf 的命令，以及如何用构建证明校验下载，见 [SKERNEL 的 README](https://github.com/super-kernel-tools/skernel/blob/main/README.zh-CN.md#安装)。
 
-然后启用 shell 补全，这样按 Tab 就能补全 SKERNEL 的命令及其选项。bash 把这一行加入 `~/.bashrc`（只需一次），然后打开新的 shell；zsh 和 fish 的写法见 [SKERNEL 的 README](https://github.com/super-kernel-tools/skernel/blob/main/README.zh-CN.md#shell-补全)：
+然后启用 shell 补全，这样按 Tab 就能补全 SKERNEL 的命令及其选项。安装包和 Homebrew 会自行安装补全，所以这一步只适用于独立二进制。bash 把这一行加入 `~/.bashrc`（只需一次），然后打开新的 shell；zsh 和 fish 的写法，以及各个 shell 加载安装包或 Homebrew 所装的补全需要什么，见 [SKERNEL 的 README](https://github.com/super-kernel-tools/skernel/blob/main/README.zh-CN.md#shell-补全)：
 
 ```bash
 echo 'eval "$(skernel completion bash)"' >> ~/.bashrc
